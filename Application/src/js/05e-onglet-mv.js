@@ -107,9 +107,9 @@
     // messages, accel / decel
     $("mvMsgs").innerHTML = R.errs.map(e => '<p class="warnline">' + esc(e) + "</p>").join("") + R.warns.map(e => '<p class="note warn">' + esc(e) + "</p>").join("") +
       R.notes.map(e => '<p class="note">' + esc(e) + "</p>").join("");
-    const row = (x, s) => "<tr><td>" + s + num(x.v) + "</td><td>" + x.k + "</td><td>" + esc(x.t) + "</td></tr>";
+    const row = (x, s) => "<tr><td>" + s + num(x.v) + "</td><td>" + PBEM_KEY(x.k) + "</td><td>" + esc(x.t) + "</td></tr>";
     $("mvAD").innerHTML = R.acc.map(x => row(x, "+")).join("") + R.dec.map(x => row(x, "−")).join("") +
-      '<tr><td colspan="3"><b>' + esc(formula(R)) + "</b></td></tr>";
+      '<tr><td colspan="3"><b>' + esc(formula(R)).replace(/\n/g, "<br>") + "</b></td></tr>";
     if (p.moved === state.turn) $("pfEnd").innerHTML = esc(lineOf(p)) + "<small>moved this game turn (Undo apply to change it; Next game turn to plan the next move)</small>";
     else $("pfEnd").innerHTML = esc(endLineOf(p, R)) + "<small>" + (R.errs.length ? R.errs.length + " problem" + (R.errs.length > 1 ? "s" : "") + " to fix before applying" : "speed " + fmt1(R.s) + " → " + fmt1(R.end) + ", altitude " + altName(p.alt) + " → " + altName(R.endAlt)) + "</small>";
     $("pfApply").disabled = !!R.errs.length || p.moved === state.turn || !!p.status;

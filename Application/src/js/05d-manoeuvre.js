@@ -251,7 +251,8 @@
     });
     return cs;
   }
-  const SLIP_CODE = { slip: "SS", skid: "SK", skidturn: "ST" };
+  const SLIP_CODE = { slip: "SS", skid: "Sk", skidturn: "ST" };
+  const SLIP_PBEM = { slip: "SS", skid: "Sk", skidturn: "Sk" };            // acronymes du PDF PBEM (SSL, SkL, XSSL, XSkL)
   function carryText(cs) {
     const out = [];
     if (cs.spin) out.push("SPIN" + cs.spin.n + cs.spin.dir);
@@ -424,13 +425,13 @@
       addD(v, idle ? "iovs" : "os", (idle ? "idle " : "") + "excess speed 2 × (" + fmt1(startOver) + " − " + fmt1(maxL) + " max attainable) (4.2)");
       R.notes.push("Excess speed decel = 2*(" + fmt1(startOver) + "-" + fmt1(maxL) + ") = " + num(v));
     }
-    if (idle) R.powerTxt = "I, Speed " + fmt1(s);
-    else if (maxL !== null && startOver > maxL + 1e-9) R.powerTxt = { mil: "M", emer: "E", cruise: "C" }[setting] + " 0 (start speed above max attainable)";
+    if (idle) R.powerTxt = "IDL";
+    else if (maxL !== null && startOver > maxL + 1e-9) R.powerTxt = { mil: "MIL", emer: "EMG", cruise: "CRS" }[setting] + "(0) (start speed above max attainable)";
     else {
       power = setting === "emer" ? (pemer || 0) : setting === "mil" ? (mv.power === "max" ? (pmil || 0) : Math.min(+mv.power || 0, pmil || 0)) : Math.min(+mv.power || 0, third);
       if (above) power = fvt(power, 2);
       addA(power, "p", { mil: "military", emer: "emergency", cruise: "cruise" }[setting] + " power (4.1)" + (above ? ", halved above ceiling" : ""));
-      R.powerTxt = { mil: "M", emer: "E", cruise: "C" }[setting] + " " + num(power);
+      R.powerTxt = { mil: "MIL", emer: "EMG", cruise: "CRS" }[setting] + "(" + num(power) + ")";
     }
     R.power = power;
     // ---- D. FPs à jouer (3.5) : demi-FP reporté + nouveau demi-FP = un FP de plus ; décroché : demi-FP reporté perdu (4.5.1) ----
@@ -470,7 +471,7 @@
         R.transDecel = d;
       }
       R.gUse.push({ rate: e.rate === "Free" ? "EZ" : e.rate, ng: e.ng, n: e.steps });
-      R.transTxt = (pull ? "Pull " : "Push ") + e.label + " to " + attLabel(endPos, invSide(endPos) || ((endPos === 3 || endPos === 9) && (sInv !== !!e.rv))) + ": " + e.code;
+      R.transTxt = (pull ? "pull " : "push ") + (e.ng ? "NG " : "") + e.rate + "(" + e.steps + ")Transition to " + attLabel(endPos, invSide(endPos) || ((endPos === 3 || endPos === 9) && (sInv !== !!e.rv))) + " (FATT " + e.code + ")";
     } else if (auto) R.transTxt = auto.why;
     else R.transTxt = "None, " + attLabel(sPos, sInv);
     R.stall = stall; R.comp = comp;
@@ -665,7 +666,7 @@
           if (!turn.paid) { addD(dd, key, dtxt + ", 30° (4.2)"); turn.paid = true; turnTot[isNG ? "ng" : "pos"] += dd; }
           turn.prog += n;
           const req = E.deg ? 1 : E.req[turn.second && E.req.length > 1 ? 1 : 0];
-          txt = (isNG ? "NG " : "") + rate + " " + Math.min(turn.prog, Math.max(req, turn.prog)) + "/" + req;
+          txt = (isNG ? "NG " : "") + rate + dir + " " + Math.min(turn.prog, Math.max(req, turn.prog)) + "/" + req;
           if (fac) {
             const maxFac = E.deg ? E.deg / 30 : 1;
             if (turn.prog < req) txt += " — turn in progress, facing after " + req + " FP" + (req > 1 ? "s" : "") + " (carried if the move ends, 5.2)";
@@ -677,7 +678,7 @@
               face(fac, dir);
               R.gUse.push({ rate, ng: isNG, n: fac });
               if (rate === "ET") R.etFac += fac;
-              txt = (isNG ? "NG " : "") + rate + " " + req + "/" + req + " " + dir + (30 * fac) + " to " + HEADINGS[head];
+              txt = (isNG ? "NG " : "") + rate + dir + " " + req + "/" + req + " " + dir + (30 * fac) + " to " + HEADINGS[head];
               turn = { rate, dir, ng: isNG, prog: 0, paid: false, second: E.req && E.req.length > 1 };
               maneuvers++;
             }
@@ -705,7 +706,7 @@
           }
           const need = slipNeed(p, s);
           slip.prog += n; slip.ready = slip.prog >= need;
-          txt = SLIP_CODE[kind] + side + " " + Math.min(slip.prog, need) + "/" + need;
+          txt = SLIP_PBEM[kind] + side + (kind === "skidturn" ? " (facing)" : "") + " " + Math.min(slip.prog, need) + "/" + need;
         }
       } else if (act === "exec") {
         if (!slip || !slip.ready) lerr("no slip or skid ready to execute (set-up FPs not met, 5.4)");
@@ -715,8 +716,8 @@
           const nx = slipStep(from, scr(head), sideOf(slip.side));
           if (!nx) lerr("off the map");
           else { pos = nx; R.track[R.track.length - 1] = { c: pos.c, r: pos.r, hex2: pos.hex2, alt, head, fp: true, trn: "" }; }
-          txt = "X" + SLIP_CODE[slip.kind] + slip.side;
-          if (slip.kind === "skidturn" && +L.fac !== 0) { face(1, bankDir()); txt += " " + bankDir() + "30 to " + HEADINGS[head]; }
+          txt = "X" + SLIP_PBEM[slip.kind] + slip.side;
+          if (slip.kind === "skidturn") { if (+L.fac !== 0) { face(1, bankDir()); txt += " 30" + bankDir() + " to " + HEADINGS[head]; } else txt += " 0" + slip.side; }
           slip = null;
         }
       } else if (act === "rv") {                                // reversal obligatoire du code FATT (6.4)
@@ -731,7 +732,7 @@
           const dir = banked ? (pull ? bankDir() : (bankDir() === "L" ? "R" : "L")) : "R";
           face(fac, dir); bank = flipBank(bank); rvDone = true; maneuvers++;
           if (!banked) lastFace = "N";
-          txt = "RV " + (30 * fac) + (banked ? dir : "") + " to " + HEADINGS[head] + ", bank " + BANKS[bank];
+          txt = "REV " + (30 * fac) + (banked ? dir : "") + " to " + HEADINGS[head] + ", bank " + BANKS[bank];
         }
       } else if (act === "free") {                              // facing induit par la transition (6.6)
         const steepPath = trans && (() => { for (let k = 0; k <= trans.e.steps; k++) { const q = trans.dir === "pull" ? (sPos + k) % 12 : (sPos - k + 12) % 12; if (Math.abs(ATT_PITCH[q]) >= 2) return true; } return false; })();
@@ -740,14 +741,14 @@
         else if (!trans || trans.e.steps < 2 || !steepPath) lerr("free facing: transition of 2 or more steps into, through or out of steep or vertical attitudes (6.6)");
         else if (!startSide || !bankDir() || Math.sign(bank) !== startSide) lerr("free facing: banked left or right to the same side all the move (6.6)");
         else if (used <= halfUp) lerr("free facing: only after an FP in the second half of the move (after FP " + halfUp + ", 6.6)");
-        else { face(1, dir); freeDone = true; txt = "Free facing " + dir + "30 to " + HEADINGS[head] + " (6.6)"; }
+        else { face(1, dir); freeDone = true; txt = "TIF " + dir + "30 to " + HEADINGS[head] + " (6.6)"; }
       }
       // bank pendant le tour : vol inversé tout le tour (3.6), même côté pour le facing gratuit (6.6)
       if (!isInv(bank)) everUpright = true; else anyInv = true;
       if (bank === 0 || bank === 3 || Math.sign(bank) !== startSide) sameSide = 0;
       if (lastFace) { const t = R.track[R.track.length - 1]; Object.assign(t, { c: pos.c, r: pos.r, hex2: pos.hex2, head, trn: lastFace === "N" ? "" : lastFace }); }
       if (act === "snapL" || act === "snapR") R.snaps++;
-      if (["slipL", "slipR", "skid", "skidturn", "exec"].includes(act)) R.slipKind = act.startsWith("slip") || (act === "exec" && !/SK|ST/.test(txt)) ? (R.slipKind === "skid" ? "skid" : "slip") : "skid";
+      if (["slipL", "slipR", "skid", "skidturn", "exec"].includes(act)) R.slipKind = act.startsWith("slip") || (act === "exec" && !/^XSk/.test(txt)) ? (R.slipKind === "skid" ? "skid" : "slip") : "skid";
       R.lastFaceDir = lastFace && lastFace !== "N" ? lastFace : "";
       out.txt = txt; out.pos = { c: pos.c, r: pos.r, hex2: pos.hex2 }; out.head = head; out.alt = alt;
       out.note = (zero ? "" : (h && v ? h + "H/" + v + "V" : h ? h + "H" : v + "V") + (txt ? " " : "")) + txt + " (" + pName(pos) + ")";
@@ -897,22 +898,31 @@
       acc: R.rem, pitch: R.endPitch, bank: R.endBank, mcarry: R.carry });
     return lineOf(q);
   }
+  // Formule au format « PBEM move and firing formats » : (0.0p+0.0d+0.0c+0.0da)-(0.0cl+0.0c+0.0os+0.0tr-0.0TrCr)= 0.0-0.0= 0.0
+  //  puis « 0.0 speed 0.0 carry ». Abréviations du PDF : accel p, d, c, da ; decel c, tr, ca, cl, m (inversé et divers), t (virages),
+  //  mv (manœuvres : slip, skid, snap), os (overspeed) ; le crédit de transition (6.1.4) est retranché des decels (« -TrCr »).
+  const PBEM_KEY = k => /^n?(ez|tt|ht|bt|et)$/.test(k) ? "t" : ({ pt: "tr", pu: "tr", iovs: "os", ss: "mv", sk: "mv", st: "mv", sn: "mv", inv: "m", db: "m", dm: "m", tc: "TrCr" })[k] || k;
+  const PBEM_ACC = ["p", "d", "c", "da"], PBEM_DEC = ["cl", "c", "os", "tr", "ca", "t", "mv", "m"];
   function formula(R) {
-    const part = L => {
-      const G = []; L.forEach(x => { const g = G.find(y => y.k === x.k); if (g) g.v += x.v; else G.push({ k: x.k, v: x.v }); });
-      return G.length ? G.map(x => num(x.v) + x.k).join(" + ") : "0";
+    const group = (L, order) => {
+      const G = []; L.forEach(x => { const k = PBEM_KEY(x.k), g = G.find(y => y.k === k); if (g) g.v += x.v; else G.push({ k, v: x.v }); });
+      return G.sort((a, b) => (order.indexOf(a.k) + 99) % 99 - (order.indexOf(b.k) + 99) % 99);
     };
-    let t = "(" + part(R.acc) + ") - (" + part(R.dec) + ") = " + num(R.A) + " - " + num(R.D) + " = " + (R.net > 0 ? "+" : "") + num(R.net);
-    if (R.dSpeed) t += " = " + (R.dSpeed > 0 ? "+" : "") + fmt1(R.dSpeed) + " speed" + (R.rem ? " " + (R.rem > 0 ? "+" : "") + fmt1(R.rem) + (R.rem > 0 ? " accel" : " decel") + " carry" : "");
-    return t;
+    const turns = [...new Set(R.dec.filter(x => PBEM_KEY(x.k) === "t").map(x => (x.k[0] === "n" ? "NG " : "") + x.k.replace(/^n/, "").toUpperCase()))];
+    const acc = group(R.acc.filter(x => x.k !== "tc"), PBEM_ACC), dec = group(R.dec, PBEM_DEC);
+    const cr = R.acc.filter(x => x.k === "tc").reduce((t, x) => t + x.v, 0);
+    const txt = (G, extra) => (G.map(x => num(x.v) + x.k + (x.k === "t" && turns.length ? "(" + turns.join("/") + ")" : "")).join("+") || "0") + extra;
+    const A = R.A - cr, D = R.D - cr;
+    return "(" + txt(acc, "") + ")-(" + txt(dec, cr ? "-" + num(cr) + "TrCr" : "") + ")= " + num(A) + "-" + num(D) + "= " + num(R.net) +
+      "\n" + fmt1(R.dSpeed || 0) + " speed " + fmt1(R.rem || 0) + " carry";
   }
   function logText(p, R) {
     const L = [];
     L.push("TURN" + pad2(state.turn));
     L.push(lineOf(p));
-    const fpTxt = R.hTot + "H" + (R.vTot ? "+" + R.vTot + "V" : "");
-    L.push("Power = " + R.powerTxt + ", " + (R.transTxt || "") + ", " + fpTxt);
-    L.push("MC=" + signedAlt(R.mc || 0) + ", V=" + signedAlt(R.vChange) + ", OC=" + signedAlt(R.oc));
+    const fpTxt = R.hTot + "H/" + R.vTot + "V";
+    L.push("Power=" + R.powerTxt + ", " + (R.transTxt || "") + ", " + fpTxt);
+    L.push("MC=" + signedAlt(R.mc || 0) + ", VC=" + signedAlt(R.vChange) + ", OC=" + signedAlt(R.oc) + ", Total=" + signedAlt((R.endAlt !== undefined ? R.endAlt : p.alt) - p.alt));
     L.push("");
     R.lines.forEach(x => L.push(x.note));
     if (R.endTxt) L.push(R.endTxt + " (" + pName(R.endPos) + ")");

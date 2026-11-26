@@ -1,8 +1,8 @@
   // ================= Avions et partie =================
   const SIDES = { blue: { name: "Blue", color: "#2d5fae" }, red: { name: "Red", color: "#b8402e" } };
   // Attitude (FW 6.0) : angle du nez, -3 = vertical dive … 0 = level … +3 = vertical climb ; vol inversé = bank IR, IV ou IL.
-  //  Codes FW : LVL, SHC, STC, VTC, SHD, STD, VTD ; inversé : INV, (SHC), (STC)… écrits ISHC, ISTC, ISHD, ISTD (lignes de l'utilisateur)
-  const PITCHES = { "-3": "VTD", "-2": "STD", "-1": "SHD", "0": "LVL", "1": "SHC", "2": "STC", "3": "VTC" };
+  //  Codes FW (PDF PBEM) : LVL, SHC, STC, VC, SHD, STD, VD ; inversé : INV, ISHC, ISTC, IVC, ISHD, ISTD, IVD ; VTC / VTD lus aussi
+  const PITCHES = { "-3": "VD", "-2": "STD", "-1": "SHD", "0": "LVL", "1": "SHC", "2": "STC", "3": "VC" };
   const PITCH_LONG = { "-3": "Vertical Dive", "-2": "Steep Dive", "-1": "Shallow Dive", "0": "Level", "1": "Shallow Climb", "2": "Steep Climb", "3": "Vertical Climb" };
   // Bank (FW 5.1) : six angles en cercle LV → RB → IR → IV → IL → LB → LV ; stockés 0, 1, 2, 3, -2, -1 (gauche négatif)
   const BANKS = { "-3": "IV", "-2": "IL", "-1": "LB", "0": "LV", "1": "RB", "2": "IR", "3": "IV" };
@@ -13,7 +13,7 @@
   const pitchName = (pt, bank) => isInv(bank) ? (+pt === 0 ? "INV" : "I" + PITCHES[pt]) : PITCHES[pt];
   //  écritures acceptées : LVL ; SHC, CL, NC ; STC, SC ; VTC, VC ; SHD, DV, ND ; STD, SD ; VTD, VD ; inversé : INV, ISHD… ou (SHD)…
   const PITCH_ALIASES = { LVL: 0, LEVEL: 0, CL: 1, NC: 1, SHC: 1, CLIMB: 1, STC: 2, SC: 2, VC: 3, VTC: 3, DV: -1, ND: -1, SHD: -1, DIVE: -1, STD: -2, SD: -2, VD: -3, VTD: -3 };
-  const INV_PITCH = { INV: 0, ISHC: 1, ISTC: 2, IVTC: 3, ISHD: -1, ISTD: -2, IVTD: -3 };
+  const INV_PITCH = { INV: 0, ISHC: 1, ISTC: 2, IVC: 3, IVTC: 3, ISHD: -1, ISTD: -2, IVD: -3, IVTD: -3 };
   const parsePitch = t => { const v = PITCH_ALIASES[String(t).trim().toUpperCase()]; return v === undefined ? null : v; };
   // Charge (FW 12) : "" normal, "loaded", "overloaded" (Flight Tables : vitesses maxi −0.5 / −1, mini +0.5 / +1…)
   const LOADS = ["", "loaded", "overloaded"];
@@ -143,7 +143,7 @@
   function parseLine(line) {
     let s = line.trim().replace(/(^|[^\d])(\d{1,2}),(\d)(?!\d)/g, "$1$2.$3");   // virgule décimale (« 9,4 »), pas « #1,4424 »
     s = s.replace(/\s*\(\s*\+?\s*0?\.5\s*(?:FP)?\s*\)/i, "+");          // « 3.5 (+0.5 FP) » = « 3.5+ »
-    s = s.replace(/\((SHC|SHD|STC|STD|VTC|VTD)\)/gi, "I$1");             // attitude inversée écrite « (SHD) » (FW 6.0) = « ISHD »
+    s = s.replace(/\((SHC|SHD|STC|STD|VTC|VTD|VC|VD)\)/gi, "I$1");             // attitude inversée écrite « (SHD) » (FW 6.0) = « ISHD »
     const m = HEX_RE.exec(s);
     if (!m) return { err: "unreadable line, expected: Aircraft, Hex, Heading, Altitude, Speed, Bank, Carry, Pitch, [Maneuvers]" };
     // « D3A2 #1 (Tapper) » : le nom entre parenthèses est le joueur (lignes PBEM de l'utilisateur)
