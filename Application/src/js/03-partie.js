@@ -86,6 +86,7 @@
     out.dice = Array.isArray(g.dice) ? g.dice.filter(x => x && Array.isArray(x.v)) : [];
     out.init = g.init && typeof g.init === "object" && g.init.rolls ? g.init : null;   // jets d'initiative du tour (05g)
     out.boost = g.boost && typeof g.boost === "object" ? g.boost : {};                 // +2 d'initiative après une victoire (8.7)
+    out.nextTails = g.nextTails && typeof g.nextTails === "object" && g.nextTails.tails ? g.nextTails : null;   // tailing déclaré en fin de mouvement (8.1.1, 05g)
     out.shots = Array.isArray(g.shots) ? g.shots.filter(s => s && s.text) : [];       // tirs (05p)
     out.checks = Array.isArray(g.checks) ? g.checks.filter(s => s && s.text) : [];    // feux, collisions de fin de tour
     out.mp = g.mp && typeof g.mp === "object" ? g.mp : null;                         // multijoueur (05h-mp.js)
@@ -97,7 +98,7 @@
   if (!state) state = cleanGame(clone(DEFAULT));
   setBoard(state.scen.board);
   let selected = state.planes.find(p => p.id === state.sel) || state.planes[0];
-  const gameData = () => ({ v: 1, turn: state.turn, scen: state.scen, sel: selected.id, dice: state.dice || [], init: state.init || null, boost: state.boost || {}, shots: state.shots || [], checks: state.checks || [], seq: state.seq || 0, mp: state.mp || null,
+  const gameData = () => ({ v: 1, turn: state.turn, scen: state.scen, sel: selected.id, dice: state.dice || [], init: state.init || null, boost: state.boost || {}, nextTails: state.nextTails || null, shots: state.shots || [], checks: state.checks || [], seq: state.seq || 0, mp: state.mp || null,
     planes: state.planes.map(p => { const q = Object.assign({}, p); delete q.obj; return q; }) });
   function save() { try { localStorage.setItem(GAME_KEY, JSON.stringify(gameData())); } catch (e) {} }
 

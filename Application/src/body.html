@@ -48,7 +48,9 @@
     <div class="tabpanel" id="tab-init" role="tabpanel" aria-labelledby="tabbtn-init" hidden>
       <section aria-labelledby="inTitle">
         <h2 id="inTitle"><span id="inTurn"></span> — declarations</h2>
-        <p class="note">Before rolling: declare tailing (8.1.1; ✓ = the simple or the deflection test is met now) and check the formations (8.5; leader and
+        <p class="note" id="inTailWhen"></p>
+        <p class="note">Tailing (8.1.1) is declared at the end of the Movement Phase or at the start of the next Initiative Phase, before rolling (✓ = the simple
+          or the deflection test is met now). Check the formations (8.5; leader and
           formation type in the Aircraft tab). Fixed formation members move with their leader (class X); a flexible wingman in formation may use his leader's
           initiative if it is higher (« follow »).</p>
         <div class="table-wrap"><table><thead><tr><th>Aircraft</th><th>Class</th><th>Pilot</th><th>Tails</th><th>Formation</th></tr></thead><tbody id="inDecl"></tbody></table></div>
@@ -56,6 +58,12 @@
           <label for="inBoost-blue">Enemy kill bonus (8.1)</label>
           <div class="inl"><small>Blue +2 until turn</small><input id="inBoost-blue" type="number" min="0" step="1" class="short"><small>Red +2 until turn</small><input id="inBoost-red" type="number" min="0" step="1" class="short"></div>
         </div>
+      </section>
+      <section aria-labelledby="itTitle">
+        <h2 id="itTitle">Can <span id="itWho"></span> tail?</h2>
+        <p class="note">Tailing check (8.1.1) of the selected aircraft against every other aircraft, with the positions now: simple test (target in the
+          front arc 11:00-01:00, tailer in the target's rear arc 05:00-07:00, total range ≤ 8) or deflection test. « Declare » sets the tailing above, when tailing may be declared.</p>
+        <div class="table-wrap"><table><thead><tr><th>Target</th><th>Range</th><th>Target at</th><th>Tailer at (seen from target)</th><th>Alt. diff.</th><th>Deflection</th><th>Tailing</th><th></th></tr></thead><tbody id="inTailChk"></tbody></table></div>
       </section>
       <section aria-labelledby="inoTitle">
         <h2 id="inoTitle">Order of movement</h2>

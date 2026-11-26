@@ -109,7 +109,7 @@
     if (en && t.pq === "Recruit") why.push("recruits may not tail enemy aircraft (13.1)");
     if (en && t.pq === "Green" && !(b1 !== null && Math.abs(b1) < EPS && b2 !== null && Math.abs(b2) >= 180 - EPS))
       why.push("green pilots tail an enemy only with their 12:00 line on its 6:00 line (13.1)");
-    if (inFixed(t, initOf())) why.push("aircraft in fixed formation may not tail (8.1.1)");
+    if (inFixed(t, tailPhase() === "end" ? null : initOf())) why.push("aircraft in fixed formation may not tail (8.1.1)");
     const ct = clsOf(t), cq = clsOf(q);
     if ((ct === "M" || ct === "H") && !/^MF/.test(cardCls(t)) && AGI[cq] > AGI[ct]) why.push("M and H class may not tail a more agile aircraft (8.1.1)");
     if (!en && ["F", "L"].includes(ct) && ["F", "L"].includes(cq) && loadRank(q) < loadRank(t)) why.push("may not tail a friendly F / L aircraft with a lighter load (8.1.1)");
@@ -121,8 +121,10 @@
       if (t.pitch === 3 && dAlt <= 0) why.push("same hex: in a VC the tailed aircraft must be above");
       if (vr > 1 && Math.abs(t.pitch) !== 3) why.push("same hex at vertical range " + vr + ": the tailer must be in a VC or VD");
       if (vr <= 1) {
-        const mt = t.mvT && t.mvT.turn === state.turn ? t.mvT : null, mq = q.mvT && q.mvT.turn === state.turn ? q.mvT : null;
-        if (!(mt && mq && mt.seq > mq.seq)) why.push("same hex at vertical range ≤ 1: the tailer must have entered the hex after the tailed aircraft this turn");
+        // dernier tour de mouvement : ce tour si le mouvement a commencé, sinon le tour précédent (déclaration à la phase d'initiative)
+        const T = alive().some(x => x.moved === state.turn) ? state.turn : state.turn - 1;
+        const mt = t.mvT && t.mvT.turn === T ? t.mvT : null, mq = q.mvT && q.mvT.turn === T ? q.mvT : null;
+        if (!(mt && mq && mt.seq > mq.seq)) why.push("same hex at vertical range ≤ 1: the tailer must have entered the hex after the tailed aircraft in the last movement phase");
         if (t.speed > q.speed) why.push("same hex at vertical range ≤ 1: speed " + fmt1(t.speed) + " above the tailed aircraft's " + fmt1(q.speed));
       }
       return { ok: !why.length, why, test: "same hex" };
@@ -144,7 +146,25 @@
   // ---- jets et ordre ----
   //  state.init = { turn, rolls: { id: { d, mod, fin, tb: [] } }, sides: { X, H, M, U: { blue, red } }, tails: { id: cible }, follow: { id: bool },
   //                 ooc, unsighted, fixed, inForm : constatés au jet (figés pour le tour) }
-  const initOf = () => (state.init && state.init.turn === state.turn) ? state.init : (state.init = { turn: state.turn, rolls: {}, sides: {}, tails: {}, follow: {} });
+  //  Le tailing déclaré en fin de mouvement du tour N (state.nextTails = { turn: N + 1, tails }) passe dans state.init du tour N + 1.
+  const initOf = () => (state.init && state.init.turn === state.turn) ? state.init : (state.init = { turn: state.turn, rolls: {}, sides: {}, follow: {},
+    tails: state.nextTails && state.nextTails.turn === state.turn ? Object.assign({}, state.nextTails.tails) : {} });
+  // Moment de la déclaration (8.1.1) : « end » = fin de la phase de mouvement (tous les avions ont bougé) ; « init » = début de la phase
+  //  d'initiative, avant les dés (personne n'a bougé ni jeté) ; « locked » = dés jetés ou mouvement en cours : pas de déclaration.
+  function tailPhase() {
+    const A = alive();
+    if (A.length && A.every(p => p.moved === state.turn)) return "end";
+    if (!A.some(p => p.moved === state.turn) && !Object.keys(initOf().rolls).length) return "init";
+    return "locked";
+  }
+  // déclarations modifiables maintenant (fin de mouvement : celles du tour suivant)
+  function declTails() {
+    if (tailPhase() !== "end") return initOf().tails;
+    if (!state.nextTails || state.nextTails.turn !== state.turn + 1) state.nextTails = { turn: state.turn + 1, tails: {} };
+    return state.nextTails.tails;
+  }
+  // tailing déclaré avant le combat de ce tour (fin du mouvement) : pas de collision à portée 0 avec l'avion suivi (3.3, 8.1.1)
+  const tailDeclared = (a, b) => !!(state.nextTails && state.nextTails.turn === state.turn + 1 && state.nextTails.tails[a] === b);
   const boostOf = side => ((state.boost || {})[side] || 0) >= state.turn ? 2 : 0;      // 8.1 : +2 pendant deux tours après une victoire
   function initMods(p) {
     const L = [];
@@ -246,9 +266,15 @@
     const I = initOf(), O = orderOf(), A = alive();
     $("inTurn").textContent = "Game turn " + state.turn + (state.scen.len ? " / " + state.scen.len : "");
     ["blue", "red"].forEach(sd => { const el = $("inBoost-" + sd); if (document.activeElement !== el) el.value = (state.boost || {})[sd] || ""; });
-    // déclarations : tailing et formations
+    // déclarations : tailing et formations (8.1.1 : en fin de mouvement pour le tour suivant, ou en début d'initiative avant les dés)
+    const ph = tailPhase(), DT = declTails(), lock = ph === "locked" ? " disabled" : "";
+    $("inTailWhen").innerHTML = ph === "end" ? '<b class="ok">End of the Movement Phase of turn ' + state.turn + "</b>: tailing declared now applies to the initiative of turn " + (state.turn + 1) +
+        " and removes the range 0 collision risk with the tailed aircraft in this turn's combat."
+      : ph === "init" ? '<b class="ok">Initiative Phase of turn ' + state.turn + "</b>, before rolling: tailing may still be declared or changed."
+      : '<b class="neg">Tailing cannot be declared now</b>: ' + (Object.keys(I.rolls).length && !A.some(p => p.moved === state.turn) ? "the initiative dice are rolled" : "the Movement Phase is under way") +
+        ". Declare it at the end of the Movement Phase (all aircraft moved) or at the start of the next Initiative Phase, before rolling. The check below is for information.";
     $("inDecl").innerHTML = A.map(p => {
-      const tl = I.tails[p.id] ? planeById(I.tails[p.id]) : null, chk = tl ? tailCheck(p, tl) : null;
+      const tl = DT[p.id] ? planeById(DT[p.id]) : null, chk = tl ? tailCheck(p, tl) : null;
       const opts = '<option value="">—</option>' + A.filter(q => q !== p).map(q => {
         const c = tailCheck(p, q); return '<option value="' + q.id + '"' + (tl === q ? " selected" : "") + ">" + esc(callsign(q)) + (c.ok ? " ✓" : "") + "</option>"; }).join("");
       const ld = leaderOf(p), fc = ld ? formationCheck(p, ld) : null, wm = wingmenOf(p).length;
@@ -256,8 +282,19 @@
       const fTxt = ld ? esc(callsign(ld)) + " · " + fc.type + " " + fc.name + (fc.ok ? ' <span class="ok">in formation</span>' + (fc.type === "flexible" ? ' <label><input type="checkbox" data-follow="' + p.id + '"' + (I.follow[p.id] !== false ? " checked" : "") + "> follow</label>" : "")
         : '<br><small class="neg">' + fc.why.map(esc).join("; ") + "</small>" + (fc.type === "fixed" && p.bomb && !isSevere(p) ? '<br><small class="neg">scenario: bombers keep their fixed formation unless damaged or after jettisoning their bombs</small>' : "")) : wm ? "leads " + wm + " · " + formTypeOf(p) : "—";
       return '<tr><td>' + dotHtml(p) + esc(callsign(p)) + tags + "</td><td>" + esc(cardCls(p)) + (inFixed(p, I) ? " → X" : "") + "</td><td>" + esc(p.pq) + (p.ace ? " ace" : "") + (p.hero ? " hero" : "") +
-        '</td><td><select data-tail="' + p.id + '">' + opts + "</select>" + (chk ? (chk.ok ? ' <span class="ok">OK, ' + chk.test + "</span>" : '<br><small class="neg">' + chk.why.map(esc).join("; ") + "</small>") : "") +
+        '</td><td><select data-tail="' + p.id + '"' + lock + ">" + opts + "</select>" + (chk ? (chk.ok ? ' <span class="ok">OK, ' + chk.test + "</span>" : '<br><small class="neg">' + chk.why.map(esc).join("; ") + "</small>") : "") +
         "</td><td>" + fTxt + "</td></tr>";
+    }).join("");
+    // vérification détaillée du tailing de l'avion sélectionné (8.1.1) contre tous les autres avions
+    const tp = selected && A.includes(selected) ? selected : null;
+    $("itWho").textContent = tp ? callsign(tp) : "the selected aircraft";
+    $("inTailChk").innerHTML = !tp ? '<tr><td colspan="8" class="note">Select an aircraft (bar above).</td></tr>' : A.filter(q => q !== tp).map(q => {
+      const c = tailCheck(tp, q), h = rangeHex(tp, q), dAlt = q.alt - tp.alt, D = h && typeof deflection === "function" ? deflection(tp, q) : null;
+      const decl = DT[tp.id] === q.id;
+      return "<tr><td>" + dotHtml(q) + esc(callsign(q)) + (enemies(tp, q) ? "" : " <small>(friendly)</small>") + "</td><td>" + totalRange(tp, q) + " <small>(" + h + " hex)</small></td><td>" +
+        esc(h ? clockOf(relBearing(tp, q)) : "same hex") + "</td><td>" + esc(h ? clockOf(relBearing(q, tp)) : "same hex") + "</td><td>" + (dAlt > 0 ? "+" : "") + dAlt + " ft</td><td>" +
+        (D ? D.fin + "°" : "–") + "</td><td>" + (c.ok ? '<span class="ok">YES, ' + esc(c.test) + "</span>" : '<span class="neg">NO</span><br><small class="neg">' + c.why.map(esc).join("; ") + "</small>") +
+        "</td><td>" + (c.ok && !lock ? '<button type="button" data-tdecl="' + q.id + '">' + (decl ? "Declared ✓" : "Declare") + "</button>" : "") + "</td></tr>";
     }).join("");
     // jets et ordre
     $("inRoll").textContent = Object.keys(I.rolls).length ? "Roll again" : "Roll initiative";
@@ -273,8 +310,14 @@
   $("inRoll").addEventListener("click", rollInitiative);
   $("inDecl").addEventListener("change", e => {
     const I = initOf();
-    if (e.target.dataset.tail) { if (e.target.value) I.tails[e.target.dataset.tail] = e.target.value; else delete I.tails[e.target.dataset.tail]; }
+    if (e.target.dataset.tail && tailPhase() !== "locked") { const DT = declTails(); if (e.target.value) DT[e.target.dataset.tail] = e.target.value; else delete DT[e.target.dataset.tail]; }
     if (e.target.dataset.follow) I.follow[e.target.dataset.follow] = e.target.checked;
+    refresh();
+  });
+  $("inTailChk").addEventListener("click", e => {
+    const b = e.target.closest("button[data-tdecl]"); if (!b || !selected) return;
+    if (tailPhase() === "locked") return;
+    const DT = declTails(); if (DT[selected.id] === b.dataset.tdecl) delete DT[selected.id]; else DT[selected.id] = b.dataset.tdecl;
     refresh();
   });
   $("inOrder").addEventListener("click", e => { const tr = e.target.closest("tr[data-id]"); if (tr) select(planeById(tr.dataset.id)); });

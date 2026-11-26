@@ -271,7 +271,7 @@
         S.warns.push("head-on attack inside the collision risk range (CRR " + S.crr + ", " + S.inside + " hex" + (S.inside > 1 ? "es" : "") + " inside): pilot determination % roll" + modTxt(S.detMods) + " ≤ " + S.detNeed + " to fire; danger zone: collision check if either enters 1 hex / ±300 ft of the other (10.3)");
       }
     }
-    if (S.range === 0 && !opt.tail) S.warns.push("range 0 attack: collision check at the end of the turn unless the shooter tails the target (10.2)");
+    if (S.range === 0 && !opt.tail && !tailDeclared(sh.id, tg.id)) S.warns.push("range 0 attack: collision check at the end of the turn unless the shooter tails the target (10.2)");
     return S;
   }
   function shotText(S) {
@@ -613,10 +613,11 @@
       const facing = st.length === 2 && Math.min((st[0].head - st[1].head + 12) % 12, (st[1].head - st[0].head + 12) % 12) <= 2;
       const safe = !enemy && (fixed ? st.length <= (FL ? 3 : 2) : FL && st.length <= 2 && (sameF || facing));
       if (safe) return;
+      if (st.length === 2 && (tailDeclared(st[0].id, st[1].id) || tailDeclared(st[1].id, st[0].id))) return;   // tailing déclaré : pas de collision (3.3)
       const last = st.slice().sort((x, y) => ((thisMove(y) || {}).seq || 0) - ((thisMove(x) || {}).seq || 0))[0];
       out.push({ kind: "stack", p: last, pool: st.filter(q => q !== last), why: enemy ? "enemy in the stack" : "over the safe stacking limit (" + st.length + ")" });
     });
-    (state.shots || []).filter(s => s.turn === state.turn && s.range === 0 && !s.tail && !s.def && !s.jett && !s.aborted).forEach(s => {
+    (state.shots || []).filter(s => s.turn === state.turn && s.range === 0 && !s.tail && !tailDeclared(s.sh, s.tg) && !s.def && !s.jett && !s.aborted).forEach(s => {
       const p = state.planes.find(q => q.id === s.sh), t = state.planes.find(q => q.id === s.tg);
       if (p && !p.status && t) out.push({ kind: "shot0", p, pool: [t], why: "range 0 attack on " + callsign(t) });
     });

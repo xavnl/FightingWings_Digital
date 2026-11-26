@@ -149,6 +149,11 @@ gros canons, roquettes, tir défensif des autres bombardiers, lecture des autres
   #1 mène #2, #3 et les leaders #4 (#5, #6) et #7 (#8, #9), formation fixe ; Zero #1 (flexible) mène #2, #3, #4 (#5, #6), #7 (#8, #9) ;
   Corsair #1 (flexible) mène #2, #4 (le #3 manque au fichier) et #5 (#6). À FAIRE CONFIRMER par l'utilisateur.
 - Vérifié (15/11/2026, navigateur) : jet, ordre (9 Val en X d'abord, en rang), tests de tailing et d'angles morts sur des cas construits.
+- Tailing (ajouté le 26/11/2026) : section « Can … tail? » de l'onglet Initiative (avion sélectionné contre tous les autres, raisons, bouton
+  Declare). Moment de la déclaration (8.1.1, tailPhase) : « end » = tous les avions ont bougé → state.nextTails { turn: N + 1, tails },
+  repris par initOf au tour suivant, et tailDeclared supprime le risque de collision à portée 0 (tir et empilement de 2) au combat de ce
+  tour ; « init » = personne n'a bougé ni jeté les dés → I.tails ; sinon « locked » (contrôle affiché, pas de déclaration). Même hex : le
+  « entré après » se lit sur le dernier tour de mouvement. PBEM : la fin de mouvement n'est pas transmise (seulement l'étape DEC).
 
 ## Combat FW (lot 4 ; src/js/05p-combat.js moteur, 05q-onglet-combat.js onglet Combat)
 
