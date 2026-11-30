@@ -15,6 +15,7 @@
   const normName = s => String(s).toLowerCase().replace(/\btype\b/g, "tip").replace(/[^a-z0-9]/g, "");
   function counterFor(a) {
     if (!a) return null;
+    if (a.counter && CTR_BY_ID[a.counter]) return a.counter;      // pion choisi dans la fiche (adc_manual)
     const n = normName(shortName(a)); let best = null;
     COUNTERS.forEach(k => { const m = normName(k.name); if (m && n.startsWith(m) && (!best || m.length > normName(best.name).length)) best = k; });
     return best ? best.imgs[0] : null;

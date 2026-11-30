@@ -32,6 +32,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DOCS = os.path.join(os.path.dirname(ROOT), "Documents originaux")   # documents du jeu, à côté du dossier Application
 ADC_DIR = os.path.join(DOCS, "ADC")
 OUT = os.path.join(ROOT, "build", "data", "adc.js")
+# fiches qui ne sont pas des PDF à texte (image, scan) : recopiées à la main, une par fichier JSON (mêmes champs qu'une fiche lue,
+#  + « counter » : image du pion Vassal quand le nom ne suffit pas) ; hors dépôt, comme les documents (.gitignore)
+MANUAL_DIR = os.path.join(ROOT, "adc_manual")
 BANDS = ["UH", "EH", "VH", "HI", "MH", "ML", "LO", "VL"]
 D = "–—\\-"
 DASH = re.compile(r"^[" + D + r"]{1,}$")
@@ -248,9 +251,17 @@ def main():
     pdfs = sorted(glob.glob(os.path.join(ADC_DIR, "**", "*.pdf"), recursive=True))
     if words:
         pdfs = [p for p in pdfs if any(w in os.path.basename(p).lower() for w in words)]
-    if not pdfs:
+    manual = sorted(glob.glob(os.path.join(MANUAL_DIR, "*.json")))
+    if not pdfs and not manual:
         sys.exit("Aucune fiche dans ADC\\")
     cards, ids = [], set()
+    # fiches recopiées à la main (images, scans) : toujours incluses, et prioritaires sur un PDF de même id
+    for path in manual:
+        with open(path, encoding="utf-8") as f:
+            c = json.load(f)
+        ids.add(c["id"])
+        print("%-34s (recopiée à la main : adc_manual/%s)" % (c["name"][:34], os.path.basename(path)))
+        cards.append(c)
     for pdf in pdfs:
         try:
             c = parse(pdf)

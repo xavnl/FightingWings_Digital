@@ -3,6 +3,7 @@
 Documents originaux/
 Application/build/
 Application/scenarios/
+Application/adc_manual/
 
 # Python
 __pycache__/

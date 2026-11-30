@@ -5,8 +5,10 @@ Carte et pions du module Vassal « Fighting Wings » (Vassal\fw V60b.vmod, fichi
   build/counters/<id>.png        pions des avions (images du module, vue de dessus)
   build/data/counters.js         const COUNTERS = [{ name, imgs: [id, …] }, …]
 
-Utilisation :  python tools/extract_vassal.py
-Il faut Pillow (pip install pillow). Tout build/ reste hors dépôt (images protégées par le droit d'auteur).
+Utilisation :  python tools/extract_vassal.py            (carte et pions)
+               python tools/extract_vassal.py counters   (pions seulement : pas besoin de Pillow)
+Il faut Pillow (pip install pillow) pour la carte.
+Pions en plus : extensions Vassal (Vassal\*.vmdx, ex. « MC200Glad.vmdx » : Mc.200, Gladiator), images de dessus « …t.png ». Tout build/ reste hors dépôt (images protégées par le droit d'auteur).
 
 La carte « Blue N is UP » du module n'a pas d'image : c'est une couleur (153, 205, 255) de 10907 × 7170 pixels sur laquelle
 Vassal dessine la grille (dx 173.205, dy 200, « sideways », numéros « CCRR »). C'est la même grille que la carte « Blue Sky »
@@ -16,17 +18,13 @@ hex à côté plat en haut), et la page tourne la caméra pour mettre le Nord en
 Jolly Rogers (côtés d'hex 3130/3231, 4012/3911 : colonnes impaires décalées vers le bas ; les Val volent SE de 3425 à 2735).
 Valeurs recopiées dans src/js/02-carte.js (BOARDS.blue), en pixels de l'image d'ORIGINE (avant réduction).
 """
+import glob
 import json
 import math
 import os
 import re
 import sys
 import zipfile
-
-try:
-    from PIL import Image, ImageDraw, ImageFont
-except ImportError:
-    sys.exit("Il faut Pillow : python -m pip install pillow")
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DOCS = os.path.join(os.path.dirname(ROOT), "Documents originaux")   # documents du jeu, à côté du dossier Application
@@ -42,6 +40,10 @@ def slug(s):
 
 
 def blue_map():
+    try:
+        from PIL import Image, ImageDraw, ImageFont
+    except ImportError:
+        sys.exit("Il faut Pillow : python -m pip install pillow")
     g = BLUE
     s = SCALE
     w, h = round(g["w"] * s), round(g["h"] * s)
@@ -74,12 +76,24 @@ def blue_map():
 
 
 def counters():
-    z = zipfile.ZipFile(VMOD)
-    names = set(z.namelist())
-    xml = z.read("buildFile.xml").decode("utf-8", "replace")
     out = os.path.join(BUILD, "counters")
     os.makedirs(out, exist_ok=True)
     lst = []
+    for path in [VMOD] + sorted(glob.glob(os.path.join(DOCS, "Vassal", "*.vmdx"))):
+        ext = path.lower().endswith(".vmdx")
+        pieces(zipfile.ZipFile(path), out, lst, r"t\.png$" if ext else r"(Top|T)\.png$", re.I if ext else 0)
+        if ext:
+            print("extension : " + os.path.basename(path))
+    os.makedirs(os.path.join(BUILD, "data"), exist_ok=True)
+    with open(os.path.join(BUILD, "data", "counters.js"), "w", encoding="utf-8") as f:
+        f.write("const COUNTERS = " + json.dumps(lst, ensure_ascii=False) + ";\n")
+    print("écrit : build/counters/ (%d pions d'avions) et build/data/counters.js" % sum(len(x["imgs"]) for x in lst))
+
+
+def pieces(z, out, lst, top_re, flags):
+    """Pions d'un module ou d'une extension (zip) ajoutés à lst ; top_re = nom de l'image de dessus."""
+    names = set(z.namelist())
+    xml = z.read("buildFile.xml").decode("utf-8", "replace")
 
     def add(name, img):
         if "images/" + img not in names:
@@ -99,15 +113,12 @@ def counters():
         name, body = m.group(1), m.group(2)
         if "AC DataLabel" not in body:
             continue
-        tops = [i for i in dict.fromkeys(re.findall(r"[\w .#\-]+\.png", body)) if re.search(r"(Top|T)\.png$", i)]
+        tops = [i for i in dict.fromkeys(re.findall(r"[\w .#\-]+\.png", body)) if re.search(top_re, i, flags)]
         if tops:
             add(name.strip(), tops[0].strip())
-    os.makedirs(os.path.join(BUILD, "data"), exist_ok=True)
-    with open(os.path.join(BUILD, "data", "counters.js"), "w", encoding="utf-8") as f:
-        f.write("const COUNTERS = " + json.dumps(lst, ensure_ascii=False) + ";\n")
-    print("écrit : build/counters/ (%d pions d'avions) et build/data/counters.js" % sum(len(x["imgs"]) for x in lst))
 
 
 if __name__ == "__main__":
-    blue_map()
+    if sys.argv[1:] != ["counters"]:
+        blue_map()
     counters()

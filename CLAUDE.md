@@ -50,6 +50,16 @@ gros canons, roquettes, tir défensif des autres bombardiers, lecture des autres
 - `ADC\<pays>\*.pdf` : fiches FW (format « JDW Jan06 ») et d'autres séries (ASP, OTR, WD, sets « Fighting_Wings_ADC_set_* » à
   plusieurs pages) : seules A6M3, D3A2 Val, F4U-1D sont extraites et vérifiées (`python tools/extract_adc.py A6M3 D3A2 F4U-1D`).
   Sans argument, le script lit tout ce qu'il peut (40 fiches, NON vérifiées, certaines mal lues : à contrôler avant usage).
+  Lancer le script depuis PowerShell : il faut le pdftotext de poppler (scoop) ; celui du Bash (xpdf, /ucrt64) ne lit pas les tableaux.
+- Fiches recopiées à la main (30/11/2026) : `Application\adc_manual\<id>.json` (hors dépôt, .gitignore), mêmes champs qu'une fiche
+  lue + « counter » (pion Vassal quand le nom ne suffit pas, lu par counterFor) ; toujours ajoutées par extract_adc.py. Faites et
+  vérifiées dans l'onglet ADC : Hurricane Mk.IA (Trop.) (PNG `ADC\UK\Screenshot 2026-08-23 163916.png`) et Gladiator Mk.II (scan
+  `ADC\UK\Gloster Gladiator.pdf`, version finlandaise, pion « gladmkii1940t »), Macchi MC.200 « Saetta » (PNG `ADC\IT\MC 200.png`,
+  copié de `Documents\Air War\Fighting Wings\ADCs\IT\`, autre dossier de fiches de l'utilisateur à regarder aussi). Pas de Minibox
+  pour ces trois-là. Pions Mc.200 (Africa, Spots, Russia) et Gladiator Mk. I / Mk. II : extension Vassal `Vassal\MC200Glad.vmdx`
+  (copiée de Downloads), lue par extract_vassal.py avec le module (toutes les `Vassal\*.vmdx`, image de dessus « …t.png ») ;
+  `python tools/extract_vassal.py counters` = pions seuls, sans Pillow (Pillow absent des Python de cet ordinateur : la carte
+  build/maps/blue.jpg ne peut pas être refaite sans l'installer). Fiche Mc.200 : « counter » = mc200africat. Commande actuelle : `python tools/extract_adc.py A6M3 D3A2 F4U-1D`.
 - `Vassal\fw V60b.vmod` (zip, 194 Mo, lu sans décompresser).
 
 ## Différences relevées FW / TW (lot 1)

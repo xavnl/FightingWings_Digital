@@ -7,6 +7,13 @@
       "runtimeArgs": ["-m", "http.server", "8822", "--directory", "Application/build/dist"],
       "port": 8822,
       "autoPort": false
+    },
+    {
+      "name": "tiger-wings",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "8821", "--directory", "C:/Users/xhard/Documents/Tiger Wings digital/build/dist"],
+      "port": 8821,
+      "autoPort": false
     }
   ]
 }
