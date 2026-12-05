@@ -161,6 +161,7 @@ class View:
 
 
 def underside(top, col):
+    """Silhouette pleine de la couleur col, contour foncé (dessous ; aussi l'arrière, d'après la vue de face)."""
     v = object.__new__(View); v.w, v.h = top.w, top.h
     dark = tuple(int(c * 0.45) for c in col)
     v.rgb = []
@@ -224,7 +225,9 @@ def box(pdf, country, bid=""):
             "dessus": face(topU.paint(up), S, L),
             "dessous": face(underside(topU.flip(), under), S, L),
             "face": face(front.paint(up), S, H),
-            "arriere": face(front.mirror().paint(up), S, H),
+            # pas de vue arrière sur les fiches : silhouette de la vue de face retournée, peinte sans les détails de l'avant
+            #  (hélice, capot moteur, verrière vus de face), contour foncé (5/12/2026 : l'arrière montrait l'avant)
+            "arriere": face(underside(front.mirror(), up), S, H),
         },
     }
 

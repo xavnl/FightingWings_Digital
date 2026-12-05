@@ -239,6 +239,8 @@ gros canons, roquettes, tir défensif des autres bombardiers, lecture des autres
 - Minibox (l'utilisateur préfère les box 3D aux pions plats, 5/12/2026) : `python tools/extract_boxes.py hurricane-mk-iib-trop
   a6m2-zero g3m-m22-nell` (6 Minibox en tout) ; couleurs : Nell vert foncé / gris (PAINT_ID), A6M2 « Japan », Hurricane « United
   Kingdom ». Faces vérifiées (découpe propre, proportions longueur / envergure justes). Toute nouvelle fiche jouée : faire sa Minibox.
+  Face ARRIÈRE (corrigée le 5/12/2026, l'utilisateur voyait l'avant à l'arrière) : silhouette pleine de la vue de face retournée
+  (underside), sans hélice ni capot ; les 6 Minibox refaites, dossier de partage refait.
 - « G3M BBIC and BRFP rules » (règle 2) : BARRÉES par l'auteur (utilisateur, 5/12/2026) : les arbitres gèrent les bombardiers.
 - Puissance multimoteur (4.1, 05d powerMax) : accel listée par moteur × nombre de moteurs ; pertes de puissance des critiques sur un
   seul moteur (pas encore de dégâts moteur par moteur).
