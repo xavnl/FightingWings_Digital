@@ -68,9 +68,11 @@
     const i = powerCol(a, speed); if (i < 0) return null;
     const x = a.power[band][i];
     let v = emer && x && x.emer !== undefined && !dmgOf(p).noEmer ? x.emer : cellVal(p, x); if (v === null) return null;
-    const D = dmgOf(p);
-    if (D.seized || D.powerLoss >= 5) return 0;
-    if (D.powerLoss) v = fvt(v, [3, 2, 1, 0][D.powerLoss - 1]);
+    const D = dmgOf(p), n = engCount(p);
+    // multimoteur (4.1) : accel listée PAR MOTEUR ; les pertes de puissance des critiques sont comptées sur un seul moteur
+    const one = D.seized || D.powerLoss >= 5 ? 0 : D.powerLoss ? fvt(v, [3, 2, 1, 0][D.powerLoss - 1]) : v;
+    if (n === 1 && one === 0) return 0;
+    v = v * (n - 1) + one;
     if (D.sev) v = v - fvt(v, 0);
     if (D.L.pw >= 0) v = fvt(v, D.L.pw);
     return v;

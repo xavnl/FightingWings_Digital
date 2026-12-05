@@ -22,7 +22,8 @@ sur demande de l'utilisateur ; avant chaque commit, vérifier `git status` : auc
 Table de vol numérique pour **Fighting Wings** (J.D. Webster, Clash of Arms, 3e édition), copiée de **Tiger Wings Digital**
 (`C:\Users\xhard\Documents\Tiger Wings digital`, voir son CLAUDE.md : même architecture, mêmes onglets, mêmes fichiers js).
 Tiger Wings est une version simplifiée de Fighting Wings : le moteur de mouvement / combat repris de TW est une BASE
-PROVISOIRE, à mettre aux règles FW lot par lot. Pour l'instant, un seul scénario : **The Jolly Rogers** (1/11/1943).
+PROVISOIRE, à mettre aux règles FW lot par lot. Scénarios : **The Jolly Rogers** (1/11/1943) et **Vicious Bees** (22/1/1942,
+mis en place le 5/12/2026, voir plus bas).
 
 Lot 1 — **Socle FW, FAIT (15/11/2026)** :
 - Carte « Blue N is UP » (tools/extract_vassal.py) ; pions du module FW ; fiches ADC FW (tools/extract_adc.py) ; Minibox des
@@ -59,7 +60,11 @@ gros canons, roquettes, tir défensif des autres bombardiers, lecture des autres
   pour ces trois-là. Pions Mc.200 (Africa, Spots, Russia) et Gladiator Mk. I / Mk. II : extension Vassal `Vassal\MC200Glad.vmdx`
   (copiée de Downloads), lue par extract_vassal.py avec le module (toutes les `Vassal\*.vmdx`, image de dessus « …t.png ») ;
   `python tools/extract_vassal.py counters` = pions seuls, sans Pillow (Pillow absent des Python de cet ordinateur : la carte
-  build/maps/blue.jpg ne peut pas être refaite sans l'installer). Fiche Mc.200 : « counter » = mc200africat. Commande actuelle : `python tools/extract_adc.py A6M3 D3A2 F4U-1D`.
+  build/maps/blue.jpg ne peut pas être refaite sans l'installer). Fiche Mc.200 : « counter » = mc200africat.
+  Commande actuelle (5/12/2026) : `python tools/extract_adc.py A6M3 D3A2 F4U-1D Mk-IIB A6M2 G3M` (+ Hurricane IIB trop, A6M2 m21,
+  G3M2 m22 Nell : fiches « TW ADC 1.x » de `ADC\UK\`, vérifiées dans l'onglet ADC). Lecture ajoutée : munitions « 3.5 (6) » (ammoAlt),
+  « 25 (5x5)* », groupes « LG, RG », arme à main « FG* » (handheld), en-tête « Range » sans Total, TT / HT sans BT / ET, « Slip / Skid
+  FPs », équipage sur deux lignes, « Fuel (Var.) » (= ligne Normal du tableau Mission Fuel, protFuelVar), bloc « DEFENSIVE GUN ARCS ».
 - `Vassal\fw V60b.vmod` (zip, 194 Mo, lu sans décompresser).
 
 ## Différences relevées FW / TW (lot 1)
@@ -198,7 +203,7 @@ gros canons, roquettes, tir défensif des autres bombardiers, lecture des autres
   recharge, collisions (% ≥ 85 avec modificateurs ; dégâts 4D10 / 3D10 / 2D10 selon l'angle, une critique par 3 hits ; empilements sûrs
   selon la formation).
 - mvT (05e) : setting, emer, anyInv (inversé à un moment), jink (facings et pas de transition à HT+).
-- Pas fait : zone de danger du head-on, explosions sur les voisins, armes de 30 mm / 37 mm+, roquettes, tir défensif hors D3A2 (codes à
+- Pas fait : zone de danger du head-on, explosions sur les voisins, armes de 30 mm / 37 mm+, roquettes, tir défensif hors D3A2 et G3M2 (codes à
   lire dans les fiches), décalages verticaux des armes défensives en montée / piqué, « acquisition time », fratricide, « If a line ».
 - Vérifié (15/11/2026, navigateur, JS) : LH de base, table des odds, 4 déflexions, critiques mixtes, tir du F4U sur 6 Val (enrayage,
   critiques de chaque zone, bombe qui explose), tir défensif seul et combiné (3 Val), contrôle de fuite, onglet sans erreur.
@@ -219,6 +224,40 @@ gros canons, roquettes, tir défensif des autres bombardiers, lecture des autres
 - Manuels (anglais) réécrits pour FW : src/manuals/player.html, referee.html (FATT, banks, initiative FW, tir défensif, largage, PV).
 - Scénario : scenarios/Jolly Rogers/Jolly Rogers.json complété directement (bomb, bombVP) : le fichier de positions du Bureau n'existe
   plus, le script ponctuel du scratchpad ne peut plus le relire. Le JSON du scénario fait foi.
+
+## Scénario Vicious Bees (scenarios/Vicious Bees/Vicious Bees.json, 5/12/2026)
+
+- `Documents originaux\Scénarios\Vicious Bees.pdf` (M14, JD Webster) ; fabriqué par un script ponctuel (scratchpad), le JSON fait foi.
+  Joueurs (utilisateur, 5/12/2026 ; owner = surnom quand il y en a un) : Nells #1-9 « Druid » (Drew) ; Hurricanes #1-2 « Splat » (Pat M.),
+  #3 « Xavier » (l'utilisateur), #4 « Bob K. », #5-6 « Jonathan » ; Zéros #1 et #6 « Meebah » (Craig), #2 et #5 « Andre », #3 et #4
+  « Adder » (Daniel B.). mp.players rempli, multijoueur éteint, arbitre vide (l'arbitre se choisit dans Game).
+- 9 G3M2 Nell (rouge, formation fixe : #1 mène #2, #3 et les leaders #4 (#5, #6) et #7 (#8, #9), loaded, bomb « Bombs ») ;
+  6 Hurricane IIB (bleu, trois paires flexibles 1-2, 3-4, 5-6 ; leaders regular, ailiers green) ; 6 A6M2 (rouge, vics flexibles :
+  #1 veteran ace mène #2, #3 en 2547 2548 2749 cap SW 20.0 RB ; #4 regular ace mène #5, #6 en 3442 3243 3444 cap NW 20.5 LB — choix
+  fait d'après la forme des vics et l'ordre de la règle 4, le PDF ne dit pas quel groupe est où). 20 tours, base 15 000 ft.
+- Pions : pas de G3M dans le module Vassal → g4m1top ; hurricanemkiitop ; a6m2ak1941t.
+- Minibox (l'utilisateur préfère les box 3D aux pions plats, 5/12/2026) : `python tools/extract_boxes.py hurricane-mk-iib-trop
+  a6m2-zero g3m-m22-nell` (6 Minibox en tout) ; couleurs : Nell vert foncé / gris (PAINT_ID), A6M2 « Japan », Hurricane « United
+  Kingdom ». Faces vérifiées (découpe propre, proportions longueur / envergure justes). Toute nouvelle fiche jouée : faire sa Minibox.
+- « G3M BBIC and BRFP rules » (règle 2) : BARRÉES par l'auteur (utilisateur, 5/12/2026) : les arbitres gèrent les bombardiers.
+- Puissance multimoteur (4.1, 05d powerMax) : accel listée par moteur × nombre de moteurs ; pertes de puissance des critiques sur un
+  seul moteur (pas encore de dégâts moteur par moteur).
+- Tir défensif généralisé (05p DEF_ARCS) : secteurs en clock lines (lignes « ( ) » exclues), limites verticales par hex (vLim, U, A/C = 0),
+  exceptions par secteur et angles morts (blind), arme à main à côté choisi (p.hhSide { side, ready } : le 1er tir désigne le côté ;
+  bouton dans Combat › Defensive fire ; changer = 3 tours sans tirer). Chaque arme tire une fois par tour (shots[].guns). Mitrailleur
+  par arme (gunnerIdx : « (FG) » dans le nom, sinon les « gunner » dans l'ordre) ; « Two pilots » = pilot + co-pilot, « 3 x gunners ».
+  Vérifié (navigateur) : 6 positions autour d'un Nell (FG gauche / droite, TT arrière 6+ à 3+, DG (05)-(07), angles morts LG / RG),
+  tir FG + TT, changement de côté sauvegardé ; Val de Jolly Rogers inchangé (ligne 6:00 plus haut seulement).
+- Pas fait : pilote tué d'un avion à co-pilote (encore « abattu »), décalages verticaux des arcs en montée / piqué, carburant Short / Long.
+
+## Partage d'une partie (tools/share.py, 5/12/2026, comme Warbirds Digital)
+
+- `python tools/share.py "scenarios/Vicious Bees/Vicious Bees.json"` (depuis Application\, lance build.py) → `build/partage/<nom du JSON>/` :
+  flight-table.html en UN fichier (window.TWD_START = la partie, lue par 03-partie.js quand le navigateur n'a pas de partie pour ce
+  dossier, « New game » y revient ; window.TWD_INLINE = carte, pions et Minibox du scénario, pas de .js à côté ; window.TWD_ADC_ROOT =
+  "ADC/" pour le lien de l'onglet ADC), ADC/<pays>/ = fiches des avions, Manuals/, README.txt (anglais, liste des avions et joueurs),
+  et `build/partage/<nom>.zip` à envoyer (Vicious Bees ≈ 3,6 Mo). Prévisualisation : config « partage-vb » (port 8823).
+- Après une correction de la page, relancer share.py pour les dossiers déjà envoyés.
 
 ## Repris tel quel de Tiger Wings
 

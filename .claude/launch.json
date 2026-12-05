@@ -9,6 +9,13 @@
       "autoPort": false
     },
     {
+      "name": "partage-vb",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "8823", "--directory", "Application/build/partage/Vicious Bees"],
+      "port": 8823,
+      "autoPort": false
+    },
+    {
       "name": "tiger-wings",
       "runtimeExecutable": "python",
       "runtimeArgs": ["-m", "http.server", "8821", "--directory", "C:/Users/xhard/Documents/Tiger Wings digital/build/dist"],

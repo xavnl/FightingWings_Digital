@@ -73,6 +73,7 @@
         bomb: String(p.bomb || ""), defDecl: p.defDecl && typeof p.defDecl === "object" ? p.defDecl : null, jettDecl: Math.round(+p.jettDecl || 0),
         crew: Array.isArray(p.crew) ? p.crew.map(String) : [], engHits: Math.round(+p.engHits || 0), fuelHits: Math.round(+p.fuelHits || 0),
         reload: p.reload && typeof p.reload === "object" ? p.reload : {}, jamDef: p.jamDef && typeof p.jamDef === "object" ? p.jamDef : {},
+        hhSide: p.hhSide && typeof p.hhSide === "object" ? p.hhSide : {},   // arme à main (G3M FG) : côté de tir { side, ready } (05p)
         // combat (05p) : hits reçus, munitions restantes par groupe, groupes hors d'usage, tour où l'avion a été abattu
         hits: Math.max(0, Math.round(+p.hits || 0)), hitsLog: Array.isArray(p.hitsLog) ? p.hitsLog : [],
         ammo: p.ammo && typeof p.ammo === "object" ? p.ammo : {}, gunsOut: Array.isArray(p.gunsOut) ? p.gunsOut.map(String) : [],
@@ -95,7 +96,8 @@
   }
   let state = null;
   try { state = cleanGame(JSON.parse(localStorage.getItem(GAME_KEY))); } catch (e) { state = null; }
-  if (!state) state = cleanGame(clone(DEFAULT));
+  // partie de départ : celle d'un dossier de partage (window.TWD_START, tools/share.py), sinon le premier scénario
+  if (!state) state = cleanGame(clone(window.TWD_START || DEFAULT));
   setBoard(state.scen.board);
   let selected = state.planes.find(p => p.id === state.sel) || state.planes[0];
   const gameData = () => ({ v: 1, turn: state.turn, scen: state.scen, sel: selected.id, dice: state.dice || [], init: state.init || null, boost: state.boost || {}, nextTails: state.nextTails || null, shots: state.shots || [], checks: state.checks || [], seq: state.seq || 0, mp: state.mp || null,

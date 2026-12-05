@@ -300,7 +300,20 @@
     return n;
   }
   const AREA = d => d <= 2 ? "Engine" : d <= 4 ? "Fuel tanks" : d === 5 ? "Hollow space" : d === 6 ? "Cockpit" : d <= 8 ? "Wings" : d === 9 ? "Equipment" : "Flight controls";
-  const crewNames = p => String((adcOf(p) || {}).crew || "Pilot").split(/,|\band\b/).map(x => x.trim()).filter(Boolean);
+  //  équipage de la fiche, un nom par membre ; « Two pilots » = pilot, co-pilot ; « 3 x gunners » = trois gunners (G3M)
+  const NUMW = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
+  const crewNames = p => String((adcOf(p) || {}).crew || "Pilot").split(/,|\band\b/).map(x => x.trim().replace(/\.$/, "")).filter(Boolean).flatMap(x => {
+    const m = /^(one|two|three|four|five|six|\d)\s*(?:x\s+)?(.+?)s?$/i.exec(x); if (!m) return [x];
+    const n = NUMW[m[1].toLowerCase()] || +m[1], w = m[2];
+    return Array.from({ length: n }, (_, i) => /^pilot$/i.test(w) ? (i ? "co-pilot" : "pilot") : w + " " + (i + 1));
+  });
+  //  membre d'équipage qui sert l'arme défensive g : nom marqué « (FG) », sinon les « gunner » dans l'ordre des armes non marquées
+  function gunnerIdx(p, g) {
+    const N = crewNames(p), tag = i => (/\(([A-Z]{2}\d?)\)/.exec(N[i]) || [])[1], defs = ((adcOf(p) || {}).guns || []).filter(isDefGun).map(x => x.id);
+    const t = N.findIndex((x, i) => tag(i) === g.id); if (t >= 0) return t;
+    const free = defs.filter(id => !N.some((x, i) => tag(i) === id)), gun = N.map((x, i) => i).filter(i => i > 0 && !tag(i) && /gunner/i.test(N[i]));
+    const k = free.indexOf(g.id); return k >= 0 && k < gun.length ? gun[k] : -1;
+  }
   const crewSt = p => { const n = crewNames(p).length; p.crew = Array.from({ length: n }, (_, i) => (p.crew || [])[i] || (i === 0 && p.wia ? "WIA" : "")); return p.crew; };
   const radial = a => /radial/i.test((a && a.enginePower) || "");
   const destroysAt = (p, k) => ["M", "H"].includes(clsOf(p)) ? 3 : 2;            // deux longerons / queues : F, L ; trois : M et plus
@@ -481,11 +494,57 @@
   }
 
   // ---- tir défensif (10.5, Combat Tables page 5) ----
-  //  Couverture des armes défensives : codes FW 3.0. Fiche D3A2 « Rear +30, high to low » convertie par le scénario Jolly Rogers :
-  //  « 04 - 08 ; 6+ to -6, except 6 line U+ to (1/2)+ (at least 100 feet per ≤ 2 hexes) ».
-  const DEF_ARCS = { "d3a2-val": { DG: { from: 4, to: 8, up: 6, down: 6, line6: { up: "U", low: 0.5 }, manual: true } } };
+  //  Champs de tir des armes défensives (10.5) : codes FW 3.0, recopiés des fiches.
+  //   arcs : secteurs [de, à, de exclu, à exclu] en clock lines, dans le sens horaire (« (05) - (07) » = [5, 7, true, true] ; [0, 12] = 360°) ;
+  //   hi / lo : limites verticales par hex (« 6+ » = 6, « 9– » = −9, « A/C » = 0, U = illimité ; > 9 = U) ;
+  //   ex : exceptions par secteur (autres limites, ou blind: true = angle mort entre ces limites) ;
+  //   sides : arme à main tirée d'un côté au choix (G3M FG : désigné au début du combat, changer de côté = 3 tours sans tirer).
+  //  Fiche D3A2 « Rear +30, high to low » convertie par le scénario Jolly Rogers : « 04 - 08 ; 6+ to -6, except 6 line U+ to (1/2)+ ».
+  //  Fiche G3M2 m22 (dgCover) : FG 10 - 11 (left) or 01 - 02 (right), 3+ to 3– ; TT 360°, 6+ to A/C except 05 - 07 = 6+ to 3+ ;
+  //  DG (05) - (07), 12+ to A/C ; LG 07 - 11, 9+ to 9–, except blind 10 - 11, 1+ to 1– ; RG 01 - 05, 9+ to 9–, except blind 01 - 02, 1+ to 1–.
+  const U = Infinity;
+  const DEF_ARCS = {
+    "d3a2-val": { DG: { arcs: [[4, 8]], hi: 6, lo: -6, ex: [{ arc: [6, 6], hi: U, lo: 0.5 }] } },
+    "g3m-m22-nell": {
+      FG: { sides: { L: [10, 11], R: [1, 2] }, hi: 3, lo: -3, swap: 3 },
+      TT: { arcs: [[0, 12]], hi: 6, lo: 0, ex: [{ arc: [5, 7], hi: 6, lo: 3 }] },
+      DG: { arcs: [[5, 7, true, true]], hi: U, lo: 0 },
+      LG: { arcs: [[7, 11]], hi: 9, lo: -9, ex: [{ arc: [10, 11], hi: 1, lo: -1, blind: true }] },
+      RG: { arcs: [[1, 5]], hi: 9, lo: -9, ex: [{ arc: [1, 2], hi: 1, lo: -1, blind: true }] },
+    },
+  };
   const VZERO = { 1: 100, 2: 100, 3: 200, 4: 200, 5: 300, 6: 300, 7: 400, 8: 400, 9: 500, U: 600 };
   function defArcOf(p, g) { const A = DEF_ARCS[(adcOf(p) || {}).id]; return A && A[g.id.replace(/-.*/, "")] || null; }
+  //  b (relèvement, −180 à 180) dans le secteur a ? Lignes comprises, sauf celles entre ( ) ; à portée 0 (b null) : oui
+  function inArc(b, a) {
+    if (b === null) return true;
+    const e = 0.01 / 30, c = ((b / 30) % 12 + 12) % 12, span = a[1] - a[0] >= 12 ? 12 : ((a[1] - a[0]) % 12 + 12) % 12;
+    if (span === 12) return true;
+    let pos = ((c - a[0]) % 12 + 12) % 12; if (12 - pos < e) pos = 0;
+    if (pos > span + e) return false;
+    if (a[2] && pos < e) return false;
+    if (a[3] && Math.abs(pos - span) < e) return false;
+    return true;
+  }
+  const arcTxt = a => a[1] - a[0] >= 12 ? "360°" : a[0] === a[1] ? pad2(a[0] || 12) + ":00 line" : (a[2] ? "(" : "") + pad2(a[0] || 12) + (a[2] ? ")" : "") + " - " + (a[3] ? "(" : "") + pad2(a[1] % 12 || 12) + (a[3] ? ")" : "");
+  //  limite verticale (ft) d'un code à h hex ; à portée 0 : table des codes (Combat Tables page 5 ; U = 600)
+  const vLim = (n, h) => n === 0 ? 0 : Math.sign(n) * (h === 0 ? (isFinite(n) ? VZERO[Math.min(9, Math.ceil(Math.abs(n)))] : VZERO.U) : isFinite(n) ? 100 * Math.ceil(Math.abs(n) * h - 1e-9) : U);
+  const vTxt = n => n === 0 ? "A/C" : (isFinite(n) ? (Math.abs(n) === 0.5 ? "(1/2)" : Math.abs(n)) : "U") + (n > 0 ? "+" : "−");
+  //  côté d'une arme à main : p.hhSide[g] = { side: "L" | "R", ready: tour où elle peut de nouveau tirer }
+  const hhSideOf = (p, g) => (p.hhSide || {})[g.id] || null;
+  function hhSwitch(p, g) {
+    const A = defArcOf(p, g), cur = hhSideOf(p, g); if (!A || !A.sides) return;
+    const side = cur ? (cur.side === "L" ? "R" : "L") : "R";
+    p.hhSide = Object.assign({}, p.hhSide, { [g.id]: { side, ready: cur ? state.turn + (A.swap || 0) : 0 } });
+  }
+  //  membre d'équipage de l'arme (gunnerIdx) hors de combat ?
+  function gunnerOut(p, g) {
+    const C = crewSt(p), i = gunnerIdx(p, g);
+    if (i > 0) return C[i] === "KIA" || C[i] === "OUT" ? crewNames(p)[i] : null;
+    return C.length > 1 && C.slice(1).every(s => s === "KIA" || s === "OUT") ? "gunner" : null;
+  }
+  const gunnerWia = (p, g) => { const C = crewSt(p), i = gunnerIdx(p, g); return i > 0 ? C[i] === "WIA" : C.slice(1).some(s => s === "WIA"); };
+  const firedDef = (p, g) => (state.shots || []).some(s => s.turn === state.turn && s.def && (s.guns || []).includes(p.id + ":" + g.id));
   // facteur selon la ligne d'horloge de la CIBLE par laquelle le tir arrive (Defensive Firepower Strength Modifiers)
   const defMult = b => { if (b === null) return 1 / 2; const x = Math.abs(b); return x < 0.01 ? 1 : x <= 30.01 ? 2 / 3 : x <= 90.01 ? 1 / 2 : x < 149.99 ? 1 / 3 : 1 / 2; };
   const defMultTxt = m => m === 1 ? "full" : m > 0.6 ? "2/3" : m === 0.5 ? "1/2" : "1/3";
@@ -505,22 +564,30 @@
   // un mitrailleur g de l'avion p peut-il tirer sur t ? { ok, why, range, af, mult }
   function defGunOn(p, g, t) {
     const A = defArcOf(p, g), a = adcOf(p), why = [];
-    const C = crewSt(p); if (C.length > 1 && C.slice(1).every(s => s === "KIA" || s === "OUT")) why.push("gunner out of action");
+    const go = gunnerOut(p, g); if (go) why.push(go + " out of action");
     if (gunOut(p, g)) why.push(g.id + " out of action");
     if (ammoLeft(p, g) <= 0) why.push("no ammunition");
     if ((p.reload || {})[g.id] >= state.turn) why.push("reloading until the end of turn " + p.reload[g.id]);
+    if (firedDef(p, g)) why.push(g.id + " already fired this turn (10.5)");
     if (!A) { why.push("no field of fire known for " + g.id); return { ok: false, why }; }
-    const b = relBearing(p, t), h = rangeHex(p, t), dAlt = t.alt - p.alt, line6 = b !== null && Math.abs(b) >= 179.99;
-    const inH = b === null || Math.abs(b) >= 30 * A.from - 0.01;          // arc arrière symétrique 04 à 08 (lignes comprises)
-    if (!inH) why.push("not in the " + pad2(A.from) + " to " + pad2(A.to) + " clock lines (" + clockOf(b) + ")");
-    let vOk;
-    if (line6 && A.line6) vOk = dAlt >= 100 * Math.ceil(h / 2);            // ligne 6:00 : plus haut seulement, au moins 100 ft par 2 hex
-    else vOk = h === 0 ? Math.abs(dAlt) <= VZERO[A.up] : dAlt <= A.up * 100 * h && dAlt >= -A.down * 100 * h;
-    if (!vOk) why.push("not in the vertical field of fire (" + (line6 && A.line6 ? "6:00 line: higher only, at least 100 ft per 2 hexes" : A.up + "+ to " + A.down + "− per hex") + "; it is " + Math.abs(dAlt) + " ft " + (dAlt >= 0 ? "higher" : "lower") + ")");
+    const b = relBearing(p, t), h = rangeHex(p, t), dAlt = t.alt - p.alt;
+    // arme à main : côté désigné (sinon le premier tir le désigne) ; changement de côté en cours
+    const hs = A.sides && hhSideOf(p, g);
+    if (hs && hs.ready > state.turn) why.push(g.id + " switching to the " + (hs.side === "L" ? "left" : "right") + " side: fires again on turn " + hs.ready);
+    const arcs = A.sides ? (hs ? [A.sides[hs.side]] : Object.values(A.sides)) : A.arcs;
+    const side = A.sides ? (hs ? hs.side : Object.keys(A.sides).find(k => inArc(b, A.sides[k]))) : null;
+    if (!arcs.some(x => inArc(b, x))) why.push("not in the " + arcs.map(arcTxt).join(" or ") + " clock lines (" + clockOf(b) + ")");
+    // limites verticales : celles du secteur d'exception où se trouve la cible, sinon celles de l'arme ; angles morts
+    const X = (A.ex || []).filter(x => !x.blind && b !== null && inArc(b, x.arc)).slice(-1)[0] || A, hi = vLim(X.hi, h), lo = vLim(X.lo, h);
+    const howAlt = "it is " + Math.abs(dAlt) + " ft " + (dAlt >= 0 ? "higher" : "lower");
+    if (dAlt > hi || dAlt < lo) why.push("not in the vertical field of fire (" + (X !== A ? arcTxt(X.arc) + ": " : "") + vTxt(X.hi) + " to " + vTxt(X.lo) + " per hex; " + howAlt + ")");
+    (A.ex || []).filter(x => x.blind && b !== null && inArc(b, x.arc)).forEach(x => {
+      if (dAlt <= vLim(x.hi, h) && dAlt >= vLim(x.lo, h)) why.push("blind area " + arcTxt(x.arc) + ", " + vTxt(x.hi) + " to " + vTxt(x.lo) + " per hex (" + howAlt + ")");
+    });
     const range = totalRange(p, t), af = ((a.gunAF[g.id] || [])[range]) || 0;
     if (!af) why.push("range " + range + ": out of range");
     const mult = defMult(relBearing(t, p));
-    return { ok: !why.length, why, range, af, mult, fp: Math.round(af * mult * 100) / 100 };
+    return { ok: !why.length, why, range, af, mult, fp: Math.round(af * mult * 100) / 100, side };
   }
   // tir défensif combiné : gunners = [{ p, g }] ; règles de formation et de portée (8.5.3, 10.5)
   function defOf(target, gunners) {
@@ -552,7 +619,7 @@
     S.ds = ta.def; S.odds = oddsOf(S.fp, S.ds);
     const M = (v, t) => { if (v) S.mods.push({ v, t }); };
     universalMods(ps, M);
-    const C = crewSt(ps); M(C.slice(1).some(s => s === "WIA") ? 20 : 0, "gunner wounded");
+    M(S.parts.some(x => x.p === ps && gunnerWia(ps, x.g)) ? 20 : 0, "gunner wounded");
     M(-5 * (ta.size || 0), "target size " + (ta.size > 0 ? "+" : "") + ta.size);
     if (S.odds && S.odds.col >= 3) { const e = S.odds.excess, d = S.ds; M(e >= 2 / 3 * d ? -15 : e >= d / 2 ? -10 : e >= d / 3 ? -5 : 0, "excess firepower " + num(e) + " of " + d); }
     if (S.odds && S.odds.under) M(5 * S.odds.under, "odds under 1-6");
@@ -573,7 +640,7 @@
   function defText(S) {
     const L = ["Defensive fire at " + callsign(S.tg) + (S.prime ? " (prime shooter " + callsign(S.prime) + ")" : "")];
     L.push(lineOf(S.tg));
-    S.parts.forEach(x => L.push("  " + callsign(x.p) + " " + x.g.id + ": range " + x.range + ", AF " + num(x.af) + " × " + defMultTxt(x.mult) + " = " + num(x.fp)));
+    S.parts.forEach(x => L.push("  " + callsign(x.p) + " " + x.g.id + (x.side ? " (" + (x.side === "L" ? "left" : "right") + " side)" : "") + ": range " + x.range + ", AF " + num(x.af) + " × " + defMultTxt(x.mult) + " = " + num(x.fp)));
     L.push("Attack: " + num(S.fp) + ":" + S.ds + " = " + (S.odds ? ODDS_COLS[S.odds.col] : "–") + " Mods: " + modsTxt(S));
     L.push("Final: " + (S.col !== undefined ? ODDS_COLS[S.col] : "–") + "; " + (S.mod > 0 ? "+" : "") + pad2s(S.mod));
     return L.join("\n");
@@ -584,12 +651,13 @@
     L.push("Roll: " + R.txt + " → base LH " + (R.base > 0 ? "+" : "") + R.base + (S.mod ? " " + (S.mod > 0 ? "+ " : "- ") + Math.abs(S.mod) : "") + " = " + (fin > 0 ? "+" : "") + fin + " → " + (hits ? hits + " hit" + (hits > 1 ? "s" : "") : "miss"));
     S.parts.forEach(x => {
       const p = x.p, g = x.g; p.ammo = Object.assign({}, p.ammo); p.ammo[g.id] = Math.max(0, ammoLeft(p, g) - 1);
+      if (x.side && !hhSideOf(p, g)) { p.hhSide = Object.assign({}, p.hhSide, { [g.id]: { side: x.side, ready: 0 } }); L.push(callsign(p) + " " + g.id + ": " + (x.side === "L" ? "left" : "right") + " side designated"); }
       // chargeurs « (D x N) » (10.6) : chargeur vide → rechargement D5 tours
       if (g.mags && p.ammo[g.id] > 0 && (g.ammo - p.ammo[g.id]) % g.mags[1] === 0) { const d = Math.ceil(dieRoll(10, "reload time D5 (" + g.id + ")", p) / 2); p.reload = Object.assign({}, p.reload, { [g.id]: state.turn + d }); L.push(callsign(p) + " " + g.id + ": drum empty, reloading " + d + " turn" + (d > 1 ? "s" : "") + " (10.6)"); }
     });
     if (R.r !== 100 && R.r >= 98) { const x = S.parts[dieRoll(S.parts.length, "defensive gun jam: which gun", ps) - 1]; x.p.gunsOut = (x.p.gunsOut || []).concat(x.g.id); x.p.jamDef = Object.assign({}, x.p.jamDef, { [x.g.id]: state.turn }); L.push("Gun jam (roll " + R.txt + "): " + callsign(x.p) + " " + x.g.id + " jammed; recharge D10 ≤ 7 at the end of the turn (10.1)"); }
     if (hits) applyHits(target, ps, hits, [S.crit], { sh: ps, front: S.front, rear: S.rear, on12: S.on12, beam: false, range: S.range, def: true }, L);
-    const rec = { turn: state.turn, sh: ps.id, tg: target.id, text: L.join("\n"), range: S.range, def: true, crit: S.crit };
+    const rec = { turn: state.turn, sh: ps.id, tg: target.id, text: L.join("\n"), range: S.range, def: true, crit: S.crit, guns: S.parts.map(x => x.p.id + ":" + x.g.id) };
     logShot(ps, rec);
     return rec;
   }

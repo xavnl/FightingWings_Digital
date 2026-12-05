@@ -105,6 +105,10 @@ def parse(pdf):
     for k, lab in [("type", "A/C Type"), ("engine", "Engine\\(s\\)"), ("enginePower", "Eng\\. Pwr"), ("crew", "A/C Crew"),
                    ("maxSpeed", "Max Speed"), ("ceiling", "Max Ceiling")]:
         card[k] = field(t, lab + r":\s*(.+?)(?:\s{3,}|\n)", default="")
+    # équipage sur deux lignes (G3M : « Two pilots, bombardier-nav. (FG), » puis « radioman (TT), 3 x gunners. »)
+    m = re.search(r"A/C Crew:[^\n]*,[ \r]*\n[ ]{6,}([^:\r\n]+?)(?:\s{3,}|\r?\n)", t)
+    if m:
+        card["crew"] = (card["crew"] + " " + m.group(1).strip()).strip()
     card["def"] = field(t, r"Defense Factor:\s*(\d+)", int)
     card["size"] = field(t, r"Size Modifier:\s*([+\-–]?\s*\d+)", sint, 0)
     m = re.search(r"Damage Factor:\s*(\d+)\s*/\s*(\d+)", t)
@@ -112,16 +116,22 @@ def parse(pdf):
     card["endurance"] = field(t, r"Endurance:\s*([\d /]+?)(?:\s{2,}|\n)", default="").strip()
     card["view"] = field(t, r"Cockpit View:\s*(\w+)", default="")
     card["blind"] = field(t, r"Blind Area:[ ]*([^\n]*?)(?:\s{3,}|\s*\n)", default="")
-    m = re.search(r"Protection:\s*(?:\w\s*=\s*)?Cockpit\s*([+\-–]\s*\d)\s*Fuel\s*([+\-–]\s*\d)\s*Engine\s*([+\-–]\s*\d)", t)
-    card["prot"] = {"cockpit": sint(m.group(1)), "fuel": sint(m.group(2)), "engine": sint(m.group(3))} if m else {"cockpit": 0, "fuel": 0, "engine": 0}
+    m = re.search(r"Protection:\s*(?:\w\s*=\s*)?Cockpit\s*([+\-–]\s*\d)\s*Fuel\s*([+\-–]\s*\d|\(Var\.?\))\s*Engine\s*([+\-–]\s*\d)", t)
+    card["prot"] = {"cockpit": sint(m.group(1)), "fuel": 0 if "Var" in m.group(2) else sint(m.group(2)), "engine": sint(m.group(3))} if m else {"cockpit": 0, "fuel": 0, "engine": 0}
+    if m and "Var" in m.group(2):    # « Fuel (Var.) » : protection de la mission « Normal » du tableau Mission Fuel (G3M)
+        mm = re.search(r"Normal\s*≤\s*\d+\s+([+\-–]\s*\d)\s+(\d+)", t)
+        card["prot"]["fuel"] = sint(mm.group(1)) if mm else 0
+        card["protFuelVar"] = ("fuel protection varies with mission range (Short / Normal / Long): Normal used"
+                               + (" (" + mm.group(1).replace("–", "-") + ", added load " + mm.group(2) + ")" if mm else ""))
     m = re.search(r"Climb Decel / Dive Accel:\s*(\d+(?:\.\d+)?)\s*/\s*(\d+(?:\.\d+)?)", t)
     card["climbDecel"], card["diveAccel"] = (float(m.group(1)), float(m.group(2))) if m else (None, None)
     m = re.search(r"Weight and Load Limit:\s*([\d,]+)\s*/\s*(\S+\s*-\s*\S+)", t)
     card["weight"], card["load"] = (num(m.group(1)), re.sub(r"\s+", "", m.group(2))) if m else (None, "")
     card["cls"] = field(t, r"Class:\s*([A-Z]+)", default="F")
     card["vp"] = field(t, r"Victory Points:\s*(\d+\s*[–\-]\s*\d+)", lambda s: s.replace("–", "-").replace(" ", ""), "")
-    m = re.search(r"TT\s*\((\d+(?:\.\d+)?)\)\s*HT\s*\((\d+(?:\.\d+)?)\)\s*BT\s*\((\d+(?:\.\d+)?)\)\s*ET\s*\((\d+(?:\.\d+)?)\)", t)
-    card["turnDecel"] = {k: float(m.group(i + 1)) for i, k in enumerate(["TT", "HT", "BT", "ET"])} if m else None
+    # bombardiers : « TT (1)  HT (2)  BT  ET » (pas de decel pour BT / ET : rythmes absents de la fiche)
+    m = re.search(r"TT\s*\((\d+(?:\.\d+)?)\)\s*HT\s*\((\d+(?:\.\d+)?)\)\s*BT(?:\s*\((\d+(?:\.\d+)?)\))?\s*ET(?:\s*\((\d+(?:\.\d+)?)\))?", t)
+    card["turnDecel"] = {k: float(m.group(i + 1)) for i, k in enumerate(["TT", "HT", "BT", "ET"]) if m.group(i + 1)} if m else None
 
     # ---- performances (une ligne par bande) et puissance (bande répétée en fin de ligne) ----
     lv = r"(?:43\+|\d{1,2}\s*-\s*\d{1,2})"
@@ -142,8 +152,8 @@ def parse(pdf):
     card["power"] = power
     m = re.search(r"Levels\s+Band\s+(\d+\.\d\s*-\s*\d+\.\d.*?)\s+Band\s*$", t, re.M)
     card["powerCols"] = [re.sub(r"\s+", " ", x.strip()) for x in re.findall(r"\d+\.\d\s*(?:-\s*\d+\.\d|\+)", m.group(1))] if m else []
-    for k, lab in [("bankFPs", "Banking FPs:"), ("slipFPs", "Side Slip FPs:")]:
-        m = re.search(re.escape(lab) + r"\s*((?:\d+(?:\s*/\s*\d+)?\s*){1,4})", t)
+    for k, lab in [("bankFPs", r"Banking FPs:"), ("slipFPs", r"(?:Side Slip|Slip\s*/\s*Skid) FPs:")]:
+        m = re.search(lab + r"\s*((?:\d+(?:\s*/\s*\d+)?\s*){1,4})", t)
         vals = re.findall(r"\d+(?:\s*/\s*\d+)?", m.group(1)) if m else []
         card[k] = [int(v.split("/")[0]) for v in vals]
         if k == "bankFPs" and any("/" in v for v in vals):
@@ -154,19 +164,33 @@ def parse(pdf):
     for l in lines:
         # colonne de gauche seulement : la ligne continue par le tableau de puissance (« 31 - 36   VH … »)
         lft = re.sub(r"\s{3,}(?:43\+|\d{1,2}\s*-\s*\d{1,2})\s+(?:UH|EH|VH|HI|MH|ML|LO|VL)\b.*$", "", l)
-        m = re.match(r"^\s*([A-Z]{1,2}\d?(?:-[LR])?)\s+(One|Two|Three|Four|Five|Six|Twin|Quad|\d)\s+(\S.*?)\s+(\(\d+x\d+\)\*?|\d+(?:\.\d+)?)\s+(\d+)\s*$", lft)
+        # « FG* » = arme à main ; « LG, RG » = deux groupes ; munitions « 3.5 (6) » (variante) ou « 25 (5x5)* » (chargeurs)
+        gid = r"[A-Z]{1,2}\d?(?:-[LR])?"
+        m = re.match(r"^\s*(" + gid + r"\*?(?:\s*,\s*" + gid + r")*)\s+(One|Two|Three|Four|Five|Six|Twin|Quad|\d)\s+(\S.*?)\s+"
+                     r"(\(\d+x\d+\)\*?|\d+(?:\.\d+)?(?:\s*\(\d+(?:\.\d+)?(?:x\d+)?\)\*?)?)\s+(\d+)\s*$", lft)
         if m and not gun_hdr:
-            g = {"id": m.group(1), "weapon": (m.group(2) + " " + m.group(3)).strip(), "crit": int(m.group(5))}
-            a = m.group(4)
-            mm = re.match(r"\((\d+)x(\d+)\)", a)
-            if mm:
-                g["mags"] = [int(mm.group(1)), int(mm.group(2))]
-                g["ammo"] = float(int(mm.group(1)) * int(mm.group(2)))
-            else:
-                g["ammo"] = float(a)
-            guns.append(g)
+            for i in re.split(r"\s*,\s*", m.group(1)):
+                g = {"id": i.rstrip("*"), "weapon": (m.group(2) + " " + m.group(3)).strip(), "crit": int(m.group(5))}
+                if i.endswith("*"):
+                    g["handheld"] = True
+                a = m.group(4)
+                mm = re.search(r"\((\d+)x(\d+)\)", a)
+                if mm:
+                    g["mags"] = [int(mm.group(1)), int(mm.group(2))]
+                    g["ammo"] = float(int(mm.group(1)) * int(mm.group(2)))
+                    n0 = re.match(r"(\d+)\s*\(", a)    # « 25 (5x5)* » : 25 = munitions ; « Type 92 (10x5)* » : 92 fait partie du nom
+                    if n0 and int(n0.group(1)) != g["ammo"]:
+                        g["weapon"] += " " + n0.group(1)
+                else:
+                    g["ammo"] = num(re.match(NUM, a).group(0))
+                    mm = re.search(r"\((" + NUM + r")\)", a)
+                    if mm:                      # variante (A6M2 : 6 coups de canon après juillet 1942)
+                        g["ammoAlt"] = num(mm.group(1))
+                guns.append(g)
             continue
-        m = re.match(r"^\s*Range\s+(.*?)\(?Total\)?", l)
+        # en-tête « Range N1 N2 DG ––– Total », « Range W1 W2 (Total) » ou « Range FG TT DG LG RG     NOTES & VARIANTS »
+        tok = r"(?:" + gid + r"|[" + D + r"]{2,})"
+        m = re.match(r"^\s*Range\s+((?:" + tok + r"\s+)*" + tok + r")(?=\s*(?:\(?Total\)?|NOTES\b|$))", l)
         if m:                               # « W1 » dans l'en-tête = groupe « W1-L » de la liste des armes
             gun_hdr = [next((g["id"] for g in guns if g["id"].split("-")[0] == h), h) for h in m.group(1).split()]
             continue
@@ -228,7 +252,7 @@ def parse(pdf):
             break
         if not on:
             continue
-        if re.search(r"(ADC\s+\d+\.\d+|JDW\s+\w+\d\d)\s*$", l):
+        if re.search(r"(ADC\s+\d+\.\d+|JDW\s+\w+\d\d)\s*$", l) or "DEFENSIVE GUN ARCS" in l:
             break
         if col is None:
             m2 = re.search(r"\S", l[58:]) if len(l) > 58 else None
@@ -241,6 +265,33 @@ def parse(pdf):
     if not hdr:
         txt = re.sub(r"(\w)- (\w)", r"\1\2", " ".join(notes))
         card["notes"] = re.sub(r"\s+", " ", txt).strip()
+
+    # ---- fiches TW de bombardiers (G3M) : « DEFENSIVE GUN ARCS » sous les notes (une ligne « FG: … » par arme) ----
+    if not hdr:
+        on, cov = False, []
+        for l in lines:
+            if "DEFENSIVE GUN ARCS" in l:
+                on = True
+                continue
+            if on:
+                m = re.match(r"^\s*([A-Z]{2}\d?):\s*(.+?)(?:\s{3,}|\s*$)", l)
+                if m:
+                    cov.append(m.group(1) + ": " + m.group(2).replace("–", "-"))
+        if cov:
+            card["dgCover"] = " / ".join(cov)
+        # note de la colonne de gauche sous la liste des armes (« * See Chapter 10 … », arme à main)
+        gn, on = [], False
+        for l in lines:
+            if re.match(r"^\s*\*\s*See Chapter", l):
+                on = True
+            if on:
+                if not l.strip() or "Gun Attack Factors" in l:
+                    if gn:
+                        break
+                    continue
+                gn.append(re.split(r"\s{3,}", l.strip())[0])
+        if gn:
+            card["notes"] = (card.get("notes", "") + " Guns: " + re.sub(r"\s+", " ", " ".join(gn)).lstrip("* ")).strip()
     m = re.search(r"((?:TW|FW)\s*[-–]\s*.*?ADC\s+\d+\.\d+|JDW\s+\w+\d\d)\s*$", t, re.M)
     card["edition"] = m.group(1).replace("–", "-") if m else ""
     return card

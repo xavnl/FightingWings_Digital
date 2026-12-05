@@ -80,8 +80,13 @@
     $("cbDGuns").innerHTML = G.map(x => {
       const d = tg ? defGunOn(x.p, x.g, tg) : { ok: false, why: [] }, w = defFireWhy(x.p), ok = d.ok && !w.length;
       if (o.sel[key(x)] === undefined) o.sel[key(x)] = x.p === p;
+      // arme à main (G3M FG) : côté de tir, et changement de côté (3 tours sans tirer)
+      const A = defArcOf(x.p, x.g), hs = A && A.sides && hhSideOf(x.p, x.g), sideN = s => s === "L" ? "left" : "right";
+      const sw = A && A.sides ? ' <button type="button" class="mini" data-sw="' + key(x) + '" title="' + (hs ? "Switching sides takes " + A.swap + " turns during which the gun may not fire" : "Side designated at the start of combat (otherwise by its first shot)") + '">' +
+        (hs ? sideN(hs.side) + " side → " + sideN(hs.side === "L" ? "R" : "L") : "designate: right side") + "</button>" : "";
       return '<label><input type="checkbox" data-dg="' + key(x) + '"' + (o.sel[key(x)] && ok ? " checked" : "") + (ok ? "" : " disabled") + "> " + esc(callsign(x.p)) + " " + x.g.id +
-        " <small>ammo " + num(ammoLeft(x.p, x.g)) + (ok ? " · range " + d.range + ", AF " + num(d.af) + " × " + defMultTxt(d.mult) : " · " + esc(w.concat(d.why).join("; "))) + "</small></label>";
+        (ok && d.side && !hs ? " (" + sideN(d.side) + " side)" : "") +
+        " <small>ammo " + num(ammoLeft(x.p, x.g)) + (ok ? " · range " + d.range + ", AF " + num(d.af) + " × " + defMultTxt(d.mult) : " · " + esc(w.concat(d.why).join("; "))) + "</small></label>" + sw;
     }).join("");
     const chosen = G.filter(x => o.sel[key(x)] && tg && defGunOn(x.p, x.g, tg).ok && !defFireWhy(x.p).length);
     const S = defOf(tg, chosen);
@@ -106,6 +111,11 @@
   $("cbJettDecl").addEventListener("click", () => { const p = selected; p.jettDecl = p.jettDecl === state.turn ? 0 : state.turn; refresh(); });
   $("cbDDecl").addEventListener("click", () => { const p = selected, o = dfOpt[p.id] || {}; p.defDecl = p.defDecl && p.defDecl.turn === state.turn ? null : { turn: state.turn, tgt: o.tgt, sel: Object.assign({}, o.sel) }; refresh(); });
   $("cbDTgt").addEventListener("change", e => { (dfOpt[selected.id] = dfOpt[selected.id] || {}).tgt = e.target.value; refresh(); });
+  $("cbDGuns").addEventListener("click", e => {
+    const k = e.target.dataset && e.target.dataset.sw; if (!k) return;
+    const [pid, gid] = k.split(":"), q = state.planes.find(x => x.id === pid), g = q && ((adcOf(q) || {}).guns || []).find(x => x.id === gid);
+    if (g) { hhSwitch(q, g); refresh(); }
+  });
   $("cbDGuns").addEventListener("change", e => { const k = e.target.dataset.dg; if (!k) return; const o = dfOpt[selected.id] = dfOpt[selected.id] || {}; (o.sel = o.sel || {})[k] = e.target.checked; refresh(); });
   $("cbDFire").addEventListener("click", () => {
     const p = selected, o = dfOpt[p.id] || {}, tg = state.planes.find(q => q.id === o.tgt); if (!tg) return;

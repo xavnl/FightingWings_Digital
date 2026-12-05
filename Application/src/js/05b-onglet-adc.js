@@ -29,7 +29,7 @@
       '<section><h2>' + esc(a.name) + ' <small>' + esc(a.country) + " · " + esc(a.entry) + " · " + esc(a.edition) + "</small></h2>" +
       '<dl class="adc"><dt>Type</dt><dd>' + esc(a.type) + "</dd><dt>Engine</dt><dd>" + esc(a.engine) + "</dd><dt>Power</dt><dd>" + esc(a.enginePower || "") +
       "</dd><dt>Crew</dt><dd>" + esc(a.crew) + "</dd><dt>Max speed</dt><dd>" + esc(a.maxSpeed) + "</dd><dt>Max ceiling</dt><dd>" + esc(a.ceiling) + "</dd></dl>" +
-      '<p class="note" style="margin-top:8px"><a href="../../../Documents%20originaux/ADC/' + encodeURI(a.file) + '" target="_blank" rel="noopener">Open the data card (PDF)</a> — the page reads the card; check it in case of doubt.</p></section>' +
+      '<p class="note" style="margin-top:8px"><a href="' + (window.TWD_ADC_ROOT || "../../../Documents%20originaux/ADC/") + encodeURI(a.file) + '" target="_blank" rel="noopener">Open the data card (PDF)</a> — the page reads the card; check it in case of doubt.</p></section>' +
       '<section><h2>Combat data</h2><dl class="kv">' +
       kv("Class", esc(a.cls), "Agility class (3.1.1): H, M, L or F") + kv("Defense factor", a.def + ' <small>size ' + signedInt(a.size) + "</small>") +
       kv("Damage factor", a.dmg ? a.dmg[0] + " / " + a.dmg[1] : "–", "More hits than the first number: severely damaged; more than the second: destroyed (7.4)") +
@@ -39,9 +39,9 @@
       kv("Cockpit view", esc(a.view) + (a.blind ? ' <small>blind ' + esc(a.blind) + "</small>" : "")) + kv("Endurance", esc(a.endurance)) +
       "</dl></section>" +
       '<section><h2>Aircraft performance chart <small>current band ' + band + " (" + altName(p.alt) + ")</small></h2><div class=\"table-wrap\"><table class=\"adct\"><thead><tr><th>Band</th><th>Min speed</th><th>Max speed</th><th>Max dive</th>" +
-      ["TT", "HT", "BT", "ET"].map(k => "<th>Min " + k + " (" + (td[k] === undefined ? "?" : fmt1(td[k]).replace(/\.0$/, "")) + ")</th>").join("") + "<th>Rate of climb</th></tr></thead><tbody>" + perfRows + "</tbody></table></div>" +
+      ["TT", "HT", "BT", "ET"].map(k => "<th>Min " + k + (td[k] === undefined ? "" : " (" + fmt1(td[k]).replace(/\.0$/, "") + ")") + "</th>").join("") + "<th>Rate of climb</th></tr></thead><tbody>" + perfRows + "</tbody></table></div>" +
       '<p class="note" style="margin-top:6px">Numbers in ( ) next to the turn rates: decel points per 30° of facing change started at that rate (6.2.10); EZ = half the TT decel. Numbers in ( ) in the cells: variant given in the notes. Power « 8 / 9 »: normal / emergency power.</p></section>' +
-      '<section><h2>Power versus speed chart <small>speed ' + speedText(p) + "</small></h2><div class=\"table-wrap\"><table class=\"adct\"><thead><tr><th>Band</th>" +
+      '<section><h2>Power versus speed chart <small>' + (/^\s*(two|three|four|six)/i.test(a.engine || "") ? "per engine (× " + ({ two: 2, three: 3, four: 4, six: 6 })[/^\s*(\w+)/.exec(a.engine)[1].toLowerCase()] + " engines, 4.1) · " : "") + "speed " + speedText(p) + "</small></h2><div class=\"table-wrap\"><table class=\"adct\"><thead><tr><th>Band</th>" +
       a.powerCols.map((c, i) => '<th class="' + (i === col ? "cur" : "") + '">' + esc(c) + "</th>").join("") + "</tr></thead><tbody>" + pwrRows +
       fpRow("Banking FPs" + (a.bankFPsR ? " (left / right)" : ""), a.bankFPsR ? a.bankFPs.map((v, i) => v + " / " + a.bankFPsR[i]) : a.bankFPs) + fpRow("Side slip FPs", a.slipFPs) + "</tbody></table></div></section>" +
       '<section><h2>Fire power chart</h2><div class="table-wrap"><table class="adct arm"><thead><tr><th>Guns</th><th>Type weapons</th><th>Ammo</th><th>Criticals</th></tr></thead><tbody>' +

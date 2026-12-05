@@ -45,7 +45,9 @@ PAINT_OTHER = ((160, 164, 146), (190, 194, 194))
 # couleurs propres à une fiche (id) : Pacifique 1943 (scénario Jolly Rogers)
 PAINT_ID = {"a6m3": ((70, 88, 64), (196, 196, 176)),          # Marine japonaise : vert foncé, dessous gris clair
             "d3a2-val": ((70, 88, 64), (196, 196, 176)),
-            "f4u-1d": ((58, 76, 112), (226, 228, 230))}       # US Navy : bleu de mer, dessous blanc
+            "f4u-1d": ((58, 76, 112), (226, 228, 230)),       # US Navy : bleu de mer, dessous blanc
+            # Malaisie 1942 (scénario Vicious Bees) : Nell vert foncé dessus ; A6M2 gris-vert clair (« Japan ») ; Hurricane « United Kingdom »
+            "g3m-m22-nell": ((70, 88, 64), (180, 182, 172))}
 
 
 def lib():
