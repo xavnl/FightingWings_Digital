@@ -235,7 +235,8 @@ gros canons, roquettes, tir défensif des autres bombardiers, lecture des autres
   6 Hurricane IIB (bleu, trois paires flexibles 1-2, 3-4, 5-6 ; leaders regular, ailiers green) ; 6 A6M2 (rouge, vics flexibles :
   #1 veteran ace mène #2, #3 en 2547 2548 2749 cap SW 20.0 RB ; #4 regular ace mène #5, #6 en 3442 3243 3444 cap NW 20.5 LB — choix
   fait d'après la forme des vics et l'ordre de la règle 4, le PDF ne dit pas quel groupe est où). 20 tours, base 15 000 ft.
-- Pions : pas de G3M dans le module Vassal → g4m1top ; hurricanemkiitop ; a6m2ak1941t.
+- Pions : Nell = g3m2mmalt (G3M2 « Malaya », extension `Vassalirpower40.vdmx` de l'utilisateur, 5/12/2026 ; aussi g3m2mt,
+  g3m2m1943t, Hurricane II hurriit / hurrii1942t / hurriiegyptt) ; hurricanemkiitop ; a6m2ak1941t.
 - Minibox (l'utilisateur préfère les box 3D aux pions plats, 5/12/2026) : `python tools/extract_boxes.py hurricane-mk-iib-trop
   a6m2-zero g3m-m22-nell` (6 Minibox en tout) ; couleurs : Nell vert foncé / gris (PAINT_ID), A6M2 « Japan », Hurricane « United
   Kingdom ». Faces vérifiées (découpe propre, proportions longueur / envergure justes). Toute nouvelle fiche jouée : faire sa Minibox.

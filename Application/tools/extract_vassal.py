@@ -8,7 +8,7 @@ Carte et pions du module Vassal « Fighting Wings » (Vassal\fw V60b.vmod, fichi
 Utilisation :  python tools/extract_vassal.py            (carte et pions)
                python tools/extract_vassal.py counters   (pions seulement : pas besoin de Pillow)
 Il faut Pillow (pip install pillow) pour la carte.
-Pions en plus : extensions Vassal (Vassal\*.vmdx, ex. « MC200Glad.vmdx » : Mc.200, Gladiator), images de dessus « …t.png ». Tout build/ reste hors dépôt (images protégées par le droit d'auteur).
+Pions en plus : extensions Vassal (Vassal\*.vmdx ou *.vdmx, ex. « airpower40.vdmx » : G3M2, Hurricane II…, ex. « MC200Glad.vmdx » : Mc.200, Gladiator), images de dessus « …t.png ». Tout build/ reste hors dépôt (images protégées par le droit d'auteur).
 
 La carte « Blue N is UP » du module n'a pas d'image : c'est une couleur (153, 205, 255) de 10907 × 7170 pixels sur laquelle
 Vassal dessine la grille (dx 173.205, dy 200, « sideways », numéros « CCRR »). C'est la même grille que la carte « Blue Sky »
@@ -79,8 +79,10 @@ def counters():
     out = os.path.join(BUILD, "counters")
     os.makedirs(out, exist_ok=True)
     lst = []
-    for path in [VMOD] + sorted(glob.glob(os.path.join(DOCS, "Vassal", "*.vmdx"))):
-        ext = path.lower().endswith(".vmdx")
+    # extensions : « .vmdx » (nom normal) ou « .vdmx » (airpower40.vdmx de l'utilisateur, 5/12/2026)
+    exts = sorted(glob.glob(os.path.join(DOCS, "Vassal", "*.vmdx")) + glob.glob(os.path.join(DOCS, "Vassal", "*.vdmx")))
+    for path in [VMOD] + exts:
+        ext = path.lower().endswith((".vmdx", ".vdmx"))
         pieces(zipfile.ZipFile(path), out, lst, r"t\.png$" if ext else r"(Top|T)\.png$", re.I if ext else 0)
         if ext:
             print("extension : " + os.path.basename(path))
