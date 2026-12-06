@@ -43,8 +43,23 @@
       " · safe dive " + (R.maxD === null || R.maxD === undefined ? "–" : fmt1(R.maxD)));
     if (!R.spin) info.push("attitude <b>" + attLabel(R.sPos, R.sInv) + "</b>" + (R.trans ? " → <b>" + esc(attLabel(R.trans.endPos, invSide(R.trans.endPos) || ((R.trans.endPos === 3 || R.trans.endPos === 9) && R.sInv !== !!R.trans.e.rv))) + "</b>" : "") +
       ": " + ruleTxt(R) + (R.mc ? " · MC " + (R.mc > 0 ? "+" : "−") + Math.abs(R.mc) + " ft" : "") + (R.pureV ? " · pure vertical flight" : ""));
-    if (a && !R.spin) info.push("banking FPs " + bankNeed(p, sp, "L") + (a.bankFPsR ? " L / " + bankNeed(p, sp, "R") + " R" : "") + " · side slip FPs " + slipNeed(p, sp) +
-      " · turns" + (R.chartS !== sp ? " (as speed " + fmt1(R.chartS) + ": " + R.steepBonus + ")" : "") + " " + RATES.map(r => { const E = chartEntry(R.chartS, r), m = r === "EZ" ? 0 : perfVal(p, R.band, r); return r + " " + (!E || m === null || sp < m ? "–" : E.txt); }).join(", "));
+    if (a && !R.spin) info.push("banking FPs " + bankNeed(p, sp, "L") + (a.bankFPsR ? " L / " + bankNeed(p, sp, "R") + " R" : "") + " per bank step · side slip FPs " + slipNeed(p, sp));
+    // tableau des virages à la vitesse de départ (5.2) : FPs par 30°, total pour 60° / 90°, decel par 30°
+    $("mvTurnsWrap").hidden = !a || !!R.spin;
+    if (a && !R.spin) {
+      $("mvTurnsCap").textContent = "Turns at start speed " + fmt1(sp) + (R.chartS !== sp ? " (Turn Chart read at speed " + fmt1(R.chartS) + ": " + R.steepBonus + ")" : "") +
+        " · a turn starts once the aircraft is banked toward it";
+      const fpsFor = (E, n) => E.deg ? Math.ceil(n * 30 / E.deg) : E.req[0] + (n - 1) * E.req[E.req.length - 1];
+      $("mvTurns").innerHTML = RATES.map(r => {
+        const E = chartEntry(R.chartS, r), m = r === "EZ" ? 0 : perfVal(p, R.band, r);
+        const ok = E && m !== null && sp >= m, dr = decelRate(r, sp), d = turnDecel(p, dr);
+        const per = !E ? "NA" : E.deg ? "1 FP = up to " + E.deg + "°" : E.req.length > 1 ? E.req[0] + ", then " + E.req[1] : String(E.req[0]);
+        const why = m === null ? "not listed" : !E ? "NA at this speed" : "below min speed";
+        return '<tr' + (ok ? "" : ' class="dim"') + "><td>" + r + "</td><td>" + (m === null ? "–" : fmt1(m)) + "</td>" +
+          (ok ? "<td>" + per + "</td><td>" + fpsFor(E, 2) + "</td><td>" + fpsFor(E, 3) + "</td><td>" + num(d) + (dr !== r ? " <small>(" + dr + ")</small>" : "") + "</td>"
+            : '<td colspan="4" style="text-align:left">' + why + "</td>") + "</tr>";
+      }).join("");
+    }
     const cs = parseCarry(p.mcarry);
     if (cs.turn || cs.roll || cs.slip) info.push("carried: " + carryText(Object.assign({}, cs, { notes: [], idle: false, ng: 0, dd: 0, comp: 0, gloc: 0 })));
     $("mvInfo").innerHTML = info.join("<br>");

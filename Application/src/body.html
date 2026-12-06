@@ -85,6 +85,9 @@
           <button type="button" id="mvNextTurn" title="All aircraft moved: next game turn">Next game turn</button></div>
         <p class="lines" id="mvStart" style="margin-top:8px"></p>
         <p class="note" id="mvInfo" style="margin-top:8px"></p>
+        <div class="table-wrap" id="mvTurnsWrap"><table class="adct mvturns"><caption id="mvTurnsCap"></caption>
+          <thead><tr><th>Turn rate</th><th title="Minimum start speed for this rate (ADC, band, damage, load)">Min speed</th><th title="FPs to play for each 30° facing (A/C Turn Rate Chart, 5.2)">FPs per 30°</th>
+            <th>60°</th><th>90°</th><th title="Decel per 30° facing at this start speed (4.2, 5.5.1)">Decel / 30°</th></tr></thead><tbody id="mvTurns"></tbody></table></div>
         <div class="mvtop">
           <label>Power <select id="mvPower"></select></label>
           <label title="Flight attitude transition (FATT, 6.1): pull = nose up for the pilot, push = nose down">Transition <select id="mvPitch"></select></label>
