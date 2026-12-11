@@ -138,6 +138,9 @@ button.mini { font-size: 11px; padding: 2px 8px; }
 .sopref ol { margin: 6px 0 0; padding-left: 20px; font-size: 12px; }
 .sopref li { margin: 2px 0; }
 .sopref li.empty { color: var(--muted); }
+details.paper { margin: 10px 0; }
+details.paper summary { cursor: pointer; }
+details.paper textarea { font: 12px var(--mono); }
 .mpbar { border: 1px solid var(--line); border-left: 4px solid var(--amber); border-radius: 8px; background: #fff; padding: 8px 12px; font-size: 12.5px; line-height: 1.5; margin-top: -10px; }
 .mpbar .actions { margin-top: 6px; }
 .mporder { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
