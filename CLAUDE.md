@@ -42,7 +42,8 @@ Lot 4 — **Combat FW, FAIT (15/11/2026)**, voir « Combat FW » plus bas.
 
 Lot 5 — **Bombes, PV, PBEM, manuels FW, FAIT (15/11/2026)**, voir « Emports, PV, PBEM, manuels » plus bas.
 
-Lot 6 — **Lecture de scénario PDF dans le navigateur, FAIT (12/12/2026)**, voir « Lecture de scénario PDF » plus bas.
+Lot 6 — **Lecture de scénario PDF dans le navigateur, FAIT (12/12/2026, étendu au format « Set Up: » le 11/12/2026)**,
+voir « Lecture de scénario PDF » plus bas.
 
 Lot 7 — **Lecture de fiche ADC PDF dans le navigateur, FAIT (11/12/2026)**, voir « Lecture de fiche ADC PDF » plus bas.
 
@@ -261,7 +262,8 @@ gros canons, roquettes, tir défensif des autres bombardiers, livret de scénari
   tir FG + TT, changement de côté sauvegardé ; Val de Jolly Rogers inchangé (ligne 6:00 plus haut seulement).
 - Pas fait : pilote tué d'un avion à co-pilote (encore « abattu »), décalages verticaux des arcs en montée / piqué, carburant Short / Long.
 
-## Lecture de scénario PDF (lot 6 ; src/lire/scenario-reader.js, src/js/05u-scenario-pdf.js, onglet Scenario, 12/12/2026)
+## Lecture de scénario PDF (lot 6 ; src/lire/scenario-reader.js, src/js/05u-scenario-pdf.js, onglet Scenario, 12/12/2026,
+étendu au format « Set Up: » de Jolly Rogers / Vicious Bees le 11/12/2026)
 
 - But (demande de l'utilisateur) : éviter tout problème avec l'auteur du jeu en ne mettant plus les VALEURS d'un scénario dans
   la page construite. Même principe que Warbirds Digital (src/lire/scenario-reader.js) : la page lit elle-même le PDF du
@@ -302,6 +304,47 @@ gros canons, roquettes, tir défensif des autres bombardiers, livret de scénari
   reconstruits sans erreur (titre, fond, carte, tableau d'avions complet) ; création réelle des avions (Tapped Over Schwerin :
   2 Tempest + 1 Bf 109K-4 « SR #4 » avec sa note ; Battle Over Kashmir : 4 PAF + 4 IAF Temp. II, camps bien séparés) ;
   `window.__twdErrors` vide.
+- **Bug signalé par l'utilisateur (11/12/2026)** : en lisant `Jolly Rogers.pdf` (pleine largeur, UN scénario par fichier —
+  pas le format magazine « Six-Pack »), le tableau Aircraft restait VIDE, « Create these aircraft » ne faisait rien (aucune
+  erreur affichée). Deux causes :
+  1. Ce PDF n'a pas de tableau « Aircraft: » ligne par avion : juste un résumé par camp (« Japanese = 9 x D3A2 Val »). Les
+     vraies positions sont dans une section à part, « Set Up: », une ligne PAR AVION déjà nommé, avec qualité de pilote et
+     une colonne Accel en plus (Pilot Hex Facing Altitude Speed Bank Accel Attitude) : jamais lue avant ce correctif.
+     Nouveau parseur `setupRow()` + mode `"setup"` dans `parseChunk()` : lit `« D3A2 m22 Val #1  reg  3425 SE 14.0 4.0 LV
+     0.0 LVL »` → nom déjà complet (pas de numérotation à faire), qualité de pilote portée en commentaire de la ligne FW
+     générée (« # pilot quality: reg », PAS réglée automatiquement, comme le reste) ; l'accel rejoint le format FW normal
+     entre bank et pitch (`parseLine()`, 03-partie.js, est basé sur des mots-clés, pas sur des positions : accepte une ligne
+     avec ou sans accel sans changement).
+  2. Plus grave, trouvé en creusant : `linesOfPage()` coupait TOUJOURS la page en deux colonnes (gauche/droite du milieu),
+     y compris sur une page PLEINE LARGEUR comme celle-ci — tout le texte de Jolly Rogers ET de Vicious Bees.pdf (même
+     format) en sortait mélangé (phrases coupées en deux, titre du scénario éclaté en deux morceaux loin l'un de l'autre).
+     Un bug déjà présent avant cette session, jamais remarqué faute d'avoir testé un PDF de ce format. Essai rejeté : deviner
+     « une vs deux colonnes » PAGE PAR PAGE en regardant si le texte déborde du milieu — donne un faux positif sur une VRAIE
+     page Six-Pack à deux colonnes (0,59, bien au-dessus du seuil prévu), car la grille du magazine aligne les deux colonnes
+     à la même hauteur. Repère fiable retenu, décidé pour TOUT LE FICHIER (jamais mélangé dans un même PDF) : la présence,
+     n'importe où dans le fichier, du texte d'en-tête du magazine (« Air Power Publications », « Six-Pack #N … Set » —
+     cherché sur le texte de la page entière sans espaces, peu importe comment PDF.js l'a coupé en mots) ; absent de Jolly
+     Rogers et Vicious Bees (qui citent pourtant aussi « JD Webster » en crédit, écarté comme repère pour cette raison).
+  3. Pendant les essais, `pdftotext -layout` (xpdf, premier sur le PATH) donnait un décalage ligne à ligne dans le tableau
+     « Set Up: » qui ressemblait à un défaut du PDF lui-même (chaque avion montrant les données du PRÉCÉDENT) — faux :
+     confirmé par `pdftotext -bbox` de poppler (scoop, voir note extract_adc.py) qu'il n'y a AUCUN décalage dans le fichier
+     réel (chaque ligne d'avion partage bien la même coordonnée y) ; pur artefact de xpdf, sans effet sur PDF.js (positions
+     réelles, comme poppler).
+  4. Repéré en testant Vicious Bees.pdf : une ligne de tableau illisible (crénage de police qui colle un hex en deux
+     morceaux, « 2 028 » au lieu de « 2028 ») ne doit plus arrêter la lecture de TOUT LE RESTE du tableau comme avant (une
+     seule ligne mauvaise perdait les avions suivants) : seule une ligne « Game Length: » / « Special Rules: » (toujours
+     après le tableau, dans les 3 mises en page vues) le termine pour de bon ; une ligne illisible entre deux est juste
+     gardée en note, visible pour correction à la main.
+  5. `aircraftRow()` étendu pour Vicious Bees.pdf (même tableau « Aircraft: » que Six-Pack, deux variantes en plus) :
+     compte en SUFFIXE (« G3M m22 x 9 ») en plus du PRÉFIXE Six-Pack (« 9 x … ») ; renvoi de règle spéciale avec un tiret
+     (« SR-2 », parfois espacé par le crénage : « SR - 2 ») en plus du « # » Six-Pack (« SR #2 ») — normalisés en sortie
+     sans espace superflu (`normSr()`), séparateur gardé (« SR #2 » / « SR-2 »).
+  6. Vérifié (11/12/2026, navigateur réel) : Jolly Rogers (19 avions : 9 D3A2, 6 A6M3, 4 F4U-1A, chaque position, qualité de
+     pilote et accel exacts, croisés avec `pdftotext -bbox`) et Vicious Bees (8/9 avions du tableau Aircraft:, le 9e gardé
+     en note à cause du crénage ci-dessus) lus correctement par les fonctions du lecteur ; flux RÉEL de l'onglet Scenario
+     testé de bout en bout pour Jolly Rogers (choix du fichier, choix du scénario, tableau Aircraft rempli, « Create these
+     aircraft » → 19 avions créés) ; PAS de régression sur les 12 scénarios Six-Pack (revérifiés en entier après ce
+     correctif, mêmes comptes qu'au 12/12/2026) ; `window.__twdErrors` vide dans tous les cas.
 - **Ancien sélecteur retiré (12/12/2026, demande de l'utilisateur)** : `tools/build.py` ne lit plus `scenarios/*/*.json` pour
   la page générique (`scenarios()` renvoie toujours `const SCENARIOS = [];`) ; retiré aussi : la section « Scenarios » de
   l'onglet Game (`gmScen` / `gmScenGo`), son code dans `05-panneau.js`, et la ligne `DEFAULT = SCENARIOS[0]...` de

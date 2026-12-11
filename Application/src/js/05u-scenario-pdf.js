@@ -40,8 +40,14 @@
     return rows;
   }
   function scPdfLineFor(row, num) {
-    const name = row.type + " #" + num, hex = row.sr ? hexName(Math.floor(COLS / 2), Math.floor(ROWS / 2)) : row.hex.replace(/\s+/g, "");
-    return { name, side: row.side, sr: row.sr, line: [name, hex, row.facing, row.alt, row.speed, row.bank, row.pitch].join(", ") };
+    // tableau « Set Up: » (Jolly Rogers.pdf, 11/12/2026) : chaque avion a déjà son propre nom et sa qualité de
+    // pilote (row.name/row.pilot, scenario-reader.js setupRow) — pas besoin de numéroter, et l'accel (row.accel,
+    // colonne « Accel » du tableau) rejoint le format FW normal (hex, cap, alt, vitesse, bank, accel, attitude).
+    const name = row.name || (row.type + " #" + num), hex = row.sr ? hexName(Math.floor(COLS / 2), Math.floor(ROWS / 2)) : row.hex.replace(/\s+/g, "");
+    const fields = [name, hex, row.facing, row.alt, row.speed, row.bank];
+    if (row.accel !== undefined) fields.push(row.accel);
+    fields.push(row.pitch);
+    return { name, side: row.side, sr: row.sr, pilot: row.pilot, line: fields.join(", ") };
   }
   function scPdfRows(sc) {
     scPdfGuessSides(sc.rows);
@@ -60,8 +66,11 @@
     const flat = sc.incomplete ? [] : scPdfRows(sc);
     const bySide = { blue: [], red: [] };
     flat.forEach(f => bySide[f.side].push(f));
+    // qualité de pilote (f.pilot, tableau « Set Up: », 11/12/2026) : donnée aussi fiable que la position, mais pas
+    // réglée toute seule (comme tout le reste) — juste un commentaire, à reporter à la main dans l'onglet Aircraft.
     $("scPdfLines").value = ["blue", "red"].filter(s => bySide[s].length).map(s =>
-      "# " + s + "\n" + bySide[s].map(f => f.line + (f.sr ? "   # position per special rule " + f.sr + " — move by hand" : "")).join("\n")).join("\n\n");
+      "# " + s + "\n" + bySide[s].map(f => f.line + (f.sr ? "   # position per special rule " + f.sr + " — move by hand" : "") +
+        (f.pilot ? "   # pilot quality: " + f.pilot : "")).join("\n")).join("\n\n");
     $("scPdfApplyMsg").textContent = sc.incomplete ? "This scenario's title and background are on a page not given (open the PDF that comes before this one too)." : "";
   }
   let scPdfBlobUrl = null;
