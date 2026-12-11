@@ -91,16 +91,11 @@ def data_file(name, fallback):
 
 
 def scenarios():
-    """Scénarios et parties de départ : scenarios/<nom>/<nom>.json (fichiers de partie), proposés dans Game › Scenarios."""
-    out = []
-    for path in sorted(glob.glob(os.path.join(ROOT, "scenarios", "*", "*.json"))):
-        try:
-            g = json.loads(read(path))
-        except ValueError as e:
-            print("attention : " + path + " illisible (" + str(e) + ")")
-            continue
-        out.append({"name": (g.get("scen") or {}).get("name") or os.path.splitext(os.path.basename(path))[0], "game": g})
-    return "const SCENARIOS = " + json.dumps(out, ensure_ascii=False, separators=(",", ":")) + ";"
+    """La page construite (build/dist/) ne contient plus aucun scénario en dur (12/12/2026, demande de l'utilisateur) :
+    le joueur choisit le sien dans l'onglet Scenario (lecture de PDF, lot 6) ou le monte à la main dans l'onglet Aircraft.
+    scenarios/<nom>/<nom>.json reste utilisé par tools/share.py (chemin donné explicitement sur sa ligne de commande,
+    pour partager UNE partie précise, p. ex. Jolly Rogers ou Vicious Bees) : jamais parcouru ni embarqué ici."""
+    return "const SCENARIOS = [];"
 
 
 def vendor_script(url):

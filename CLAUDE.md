@@ -42,8 +42,12 @@ Lot 4 — **Combat FW, FAIT (15/11/2026)**, voir « Combat FW » plus bas.
 
 Lot 5 — **Bombes, PV, PBEM, manuels FW, FAIT (15/11/2026)**, voir « Emports, PV, PBEM, manuels » plus bas.
 
+Lot 6 — **Lecture de scénario PDF dans le navigateur, FAIT pour les scénarios (12/12/2026)**, voir « Lecture de scénario PDF »
+plus bas ; ADC pas commencé (demande de l'utilisateur : « Commençons par les scénarios »).
+
 Suite possible (rien de décidé) : voir les « Pas fait » de chaque lot (hammerhead, volets, zone de danger du head-on, explosions,
-gros canons, roquettes, tir défensif des autres bombardiers, lecture des autres fiches ADC, livret de scénarios pour les PV).
+gros canons, roquettes, tir défensif des autres bombardiers, lecture des autres fiches ADC, livret de scénarios pour les PV) ;
+lecture des fiches ADC en PDF dans le navigateur (même principe que le lot 6, pas commencé).
 
 ## Documents (dans le dossier du projet, jamais modifiés)
 
@@ -256,6 +260,59 @@ gros canons, roquettes, tir défensif des autres bombardiers, lecture des autres
   Vérifié (navigateur) : 6 positions autour d'un Nell (FG gauche / droite, TT arrière 6+ à 3+, DG (05)-(07), angles morts LG / RG),
   tir FG + TT, changement de côté sauvegardé ; Val de Jolly Rogers inchangé (ligne 6:00 plus haut seulement).
 - Pas fait : pilote tué d'un avion à co-pilote (encore « abattu »), décalages verticaux des arcs en montée / piqué, carburant Short / Long.
+
+## Lecture de scénario PDF (lot 6 ; src/lire/scenario-reader.js, src/js/05u-scenario-pdf.js, onglet Scenario, 12/12/2026)
+
+- But (demande de l'utilisateur) : éviter tout problème avec l'auteur du jeu en ne mettant plus les VALEURS d'un scénario dans
+  la page construite. Même principe que Warbirds Digital (src/lire/scenario-reader.js) : la page lit elle-même le PDF du
+  scénario choisi par le joueur (qui le possède), dans le navigateur (PDF.js, CDN ajouté à page.html), rien n'est envoyé ni
+  gardé ; le scénario reste la propriété de son auteur. Fait pour les scénarios ; les fiches ADC restent pour l'instant écrites
+  en dur (ADC_LIB, lot pas commencé, l'utilisateur a dit de commencer par les scénarios).
+- Testé (12/12/2026) sur `Six-Pack#5 Scenario Set 1-4.pdf` (Air Power Publications, J.D. Webster) : mise en page magazine à
+  DEUX COLONNES, plusieurs scénarios par page, un scénario pouvant commencer ou finir sur une AUTRE page ou un AUTRE fichier
+  du pack. Chaque ligne de texte ET du tableau « Aircraft: » peut appartenir à l'une ou l'autre colonne, entrelacées par
+  hauteur de page : impossible de lire ligne à ligne (ni `getTextContent()` simple, ni son option de regroupement par ligne),
+  il faut reconstituer chaque colonne À PART par position (x, y) de chaque morceau de texte : colonne = moitié gauche / droite
+  de la page (x du milieu), puis dans chaque colonne, les morceaux sont groupés en lignes par y (tolérance 3 pt) et triés par
+  x — reconstitue une ligne de tableau même quand le flux du PDF ne donne pas ses cases dans l'ordre (ex. « Hex Facing » puis,
+  après tout le texte d'arrière-plan du scénario suivant, « Alt. Speed Bank Pitch » de la MÊME ligne du tableau).
+  IMPORTANT (bogue PDF.js trouvé sur ce PDF) : `getTextContent({disableCombineTextItems:true})` (découpage mot par mot, ce
+  qu'on voudrait pour la reconstitution) COLLE parfois la fin d'une ligne du tableau au DÉBUT de la ligne suivante dans un seul
+  morceau sans espace (« SHD » + « Bf 109G-6 » → « SHDBf 109G-6 », rendant le tableau illisible) ; `disableCombineTextItems:
+  false` (par défaut, celui de Warbirds) n'a pas ce bogue et donne déjà des morceaux correctement espacés — utilisé à la
+  place, avec le même regroupement en colonnes / lignes par position appliqué à ces morceaux (pas aux mots un par un).
+- Un scénario commence à chaque ligne « Background: » (ou « Background (solitaire): »…) : sa ligne PRÉCÉDENTE est le titre
+  (vérifié exact sur les 12 scénarios des 4 fichiers). Champs lus : Map:, <Nation> Ground Units: / Reinforcements: (dans les
+  notes, pas créés comme avion), Aircraft: (Hex Facing [Alt. Speed Bank Pitch], une ligne par groupe, Type éventuellement
+  préfixé « N x » et suffixé « * », Hex pouvant être un hex réel ou un renvoi « SR #N » = position donnée par une règle
+  spéciale, pas placée : avion créé au centre de la carte avec une note dessus, à déplacer à la main), Game Length:,
+  Special Rules: (notes, pas appliquées par la page). Alimente `parseLine()` (03-partie.js) directement, une ligne par avion.
+- Camp deviné par bloc contigu de même type exact : même camp que le 1er bloc (Blue) si même « clé de camp », sinon Red. Clé =
+  code d'opérateur en tête du type (« PAF », « IAF »…) s'il y en a (l'AVION peut être strictement le même des deux côtés —
+  « Battle Over Kashmir » : Temp. II des deux camps, seul « PAF » / « IAF » les distingue, aucune nation ne les sépare) ;
+  sinon nation du constructeur (table courte Bf/Fw/Me/Ju/Do/He = DE, Ki./A6M/G3M… = JP, Lav./Tu-2/Yak… = SU, MC./CR-42… = IT,
+  Hurricane/Spitfire/Tempest… = UK, F4U/F6F/P-51… = US) ; sinon le type lui-même. Juste un repère interne (Blue/Red FW, sans
+  rapport avec Allié/Axe) : affiché dans une zone de texte modifiable (« # blue » / « # red », avant « Create these
+  aircraft ») — À VÉRIFIER par le joueur, rien d'autre n'est deviné (qualité de pilote, charge, formation : à régler à la
+  main dans l'onglet Aircraft après lecture des Special Rules, affichées en lecture seule).
+- Plusieurs PDF choisis à la fois (`<input multiple>`) : leurs lignes sont mises à la suite dans l'ordre des fichiers avant
+  découpage en scénarios, pour le cas où un scénario commencerait sur un fichier et finirait sur le suivant.
+- Titres de scénario (lus pour le choix dans la liste, pas pour les données) : un défaut de police de ce PDF fait lire en
+  minuscule la lettre qui commence certains mots du titre (« Many » → « m any ») — bénin, lecture cosmétique seulement.
+- Vérifié (12/12/2026, navigateur réel, PDF.js, pas seulement un prototype) : les 12 scénarios des 4 fichiers « Six-Pack #5 »
+  reconstruits sans erreur (titre, fond, carte, tableau d'avions complet) ; création réelle des avions (Tapped Over Schwerin :
+  2 Tempest + 1 Bf 109K-4 « SR #4 » avec sa note ; Battle Over Kashmir : 4 PAF + 4 IAF Temp. II, camps bien séparés) ;
+  `window.__twdErrors` vide.
+- **Ancien sélecteur retiré (12/12/2026, demande de l'utilisateur)** : `tools/build.py` ne lit plus `scenarios/*/*.json` pour
+  la page générique (`scenarios()` renvoie toujours `const SCENARIOS = [];`) ; retiré aussi : la section « Scenarios » de
+  l'onglet Game (`gmScen` / `gmScenGo`), son code dans `05-panneau.js`, et la ligne `DEFAULT = SCENARIOS[0]...` de
+  `03-partie.js` (partie de départ sans sauvegarde : deux avions au milieu de la carte). `scenarios/Jolly Rogers/*.json` et
+  `scenarios/Vicious Bees/*.json` restent sur le disque, inchangés, hors dépôt : seul `tools/share.py` les lit encore
+  (chemin donné explicitement sur sa ligne de commande), pour en faire une page autonome (`window.TWD_START`) à partager —
+  c'est ce qui sert à (re)démarrer ces deux parties, sans rien écrire dans la page générique. **Les parties en cours ne sont
+  pas affectées** : elles se chargent depuis la sauvegarde du navigateur (`localStorage`, par dossier de la page), lue AVANT
+  tout scénario ou valeur par défaut (03-partie.js) ; vérifié (12/12/2026) qu'une sauvegarde existante se charge toujours
+  après ce retrait.
 
 ## Partage d'une partie (tools/share.py, 5/12/2026, comme Warbirds Digital)
 

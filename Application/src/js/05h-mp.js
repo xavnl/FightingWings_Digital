@@ -180,7 +180,7 @@
   // ---- verrous : un joueur ne touche qu'à ses avions, à son tour ; les boutons de l'arbitre sont cachés ----
   function applyLocks() {
     const lock = mpOn() && !isRef(), p = selected, mine = ownsP(p), mover = curMover(), M = mpOf();
-    ["inRoll", "addPlane", "delPlane", "mvNextTurn", "gmPrev", "gmNext", "gmScenGo", "gmNew", "cbFire", "cbDFire", "cbJett", "sStatus"].forEach(id => { $(id).hidden = lock; });
+    ["inRoll", "addPlane", "delPlane", "mvNextTurn", "gmPrev", "gmNext", "gmNew", "cbFire", "cbDFire", "cbJett", "sStatus"].forEach(id => { $(id).hidden = lock; });
     $("inDecl").querySelectorAll("select, input").forEach(el => {
       const id = el.dataset.tail || el.dataset.follow, q = id && state.planes.find(x => x.id === id);
       if (lock && q && (q.owner !== meName() || M.step !== "DEC")) el.disabled = true;

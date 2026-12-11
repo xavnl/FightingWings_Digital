@@ -84,9 +84,6 @@
   function renderGame() {
     $("gmTurn").textContent = state.turn + (state.scen.len ? " of " + state.scen.len : "");
     $("turnName").textContent = "Game turn " + state.turn + (state.scen.len ? " / " + state.scen.len : "") + (state.scen.name ? " · " + state.scen.name : "");
-    if ($("gmScen").options.length !== SCENARIOS.length)
-      $("gmScen").innerHTML = SCENARIOS.length ? SCENARIOS.map((s, i) => '<option value="' + i + '">' + esc(s.name) + "</option>").join("") : "<option>(no scenario in scenarios/)</option>";
-    $("gmScenGo").disabled = !SCENARIOS.length;
     renderVP();
   }
 
@@ -189,12 +186,6 @@
     location.reload();
     return true;
   }
-  let scenArmed = 0;
-  $("gmScenGo").addEventListener("click", () => {
-    const s = SCENARIOS[+$("gmScen").value]; if (!s) return;
-    if (Date.now() - scenArmed > 10000) { scenArmed = Date.now(); $("gmMsg").textContent = "Click « Start scenario » again within 10 s to replace this game by « " + s.name + " »."; return; }
-    loadGame(s.game, "This scenario file is not readable.");
-  });
   $("gmExport").addEventListener("click", () => {
     const g = Object.assign({ app: "Fighting Wings Digital", exported: new Date().toISOString() }, gameData());
     const name = (state.scen.name || state.planes.map(callsign).join(" vs ")).replace(/[\\\/:*?"<>|]+/g, " ").slice(0, 80);

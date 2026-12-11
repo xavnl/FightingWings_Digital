@@ -24,8 +24,10 @@
     : location.origin + location.pathname.replace(/\/[^\/]*$/, "");
   const GAME_KEY = "fwd-game-v1:" + PAGE_DIR;
 
-  // Partie de départ (sans partie gardée) : le premier scénario (Jolly Rogers), sinon deux avions au milieu de la carte Blue
-  const DEFAULT = (SCENARIOS[0] && SCENARIOS[0].game) || {
+  // Partie de départ (sans partie gardée ni window.TWD_START, 12/12/2026 : la page construite ne contient plus de scénario) :
+  // deux avions au milieu de la carte Blue ; le joueur choisit son scénario dans l'onglet Scenario (lecture de PDF) ou le
+  // monte à la main (onglet Aircraft).
+  const DEFAULT = {
     turn: 1,
     scen: { name: "", board: "blue", north: 90, base: 0, len: 30 },
     sel: "p1",

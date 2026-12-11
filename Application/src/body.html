@@ -297,6 +297,35 @@
           <label for="scNotes">Special rules</label><textarea id="scNotes" class="import" rows="4" spellcheck="false"></textarea>
         </div>
       </section>
+      <section aria-labelledby="scPdfTitle">
+        <h2 id="scPdfTitle">Open scenario (PDF)</h2>
+        <p class="note">Choose the PDF of an official scenario from a module you own: the page reads it itself, the same way it reads an
+          Aircraft Data Card. Nothing is sent anywhere. One PDF can hold several scenarios (pick which one below); a scenario split across
+          several pages of the same pack can be read in one go by choosing every page's PDF at once. It fills in the background, map name
+          and aircraft positions below — review them, then press “Create these aircraft”. Pilot quality, loads, formation and anything
+          else from the Special Rules are not set automatically: read them below and set them by hand in the Aircraft tab.</p>
+        <div class="actions">
+          <button type="button" id="scPdfBtn">Choose scenario PDF(s)…</button>
+          <input type="file" id="scPdfFile" accept=".pdf,application/pdf" multiple hidden>
+          <span class="msg" id="scPdfMsg" role="status"></span>
+        </div>
+        <div class="form" id="scPdfSelWrap" hidden><label for="scPdfSel">Scenario</label><select id="scPdfSel"></select></div>
+        <div id="scPdfBody" hidden>
+          <p class="note" id="scPdfBack"></p>
+          <p class="note" id="scPdfMap"></p>
+          <details style="margin-top:8px"><summary>Map, reinforcements, game length, special rules — <b>read it please: the page does not apply it</b></summary>
+            <pre class="lines" id="scPdfNotes" style="white-space:pre-wrap"></pre>
+          </details>
+          <div class="form" style="margin-top:8px"><label for="scPdfLines">Aircraft <small>one position line per aircraft, side guessed — review before creating</small></label>
+            <textarea class="import" id="scPdfLines" rows="8" spellcheck="false"></textarea></div>
+          <div class="form">
+            <label for="scPdfClear">Clear existing aircraft first</label>
+            <div class="inl"><input type="checkbox" id="scPdfClear"><small>remove every aircraft already in the game before creating the scenario's own</small></div>
+          </div>
+          <div class="actions"><button type="button" id="scPdfApply">Create these aircraft</button></div>
+          <p class="note" id="scPdfApplyMsg"></p>
+        </div>
+      </section>
       <section aria-labelledby="formTitle">
         <h2 id="formTitle">Formations (8.5)</h2>
         <p class="note">Set in the Aircraft tab: each aircraft's formation leader, and on the leaders the formation type (fixed or flexible).
@@ -354,11 +383,6 @@
         <h2 id="dcTitle">Dice rolls <small>(every roll of the game, kept in the game file)</small></h2>
         <div class="actions" style="margin-top:0"><select id="dcSel" aria-label="Turn shown"></select><button type="button" id="dcCopy">Copy</button></div>
         <pre class="lines pbem" id="dcText" style="margin-top:8px"></pre>
-      </section>
-      <section aria-labelledby="scnTitle">
-        <h2 id="scnTitle">Scenarios</h2>
-        <div class="actions" style="margin-top:0"><select id="gmScen" aria-label="Scenario"></select><button type="button" id="gmScenGo">Start scenario</button></div>
-        <p class="note" style="margin-top:8px">Scenarios are the game files of the <code>scenarios</code> folder, included in the page when it is built. Starting one replaces the current game.</p>
       </section>
       <section aria-labelledby="gmTitle">
         <h2 id="gmTitle">Saved game</h2>
