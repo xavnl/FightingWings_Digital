@@ -92,7 +92,16 @@ gros canons, roquettes, tir défensif des autres bombardiers, livret de scénari
   auparavant) et `PAINT["United Kingdom"]` est vert sombre (était brun-olive, trop proche du générique) ; `PAINT_ID["hurricane-
   mk-iib-trop"]` ajouté à part (désert, Dark Earth / Mid Stone — sinon ce Trop. aurait hérité du nouveau vert européen, faux pour
   un théâtre désertique ; pas mesuré, aucun pion désertique trouvé dans ce dossier, choisi par moi) ; Minibox des 3 refaites,
-  comparées aux vrais pions Vassal (bf109g6t, tempestmkvtop) : bien plus proches) ; pion Vassal auto-assigné par `counterFor()`
+  comparées aux vrais pions Vassal (bf109g6t, tempestmkvtop) : bien plus proches. **Deux tons (toujours 11/12/2026, demande de
+  l'utilisateur après avoir vu le résultat en jeu, « essaie à deux tons » : le dessus restait peint d'une seule couleur plate,
+  pas comme un vrai camouflage disruptif)** : `View.paint()` → `View.paint2(col_a, col_b)` (bandes diagonales à 45°, 18 pixels,
+  même mode « produit » que paint()) pour gauche / droite / dessus / face ; `underside()` prend aussi un col_b optionnel pour
+  l'arrière (même motif) ; le dessous reste à une seule couleur (un vrai dessous d'avion n'est pas disruptif). PAINT / PAINT_ID
+  passent de (dessus, dessous) à (dessus A, dessus B, dessous) : Allemagne (RLM75 gris-violet) et Royaume-Uni (Dark Earth) sont
+  les vrais 2e tons historiques de l'époque ; les autres pays n'ont pas de 2e ton mesuré dans Documents originaux/Pions, juste
+  une teinte plus sombre de dessus A (mouchetures approximatives). Hurricane Trop : Dark Earth / Mid Stone, les deux tons réels
+  du camouflage désertique RAF. Les 8 Minibox déjà faites régénérées (`python tools/extract_boxes.py <id> …`), comparées aux
+  images décodées : nettement moins « aplat », bandes bien visibles.) ; pion Vassal auto-assigné par `counterFor()`
   sans rien à ajouter (« Bf 109G-6 » et « Tempest Mk V » existent déjà dans le module FW, extraits par défaut avec les 328
   pions). Faces vérifiées (découpe propre, proportions justes). **Depuis le lot 8 (11/12/2026), le lecteur de scénario PDF
   assigne une fiche ADC par nom** — mais la page

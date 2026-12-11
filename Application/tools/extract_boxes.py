@@ -34,30 +34,36 @@ BG = (233, 243, 250)                     # fond bleu très clair des box BoP
 PAD = 0.05
 MIN_H = 0.45
 BIG_WHITE = 9000                        # dessins au trait : les ailes sont de grandes zones blanches enfermées (gardées)
-# couleurs (dessus, dessous) par pays : camouflages 1937-1942 en Extrême-Orient (approximatifs, pour la lisibilité).
-# Allemagne et Royaume-Uni (11/12/2026, demande de l'utilisateur après avoir trouvé les Bf 109G-6/U3 et Tempest Mk.V
-# « tous bruns ») : couleurs mesurées sur de vrais pions libres de droits (Documents originaux/Pions, composition_Me-
-# 109_45.pdf et Composition_UK_Chasse_45.pdf) plutôt que choisies à l'œil — dessus/dessous les plus fréquents sur
-# plusieurs pions Me-109G-6 (gris-bleu RLM74/75 sur gris pâle RLM76) et Tempest (vert sombre RAF sur gris moyen).
-PAINT = {"Russia": ((112, 132, 82), (150, 182, 204)), "Japan": ((200, 200, 172), (206, 206, 184)),
-         "U.S.A.": ((122, 116, 82), (178, 180, 182)), "United Kingdom": ((75, 80, 58), (160, 170, 181)),
-         "China": ((150, 158, 128), (186, 192, 196)), "Netherlands": ((112, 118, 86), (190, 196, 186)),
-         "Germany": ((62, 67, 72), (159, 157, 173))}
+# couleurs (dessus A, dessus B, dessous) par pays : camouflages 1937-1942 en Extrême-Orient (approximatifs, pour la
+# lisibilité). Allemagne et Royaume-Uni (11/12/2026, demande de l'utilisateur après avoir trouvé les Bf 109G-6/U3 et
+# Tempest Mk.V « tous bruns ») : dessus A mesuré sur de vrais pions libres de droits (Documents originaux/Pions,
+# composition_Me-109_45.pdf et Composition_UK_Chasse_45.pdf) plutôt que choisi à l'œil — teinte la plus fréquente sur
+# plusieurs pions Me-109G-6 (gris-bleu RLM74/75) et Tempest (vert sombre RAF). Deux tons (11/12/2026, demande de
+# l'utilisateur, « essaie à deux tons » : le dessus était peint d'une seule couleur plate, pas comme un vrai
+# camouflage disruptif) : dessus B ajouté pour chaque pays — Allemagne (RLM75 gris-violet, le 2e ton du camouflage
+# réel de la Luftwaffe à cette époque) et Royaume-Uni (Dark Earth, le 2e ton réel du « Temperate Land Scheme » RAF
+# Dark Green / Dark Earth) sont historiques ; les autres pays n'ont pas de 2e ton mesuré dans Documents originaux/
+# Pions : approximé par une teinte plus sombre de dessus A (mouchetures), à vérifier si l'utilisateur trouve une
+# vraie référence un jour.
+PAINT = {"Russia": ((112, 132, 82), (86, 102, 64), (150, 182, 204)), "Japan": ((200, 200, 172), (158, 164, 132), (206, 206, 184)),
+         "U.S.A.": ((122, 116, 82), (96, 92, 66), (178, 180, 182)), "United Kingdom": ((75, 80, 58), (101, 74, 48), (160, 170, 181)),
+         "China": ((150, 158, 128), (118, 128, 98), (186, 192, 196)), "Netherlands": ((112, 118, 86), (90, 96, 68), (190, 196, 186)),
+         "Germany": ((62, 67, 72), (88, 85, 97), (159, 157, 173))}
 for a, b in (("USSR", "Russia"), ("Soviet", "Russia"), ("USA", "U.S.A."), ("United States", "U.S.A."), ("UK", "United Kingdom"),
              ("Britain", "United Kingdom"), ("Australia", "United Kingdom"), ("Imperial Japan", "Japan"), ("Thailand", "Japan"),
              ("Luftwaffe", "Germany"), ("Deutschland", "Germany")):
     PAINT[a] = PAINT[b]
-PAINT_OTHER = ((160, 164, 146), (190, 194, 194))
+PAINT_OTHER = ((160, 164, 146), (130, 134, 118), (190, 194, 194))
 # couleurs propres à une fiche (id) : Pacifique 1943 (scénario Jolly Rogers)
-PAINT_ID = {"a6m3": ((70, 88, 64), (196, 196, 176)),          # Marine japonaise : vert foncé, dessous gris clair
-            "d3a2-val": ((70, 88, 64), (196, 196, 176)),
-            "f4u-1d": ((58, 76, 112), (226, 228, 230)),       # US Navy : bleu de mer, dessous blanc
+PAINT_ID = {"a6m3": ((70, 88, 64), (50, 66, 46), (196, 196, 176)),          # Marine japonaise : vert foncé, dessous gris clair
+            "d3a2-val": ((70, 88, 64), (50, 66, 46), (196, 196, 176)),
+            "f4u-1d": ((58, 76, 112), (40, 56, 88), (226, 228, 230)),       # US Navy : bleu de mer, dessous blanc
             # Malaisie 1942 (scénario Vicious Bees) : Nell vert foncé dessus ; A6M2 gris-vert clair (« Japan ») ; Hurricane « United Kingdom »
-            "g3m-m22-nell": ((70, 88, 64), (180, 182, 172)),
+            "g3m-m22-nell": ((70, 88, 64), (50, 66, 46), (180, 182, 172)),
             # Hurricane Mk.IIB (Trop.) : théâtre désertique, PAS le vert « United Kingdom » (théâtre européen, ci-dessus)
-            # — Dark Earth / Mid Stone dessus, Azure Blue dessous (approximatif, pas mesuré : aucun pion désertique trouvé
-            # dans Documents originaux/Pions)
-            "hurricane-mk-iib-trop": ((113, 93, 71), (150, 184, 196))}
+            # — Dark Earth / Mid Stone dessus (2 tons historiques du camouflage désertique RAF), Azure Blue dessous
+            # (approximatif, pas mesuré : aucun pion désertique trouvé dans Documents originaux/Pions)
+            "hurricane-mk-iib-trop": ((113, 93, 71), (150, 135, 95), (150, 184, 196))}
 
 
 def lib():
@@ -169,11 +175,29 @@ class View:
         """Dessin au trait peint : blanc → couleur, noir → noir, gris → couleur assombrie (mode « produit »)."""
         return self._new(self.w, self.h, [[None if c is None else tuple(int(col[i] * c[i] / 255) for i in range(3)) for c in row] for row in self.rgb])
 
+    def paint2(self, col_a, col_b, band=18):
+        """Comme paint(), mais en deux tons par bandes diagonales (camouflage disruptif façon « splinter / lozenge »,
+        11/12/2026, demande de l'utilisateur : le dessin peint d'une seule couleur plate ne ressemblait pas aux vrais
+        pions). Bandes à 45°, largeur band pixels (~150 DPI) : assez fines pour casser l'aplat sans dessiner le vrai
+        motif (que la fiche ADC, en noir et blanc, ne montre de toute façon pas)."""
+        rows = []
+        for y, row in enumerate(self.rgb):
+            out = []
+            for x, c in enumerate(row):
+                if c is None:
+                    out.append(None); continue
+                col = col_a if ((x + y) // band) % 2 == 0 else col_b
+                out.append(tuple(int(col[i] * c[i] / 255) for i in range(3)))
+            rows.append(out)
+        return self._new(self.w, self.h, rows)
 
-def underside(top, col):
-    """Silhouette pleine de la couleur col, contour foncé (dessous ; aussi l'arrière, d'après la vue de face)."""
+
+def underside(top, col, col_b=None, band=18):
+    """Silhouette pleine de la couleur col (ou en deux tons par bandes diagonales si col_b fourni, comme paint2),
+    contour foncé (dessous : un seul ton, le dessous réel d'un avion n'est pas disruptif ; arrière : deux tons,
+    d'après la vue de face)."""
     v = object.__new__(View); v.w, v.h = top.w, top.h
-    dark = tuple(int(c * 0.45) for c in col)
+    def dk(c): return tuple(int(x * 0.45) for x in c)
     v.rgb = []
     for y in range(top.h):
         row = []
@@ -183,7 +207,8 @@ def underside(top, col):
                 row.append(None); continue
             edge = any(not (0 <= x + dx < top.w and 0 <= y + dy < top.h) or top.rgb[y + dy][x + dx] is None
                        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))
-            row.append(dark if edge else col)
+            base = col if (col_b is None or ((x + y) // band) % 2 == 0) else col_b
+            row.append(dk(base) if edge else base)
         v.rgb.append(row)
     return v
 
@@ -221,7 +246,7 @@ def box(pdf, country, bid=""):
     front = max((v for v in rest if v is not prof), key=lambda v: v.w)
     topU = top.rot_cw()
     L = max(prof.w, topU.h); S = max(topU.w, front.w); H = max(prof.h, front.h, round(MIN_H * L))
-    up, under = PAINT_ID.get(bid) or PAINT.get(country, PAINT_OTHER)
+    up_a, up_b, under = PAINT_ID.get(bid) or PAINT.get(country, PAINT_OTHER)
     warn = []
     if abs(prof.w - topU.h) > 0.12 * L: warn.append("longueur profil %d / dessus %d" % (prof.w, topU.h))
     if abs(topU.w - front.w) > 0.12 * S: warn.append("envergure dessus %d / face %d" % (topU.w, front.w))
@@ -230,14 +255,15 @@ def box(pdf, country, bid=""):
     return {
         "warn": warn, "dims": [L, S, H], "under": "#%02x%02x%02x" % under,
         "faces": {
-            "gauche": face(prof.paint(up), L, H),
-            "droite": face(prof.mirror().paint(up), L, H),
-            "dessus": face(topU.paint(up), S, L),
+            "gauche": face(prof.paint2(up_a, up_b), L, H),
+            "droite": face(prof.mirror().paint2(up_a, up_b), L, H),
+            "dessus": face(topU.paint2(up_a, up_b), S, L),
             "dessous": face(underside(topU.flip(), under), S, L),
-            "face": face(front.paint(up), S, H),
+            "face": face(front.paint2(up_a, up_b), S, H),
             # pas de vue arrière sur les fiches : silhouette de la vue de face retournée, peinte sans les détails de l'avant
-            #  (hélice, capot moteur, verrière vus de face), contour foncé (5/12/2026 : l'arrière montrait l'avant)
-            "arriere": face(underside(front.mirror(), up), S, H),
+            #  (hélice, capot moteur, verrière vus de face), contour foncé (5/12/2026 : l'arrière montrait l'avant),
+            #  deux tons comme le dessus / les profils (11/12/2026)
+            "arriere": face(underside(front.mirror(), up_a, up_b), S, H),
         },
     }
 
