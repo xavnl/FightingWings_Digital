@@ -64,6 +64,7 @@
       "# " + s + "\n" + bySide[s].map(f => f.line + (f.sr ? "   # position per special rule " + f.sr + " — move by hand" : "")).join("\n")).join("\n\n");
     $("scPdfApplyMsg").textContent = sc.incomplete ? "This scenario's title and background are on a page not given (open the PDF that comes before this one too)." : "";
   }
+  let scPdfBlobUrl = null;
   async function scPdfReadFiles(files) {
     $("scPdfMsg").textContent = "Reading…";
     try {
@@ -75,6 +76,9 @@
       $("scPdfMsg").textContent = scPdfScenarios.length + " scenario(s) found in " + files.length + " file(s).";
       sel.selectedIndex = scPdfScenarios.findIndex(sc => !sc.incomplete); if (sel.selectedIndex < 0) sel.selectedIndex = 0;
       $("scPdfSelWrap").hidden = false;
+      if (scPdfBlobUrl) URL.revokeObjectURL(scPdfBlobUrl);   // le PDF lui-même (même s'il tient en plusieurs fichiers, le 1er) : pour le relire pendant la mise en place
+      scPdfBlobUrl = URL.createObjectURL(files[0]);
+      const open = $("scPdfOpen"); open.href = scPdfBlobUrl; open.hidden = false;
       scPdfRender();
     } catch (e) { $("scPdfMsg").textContent = "Could not read: " + (e && e.message ? e.message : e); }
   }
