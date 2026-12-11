@@ -54,7 +54,7 @@
     if (!fresh) return null;
     const existing = (state.adcLib || []).find(a => a.pdf && a.file === fresh.file);
     if (existing) return existing.id;
-    const id = adcPdfSlug(fresh.name);
+    const id = adcPdfSlug(fresh.file, fresh.name);
     state.adcLib = (state.adcLib || []).concat([Object.assign({}, fresh, { id, pdf: true })]);
     return id;
   }

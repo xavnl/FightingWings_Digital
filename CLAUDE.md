@@ -406,7 +406,13 @@ gros canons, roquettes, tir défensif des autres bombardiers, livret de scénari
   l'ordre exact des mots.
 - Fiche lue → gardée dans la partie (state.adcLib, 03-partie.js `cleanAdcLib`/`cleanGame`/`gameData`, demande de l'utilisateur
   du 15/11/2026 « où la garder ? ») plutôt que rebakée dans la page : un bouton « Add to this game's data cards » dans l'onglet
-  ADC l'ajoute (identifiant unique dérivé du nom, comme extract_adc.py) et peut l'assigner tout de suite à l'avion sélectionné.
+  ADC l'ajoute (identifiant unique dérivé du NOM DU FICHIER lu, comme extract_adc.py — PAS du nom imprimé sur la fiche, qui
+  diffère souvent : surnom entre guillemets, « / », abréviation du constructeur — pour qu'une fiche lue ici pour un avion déjà
+  extrait par moi reçoive le MÊME identifiant et retrouve sa Minibox déjà faite, build/boxes/<id>.json, sans la refaire ; BUG
+  CORRIGÉ le 11/12/2026, trouvé en répondant à « l'auteur du jeu pourra-t-il voir les 3D box ? » : la version d'origine
+  utilisait le nom imprimé, sans rapport avec le nom du fichier, pour 6 des 8 fiches ayant déjà une Minibox — la fiche lue en
+  direct ne retrouvait jamais la bonne Minibox, silencieusement remplacée par le pion Vassal à plat) et peut l'assigner tout de
+  suite à l'avion sélectionné.
   `adcById`/`adcOf`/`adcOptions` (02b-adc.js) cherchent d'abord dans state.adcLib, puis dans ADC_LIB (bakée) ; les fiches lues
   sont marquées « (read from PDF) » dans les listes déroulantes et n'ont pas de lien PDF permanent dans l'onglet ADC (le PDF
   choisi par le joueur n'a pas de dossier connu) — seul le lien de la section de lecture (URL blob) reste valable pendant la

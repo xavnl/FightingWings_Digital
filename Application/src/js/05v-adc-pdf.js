@@ -4,10 +4,14 @@
   //  auteur — AUCUNE valeur de fiche n'est rebakée dans la page construite. La fiche lue est gardée dans la partie
   //  (state.adcLib, 03-partie.js cleanGame/gameData) : décision de l'utilisateur, pour ne pas la relire à chaque fois.
   let adcPdfCard = null, adcPdfBlobUrl = null;
-  // identifiant : même règle que tools/extract_adc.py (nom en minuscules, non-alphanumérique → tiret), rendu unique
-  // face aux fiches déjà bakées (ADC_BY_ID) et à celles déjà lues (state.adcLib)
-  function adcPdfSlug(name) {
-    const base = String(name || "aircraft").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "aircraft";
+  // identifiant : même règle que tools/extract_adc.py — à PARTIR DU NOM DU FICHIER (sans dossier ni extension), PAS du
+  // nom imprimé sur la fiche (card.name), qui diffère souvent de celui-ci (surnom entre guillemets, « / », abréviation
+  // du constructeur : « BF 109G-6U3.pdf » lu donne card.name = « Bf 109G-6/U3 "Gustav" », slug différent du fichier).
+  // En gardant la même règle que le script Python, une fiche lue ici pour un avion déjà extrait par moi reçoit le MÊME
+  // identifiant, et retrouve donc directement sa Minibox déjà faite (build/boxes/<id>.json) sans qu'elle soit refaite.
+  function adcPdfSlug(fileName, cardName) {
+    const stem = String(fileName || "").split(/[\\/]/).pop().replace(/\.[^.]+$/, "");
+    const base = (stem || String(cardName || "aircraft")).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "aircraft";
     let id = base, n = 1;
     while (ADC_BY_ID[id] || (state.adcLib || []).some(a => a.id === id)) id = base + "-" + (++n);
     return id;
@@ -48,7 +52,7 @@
   });
   $("adcPdfApply").addEventListener("click", () => {
     if (!adcPdfCard) return;
-    const card = Object.assign({}, adcPdfCard, { id: adcPdfSlug(adcPdfCard.name), pdf: true });
+    const card = Object.assign({}, adcPdfCard, { id: adcPdfSlug(adcPdfCard.file, adcPdfCard.name), pdf: true });
     state.adcLib = (state.adcLib || []).concat([card]);
     if ($("adcPdfAssign").checked) { selected.adc = card.id; const k = counterFor(card); if (k) selected.ctr = k; }
     refreshAdcOptions();
