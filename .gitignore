@@ -1,7 +1,13 @@
-# Documents du jeu et tout ce qui en est tiré (cartes, pions, fiches, Minibox, page construite, parties) :
-# protégés par le droit d'auteur, jamais dans le dépôt.
+# Documents du jeu et tout ce qui en est tiré : protégés par le droit d'auteur, jamais dans le dépôt, SAUF les images de
+# carte et de pions du module Vassal (build/dist/maps/, build/dist/counters/), dont l'auteur autorise l'usage (12/12/2026,
+# comme pour les parties par PBEM). Tout le reste de build/ (la page elle-même, qui contient les fiches ADC et les
+# scénarios en clair ; les Minibox ; les sources d'extraction) reste hors dépôt, de même que les fiches et les parties.
 Documents originaux/
-Application/build/
+Application/build/*
+!Application/build/dist/
+Application/build/dist/*
+!Application/build/dist/maps/
+!Application/build/dist/counters/
 Application/scenarios/
 Application/adc_manual/
 

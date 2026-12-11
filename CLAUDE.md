@@ -11,7 +11,11 @@ Modifier uniquement `Application/src/` et `Application/tools/`, puis lancer `pyt
 éditer `build/` à la main.
 Après chaque modification, vérifier la page dans le navigateur (config « dist » de .claude/launch.json, port 8822, sert
 `Application/build/dist/` ; pas d'erreur dans la console, `window.__twdErrors` vide).
-Les documents du jeu, les parties (`scenarios/`) et tout `build/` sont protégés par le droit d'auteur : jamais dans un dépôt public.
+Les documents du jeu, les parties (`scenarios/`) et tout `build/` sont protégés par le droit d'auteur : jamais dans un dépôt public,
+SAUF les images de carte et de pions tirées du module Vassal (`build/dist/maps/`, `build/dist/counters/`), dont l'auteur du module
+(utilisé aussi par l'auteur lui-même pour les parties PBEM) autorise l'usage (12/12/2026) : seules ces deux images sont suivies par
+Git (`.gitignore`). La page elle-même (`flight-table.html`, qui contient les fiches ADC et les scénarios en clair), les Minibox
+(`build/dist/boxes/`) et le reste de `build/` restent hors dépôt, de même que les fiches ADC et les parties.
 **Git (depuis le 15/11/2026)** : dépôt à la racine, branche `main`, distant https://github.com/xavnl/FightingWings_Digital.git
 (lisible sans identifiant : à traiter comme public). `.gitignore` exclut `Documents originaux/`, `Application/build/`,
 `Application/scenarios/`. Auteur des commits (config du dépôt) : xavnl, xavnl@users.noreply.github.com. Commit / push seulement
