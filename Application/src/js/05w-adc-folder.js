@@ -1,0 +1,65 @@
+  // ================= Onglet Scenario : « Select ADC folder » (11/12/2026, demande de l'utilisateur) =================
+  //  Même principe que le lecteur de fiche ADC (05v) et le lecteur de scénario (05u) : la page lit elle-même les PDF du
+  //  dossier choisi par le joueur (webkitdirectory : tout le dossier et ses sous-dossiers, comme ADC\<pays>\*.pdf), rien
+  //  n'est envoyé ni gardé côté serveur ; les fiches restent la propriété de leur auteur. Les cartes lues ne rejoignent
+  //  PAS tout de suite la partie (state.adcLib) : seules celles effectivement reconnues pour un avion créé depuis un
+  //  scénario (par nom, comme le camp Blue/Red) y entrent, avec le pion Vassal / la Minibox déjà dans la page si un nom
+  //  correspond (counterFor, 02b-adc.js) — aucune Minibox n'est fabriquée à la volée : seul tools/extract_boxes.py (hors
+  //  du navigateur, avec poppler) sait le faire depuis les 3 vues d'une fiche.
+  let adcFolderCards = [];
+  async function adcFolderReadFiles(files) {
+    const pdfs = Array.from(files).filter(f => /\.pdf$/i.test(f.name));
+    $("scAdcMsg").textContent = "Reading…";
+    adcFolderCards = [];
+    let fail = 0;
+    for (const f of pdfs) {
+      try {
+        const rows = await window.FWD_ADC_READER.rowsOfFile(new Uint8Array(await f.arrayBuffer()));
+        const card = window.FWD_ADC_READER.parseCard(rows);
+        card.file = f.webkitRelativePath || f.name;
+        adcFolderCards.push(card);
+      } catch (e) { fail++; }
+    }
+    $("scAdcMsg").textContent = adcFolderCards.length + " data card(s) read" +
+      (fail ? " (" + fail + " file(s) could not be read, skipped)" : "") + " from " + pdfs.length + " PDF(s) in the folder. " +
+      "Create aircraft below: a matching type gets its data card automatically.";
+  }
+  // avion → fiche, par nom (même principe que counterFor : la désignation de la fiche, sans son constructeur ni son
+  // surnom — shortName, 02b-adc.js — doit être le DÉBUT du nom/type de l'avion, code d'opérateur en tête ignoré comme
+  // pour le camp — 05u scPdfNation). Une abréviation de scénario trop différente du nom de la fiche (« PAF Temp. II »
+  // contre une fiche « Tempest Mk.II ») n'est pas reconnue : cas rare laissé de côté, fiche à assigner à la main.
+  function adcBestMatch(name, list) {
+    const n = normName(String(name || "").replace(/^[A-Z]{2,4}\s+(?=[A-Za-z])/, ""));
+    let best = null, bestLen = -1;
+    list.forEach(card => {
+      const m = normName(shortName(card));
+      if (m && n.startsWith(m) && m.length > bestLen) { best = card; bestLen = m.length; }
+    });
+    return best;
+  }
+  // ADC_LIB avant state.adcLib : à égalité (même désignation), la fiche permanente de la page (pion / Minibox déjà
+  // faits) l'emporte sur une fiche lue en PDF (par le dossier ou par l'onglet ADC) qui ferait doublon.
+  const adcKnownList = () => ADC_LIB.concat(adcLibOf());
+  // aperçu (scPdfLineFor, sans rien changer à la partie) : une fiche DÉJÀ CONNUE (ADC_LIB, state.adcLib) d'abord — garde
+  // son pion / sa Minibox déjà faits, qu'une fiche fraîchement lue du dossier n'a jamais — sinon une du dossier, si lu.
+  function adcFolderPreview(name) {
+    return adcBestMatch(name, adcKnownList()) || adcBestMatch(name, adcFolderCards);
+  }
+  // pour de bon (création des avions, scPdfApply) : renvoie l'id à assigner ; une fiche du dossier ne rejoint la partie
+  // (state.adcLib) que si elle sert vraiment (aucune fiche déjà connue ne correspond), et une seule fois (même fichier lu).
+  function adcFolderCommit(name) {
+    const known = adcBestMatch(name, adcKnownList());
+    if (known) return known.id;
+    const fresh = adcBestMatch(name, adcFolderCards);
+    if (!fresh) return null;
+    const existing = (state.adcLib || []).find(a => a.pdf && a.file === fresh.file);
+    if (existing) return existing.id;
+    const id = adcPdfSlug(fresh.name);
+    state.adcLib = (state.adcLib || []).concat([Object.assign({}, fresh, { id, pdf: true })]);
+    return id;
+  }
+  $("scAdcBtn").addEventListener("click", () => $("scAdcFolder").click());
+  $("scAdcFolder").addEventListener("change", () => {
+    const files = Array.from($("scAdcFolder").files || []); $("scAdcFolder").value = "";
+    if (files.length) adcFolderReadFiles(files);
+  });

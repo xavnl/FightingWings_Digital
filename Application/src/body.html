@@ -318,6 +318,19 @@
           <label for="scNotes">Special rules</label><textarea id="scNotes" class="import" rows="4" spellcheck="false"></textarea>
         </div>
       </section>
+      <section aria-labelledby="scAdcTitle">
+        <h2 id="scAdcTitle">Select ADC folder</h2>
+        <p class="note">Choose the folder of Aircraft Data Card PDFs you own (its subfolders are read too, e.g. one per country): the
+          page reads every PDF in it itself, the same way it reads one data card in the ADC tab — nothing is sent anywhere, nothing
+          is kept once you reload. When you create aircraft below, any whose type matches one of these PDFs by name gets that data
+          card (and, if a Vassal counter or Minibox already in the page matches it by name, that 3D model too) — it is only matched
+          by name, so check it, like the Side below.</p>
+        <div class="actions">
+          <button type="button" id="scAdcBtn">Select ADC folder…</button>
+          <input type="file" id="scAdcFolder" webkitdirectory multiple hidden>
+          <span class="msg" id="scAdcMsg" role="status"></span>
+        </div>
+      </section>
       <section aria-labelledby="scPdfTitle">
         <h2 id="scPdfTitle">Open scenario (PDF)</h2>
         <p class="note">Choose the PDF of an official scenario from a module you own: the page reads it itself, the same way it reads an

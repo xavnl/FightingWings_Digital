@@ -47,7 +47,10 @@
     const fields = [name, hex, row.facing, row.alt, row.speed, row.bank];
     if (row.accel !== undefined) fields.push(row.accel);
     fields.push(row.pitch);
-    return { name, side: row.side, sr: row.sr, pilot: row.pilot, line: fields.join(", ") };
+    // fiche ADC (05w, 11/12/2026) : juste un commentaire ici, l'avion la reçoit pour de bon à la création (scPdfApply) —
+    // même recherche par nom dans les deux cas (fiche déjà connue d'abord, sinon celle du dossier sélectionné si lu).
+    const adcCard = adcFolderPreview(row.type);
+    return { name, side: row.side, sr: row.sr, pilot: row.pilot, adcCard, line: fields.join(", ") };
   }
   function scPdfRows(sc) {
     scPdfGuessSides(sc.rows);
@@ -70,7 +73,8 @@
     // réglée toute seule (comme tout le reste) — juste un commentaire, à reporter à la main dans l'onglet Aircraft.
     $("scPdfLines").value = ["blue", "red"].filter(s => bySide[s].length).map(s =>
       "# " + s + "\n" + bySide[s].map(f => f.line + (f.sr ? "   # position per special rule " + f.sr + " — move by hand" : "") +
-        (f.pilot ? "   # pilot quality: " + f.pilot : "")).join("\n")).join("\n\n");
+        (f.pilot ? "   # pilot quality: " + f.pilot : "") +
+        (f.adcCard ? "   # data card: " + f.adcCard.name : "")).join("\n")).join("\n\n");
     $("scPdfApplyMsg").textContent = sc.incomplete ? "This scenario's title and background are on a page not given (open the PDF that comes before this one too)." : "";
   }
   let scPdfBlobUrl = null;
@@ -100,7 +104,7 @@
     if (!scPdfCur) return;
     if ($("scPdfClear").checked) while (state.planes.length) { destroyPlane(state.planes[0]); state.planes.shift(); }
     const taken = new Set(state.planes.map(q => callsign(q).toLowerCase())), rows = $("scPdfLines").value.split(/\n/);
-    let side = "blue", made = 0; const errs = [];
+    let side = "blue", made = 0, withAdc = 0; const errs = [];
     for (const raw of rows) {
       const trimmed = raw.trim();
       const mk = /^#\s*(blue|red)\s*$/i.exec(trimmed); if (mk) { side = mk[1].toLowerCase(); continue; }
@@ -113,11 +117,15 @@
       let name = r.id, n = 1; while (taken.has(name.toLowerCase())) name = r.id + " (" + (++n) + ")";
       taken.add(name.toLowerCase());
       const sr = /special rule\s+(.+?)\s+—/i.exec(raw);
-      const p = cleanGame({ planes: [Object.assign({ id: "p" + Date.now() + "_" + made, name, adc: null, side,
-        notes: sr ? "Position set by special rule " + sr[1] + " — move by hand (scenario PDF)." : "" }, r.data)] }).planes[0];
+      // fiche ADC (05w) : par nom, comme à l'aperçu (scPdfLineFor) — null si rien ne correspond, l'avion reste alors
+      // sans fiche comme avant (pion / Minibox à choisir à la main).
+      const adc = adcFolderCommit(r.id); if (adc) withAdc++;
+      const p = cleanGame({ planes: [Object.assign({ id: "p" + Date.now() + "_" + made, name, adc, side,
+        notes: sr ? "Position set by special rule " + sr[1] + " — move by hand (scenario PDF)." : "" }, r.data)], adcLib: state.adcLib }).planes[0];
       state.planes.push(p); buildPlane(p); made++;
     }
     $("scPdfApplyMsg").textContent = (made ? made + " aircraft created. " : "") + (errs.length ? errs.join(" · ") : "") +
-      " Check each aircraft's Side, and set pilot quality / loads / formation per the Special Rules above.";
+      " Check each aircraft's Side" + (withAdc ? " and data card (" + withAdc + " matched by name)" : "") +
+      ", and set pilot quality / loads / formation per the Special Rules above.";
     if (made) select(state.planes[state.planes.length - 1]);
   });
