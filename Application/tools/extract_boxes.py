@@ -34,12 +34,18 @@ BG = (233, 243, 250)                     # fond bleu très clair des box BoP
 PAD = 0.05
 MIN_H = 0.45
 BIG_WHITE = 9000                        # dessins au trait : les ailes sont de grandes zones blanches enfermées (gardées)
-# couleurs (dessus, dessous) par pays : camouflages 1937-1942 en Extrême-Orient (approximatifs, pour la lisibilité)
+# couleurs (dessus, dessous) par pays : camouflages 1937-1942 en Extrême-Orient (approximatifs, pour la lisibilité).
+# Allemagne et Royaume-Uni (11/12/2026, demande de l'utilisateur après avoir trouvé les Bf 109G-6/U3 et Tempest Mk.V
+# « tous bruns ») : couleurs mesurées sur de vrais pions libres de droits (Documents originaux/Pions, composition_Me-
+# 109_45.pdf et Composition_UK_Chasse_45.pdf) plutôt que choisies à l'œil — dessus/dessous les plus fréquents sur
+# plusieurs pions Me-109G-6 (gris-bleu RLM74/75 sur gris pâle RLM76) et Tempest (vert sombre RAF sur gris moyen).
 PAINT = {"Russia": ((112, 132, 82), (150, 182, 204)), "Japan": ((200, 200, 172), (206, 206, 184)),
-         "U.S.A.": ((122, 116, 82), (178, 180, 182)), "United Kingdom": ((118, 112, 80), (196, 206, 176)),
-         "China": ((150, 158, 128), (186, 192, 196)), "Netherlands": ((112, 118, 86), (190, 196, 186))}
+         "U.S.A.": ((122, 116, 82), (178, 180, 182)), "United Kingdom": ((75, 80, 58), (160, 170, 181)),
+         "China": ((150, 158, 128), (186, 192, 196)), "Netherlands": ((112, 118, 86), (190, 196, 186)),
+         "Germany": ((62, 67, 72), (159, 157, 173))}
 for a, b in (("USSR", "Russia"), ("Soviet", "Russia"), ("USA", "U.S.A."), ("United States", "U.S.A."), ("UK", "United Kingdom"),
-             ("Britain", "United Kingdom"), ("Australia", "United Kingdom"), ("Imperial Japan", "Japan"), ("Thailand", "Japan")):
+             ("Britain", "United Kingdom"), ("Australia", "United Kingdom"), ("Imperial Japan", "Japan"), ("Thailand", "Japan"),
+             ("Luftwaffe", "Germany"), ("Deutschland", "Germany")):
     PAINT[a] = PAINT[b]
 PAINT_OTHER = ((160, 164, 146), (190, 194, 194))
 # couleurs propres à une fiche (id) : Pacifique 1943 (scénario Jolly Rogers)
@@ -47,7 +53,11 @@ PAINT_ID = {"a6m3": ((70, 88, 64), (196, 196, 176)),          # Marine japonaise
             "d3a2-val": ((70, 88, 64), (196, 196, 176)),
             "f4u-1d": ((58, 76, 112), (226, 228, 230)),       # US Navy : bleu de mer, dessous blanc
             # Malaisie 1942 (scénario Vicious Bees) : Nell vert foncé dessus ; A6M2 gris-vert clair (« Japan ») ; Hurricane « United Kingdom »
-            "g3m-m22-nell": ((70, 88, 64), (180, 182, 172))}
+            "g3m-m22-nell": ((70, 88, 64), (180, 182, 172)),
+            # Hurricane Mk.IIB (Trop.) : théâtre désertique, PAS le vert « United Kingdom » (théâtre européen, ci-dessus)
+            # — Dark Earth / Mid Stone dessus, Azure Blue dessous (approximatif, pas mesuré : aucun pion désertique trouvé
+            # dans Documents originaux/Pions)
+            "hurricane-mk-iib-trop": ((113, 93, 71), (150, 184, 196))}
 
 
 def lib():

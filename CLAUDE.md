@@ -84,10 +84,18 @@ gros canons, roquettes, tir défensif des autres bombardiers, livret de scénari
   **Ajoutées le 11/12/2026** (demande de l'utilisateur, après avoir testé la lecture de scénario PDF, lot 6 : les Minibox 3D
   manquaient pour les avions du Six-Pack) : Bf 109G-6/U3 « Gustav » (`ADC\GE\BF 109G-6U3.pdf`, id `bf-109g-6u3`) et Hawker Tempest
   Mk.V (`ADC\UK\Hawker Tempest Mk.V.pdf`, id `hawker-tempest-mk-v`) — nécessaires pour « The Good Wingman » (Six-Pack #5 Scenario
-  Set 2). Minibox faites avec `tools/extract_boxes.py bf-109g-6u3 hawker-tempest-mk-v` (pas de couleur pays dédiée dans PAINT_ID :
-  camouflage générique PAINT_OTHER, jugé acceptable) ; pion Vassal auto-assigné par `counterFor()` sans rien à ajouter (« Bf 109G-6 »
-  et « Tempest Mk V » existent déjà dans le module FW, extraits par défaut avec les 328 pions). Faces vérifiées (découpe propre,
-  proportions justes). **Depuis le lot 8 (11/12/2026), le lecteur de scénario PDF assigne une fiche ADC par nom** — mais la page
+  Set 2). Minibox faites avec `tools/extract_boxes.py bf-109g-6u3 hawker-tempest-mk-v` (à l'origine : pas de couleur pays dédiée
+  dans PAINT_ID, camouflage générique PAINT_OTHER, jugé acceptable — CORRIGÉ le 11/12/2026, l'utilisateur ayant trouvé les deux
+  avions « tous bruns » : j'ai ajouté `Documents originaux/Pions/*.pdf`, un gros paquet de pions libres de droits qu'il a fourni
+  pour ça, et mesuré les couleurs dessus/dessous dedans (`composition_Me-109_45.pdf`, `Composition_UK_Chasse_45.pdf`, pions
+  Me-109G-6 et Tempest) plutôt que choisies à l'œil : désormais `PAINT["Germany"]` existe (gris-bleu, manquait tout court
+  auparavant) et `PAINT["United Kingdom"]` est vert sombre (était brun-olive, trop proche du générique) ; `PAINT_ID["hurricane-
+  mk-iib-trop"]` ajouté à part (désert, Dark Earth / Mid Stone — sinon ce Trop. aurait hérité du nouveau vert européen, faux pour
+  un théâtre désertique ; pas mesuré, aucun pion désertique trouvé dans ce dossier, choisi par moi) ; Minibox des 3 refaites,
+  comparées aux vrais pions Vassal (bf109g6t, tempestmkvtop) : bien plus proches) ; pion Vassal auto-assigné par `counterFor()`
+  sans rien à ajouter (« Bf 109G-6 » et « Tempest Mk V » existent déjà dans le module FW, extraits par défaut avec les 328
+  pions). Faces vérifiées (découpe propre, proportions justes). **Depuis le lot 8 (11/12/2026), le lecteur de scénario PDF
+  assigne une fiche ADC par nom** — mais la page
   construite ne contient PLUS AUCUNE fiche par défaut (voir plus bas, « vide d'ADC ») : la fiche doit avoir été lue PAR LE JOUEUR
   LUI-MÊME pendant SA partie (onglet ADC, lot 7, ou bouton « Select ADC folder » de l'onglet Scenario, lot 8) pour être reconnue —
   comme le reste (côté deviné), à vérifier par le joueur. Un avion créé depuis un PDF de scénario n'a de Minibox QUE si une fiche
