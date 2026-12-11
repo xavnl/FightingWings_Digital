@@ -56,6 +56,8 @@
   $("camTop").onclick = () => { const c = groupCenter(); goTo(camOff(c, 0.01, 0, 90), new THREE.Vector3(c.x, 0, c.z)); };
   $("camModel").value = modelMode;
   $("camModel").onchange = e => { modelMode = e.target.value; try { localStorage.setItem("fwd-model", modelMode); } catch (err) {} refresh(); };
+  $("camLabel").value = labelMode;
+  $("camLabel").onchange = e => { labelMode = e.target.value; try { localStorage.setItem("fwd-label", labelMode); } catch (err) {} refresh(); };
   $("camFollow").onclick = () => {
     const h = planeXZ(selected), y = planeY(selected);
     goTo(camOff(h, 5.5, -4, y + 3.5), new THREE.Vector3(h.x, y, h.z));

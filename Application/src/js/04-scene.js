@@ -154,6 +154,9 @@
   // modèle des avions (barre de la caméra, gardé dans ce navigateur) : « box » = Minibox si la fiche en a une, sinon le pion ;
   //  « counter » = pion Vassal si l'image existe, sinon la Minibox
   let modelMode = "box"; try { if (localStorage.getItem("fwd-model") === "counter") modelMode = "counter"; } catch (e) {}
+  // étiquette (nom · altitude · vitesse) au-dessus de chaque avion : en zoomant dessus elle peut gêner la Minibox
+  //  (demande de l'utilisateur, 11/12/2026) ; « dim » = translucide, « off » = cachée (gardé dans ce navigateur)
+  let labelMode = "on"; try { const v = localStorage.getItem("fwd-label"); if (v === "dim" || v === "off") labelMode = v; } catch (e) {}
   function modelOf(p) {
     const bx = p.adc && boxData[p.adc] ? "box:" + p.adc : null, ct = p.ctr && ctrTex[p.ctr] ? "ctr:" + p.ctr : null;
     return modelMode === "counter" ? (ct || bx) : (bx || ct);
@@ -224,6 +227,7 @@
     trackPivot.visible = Math.abs(p.pitch) !== 3; trackPivot.rotation.y = rad(90 - s);
     label.position.y = y + 1.5;
     drawLabel(label, p.name + "  ·  " + altName(p.alt) + "  ·  " + speedText(p), p === selected ? "#c98316" : null);
+    label.visible = labelMode !== "off"; label.material.opacity = labelMode === "dim" ? 0.35 : 1;
     outline.visible = p === selected;
   }
   // ---- trajet prévu du tour (onglet Maneuver) : dans l'air, un point par FP, trait vers le sol et flèche du cap à la fin ----

@@ -504,6 +504,15 @@ gros canons, roquettes, tir défensif des autres bombardiers, livret de scénari
   pas demandé ce cas, jugé rare) ; une fiche du dossier reste typée « (read from PDF) » dans les listes déroulantes, comme au
   lot 7 ; pas de verrou chiffré (contrairement à Warbirds Digital) : sans PDF à donner, le joueur n'a simplement aucune fiche.
 
+## Étiquettes des avions en 3D (barre caméra, 11/12/2026)
+
+- Menu « Labels: on / translucent / off » (src/body.html, src/js/04-scene.js `labelMode`, src/js/06-souris-camera.js),
+  à côté de « Models: Minibox / counters » : demande de l'utilisateur, l'étiquette (nom · altitude · vitesse) au-dessus
+  de chaque avion gênait la Minibox en zoomant dessus (sprite Three.js, taille fixe dans le monde 3D : elle grossit à
+  l'écran en zoomant, comme l'avion). « translucent » = `label.material.opacity = 0.35` ; « off » = `label.visible =
+  false` ; gardé dans ce navigateur (`localStorage`, clé `fwd-label`, comme `fwd-model`). Vérifié (11/12/2026,
+  navigateur réel) : les 3 états s'affichent correctement, `window.__twdErrors` vide.
+
 ## Décalage de tous les avions (onglet Map, 11/12/2026)
 
 - Bouton « Shift » (onglet Map, src/js/05-panneau.js, `shiftPos` / `mapShiftGo`) : décale tous les avions en jeu, et leur
