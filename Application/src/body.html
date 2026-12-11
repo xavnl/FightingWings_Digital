@@ -283,6 +283,27 @@
 
     <!-- ===================== ADC ===================== -->
     <div class="tabpanel" id="tab-adc" role="tabpanel" aria-labelledby="tabbtn-adc" hidden>
+      <section aria-labelledby="adcPdfTitle">
+        <h2 id="adcPdfTitle">Read a data card (PDF)</h2>
+        <p class="note">Choose the PDF of an official Aircraft Data Card from a module you own: the page reads it itself, nothing is sent
+          anywhere, and the card's values are never baked into this page. Check the card below against the PDF in case of doubt, then
+          add it to this game's data cards — it stays in this saved game, ready to assign to any aircraft in the Aircraft tab.</p>
+        <div class="actions">
+          <button type="button" id="adcPdfBtn">Choose a data card PDF…</button>
+          <input type="file" id="adcPdfFile" accept=".pdf,application/pdf" hidden>
+          <a href="#" id="adcPdfOpen" target="_blank" rel="noopener" hidden>Open the data card</a>
+          <span class="msg" id="adcPdfMsg" role="status"></span>
+        </div>
+        <div id="adcPdfBody" hidden>
+          <p class="note" id="adcPdfPreview"></p>
+          <div class="form">
+            <label for="adcPdfAssign">Assign to selected aircraft</label>
+            <div class="inl"><input type="checkbox" id="adcPdfAssign" checked><small>also set <b id="adcPdfWho"></b>'s data card to this one</small></div>
+          </div>
+          <div class="actions"><button type="button" id="adcPdfApply">Add to this game's data cards</button></div>
+          <p class="note" id="adcPdfApplyMsg"></p>
+        </div>
+      </section>
       <p class="note">Data card of <b id="adcWho"></b>: the line of its current altitude band and the column of its current speed are highlighted.</p>
       <div id="adcBody" class="tabpanel"></div>
     </div>

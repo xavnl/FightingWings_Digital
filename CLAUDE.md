@@ -42,12 +42,12 @@ Lot 4 — **Combat FW, FAIT (15/11/2026)**, voir « Combat FW » plus bas.
 
 Lot 5 — **Bombes, PV, PBEM, manuels FW, FAIT (15/11/2026)**, voir « Emports, PV, PBEM, manuels » plus bas.
 
-Lot 6 — **Lecture de scénario PDF dans le navigateur, FAIT pour les scénarios (12/12/2026)**, voir « Lecture de scénario PDF »
-plus bas ; ADC pas commencé (demande de l'utilisateur : « Commençons par les scénarios »).
+Lot 6 — **Lecture de scénario PDF dans le navigateur, FAIT (12/12/2026)**, voir « Lecture de scénario PDF » plus bas.
+
+Lot 7 — **Lecture de fiche ADC PDF dans le navigateur, FAIT (11/12/2026)**, voir « Lecture de fiche ADC PDF » plus bas.
 
 Suite possible (rien de décidé) : voir les « Pas fait » de chaque lot (hammerhead, volets, zone de danger du head-on, explosions,
-gros canons, roquettes, tir défensif des autres bombardiers, lecture des autres fiches ADC, livret de scénarios pour les PV) ;
-lecture des fiches ADC en PDF dans le navigateur (même principe que le lot 6, pas commencé).
+gros canons, roquettes, tir défensif des autres bombardiers, livret de scénarios pour les PV).
 
 ## Documents (dans le dossier du projet, jamais modifiés)
 
@@ -266,8 +266,7 @@ lecture des fiches ADC en PDF dans le navigateur (même principe que le lot 6, p
 - But (demande de l'utilisateur) : éviter tout problème avec l'auteur du jeu en ne mettant plus les VALEURS d'un scénario dans
   la page construite. Même principe que Warbirds Digital (src/lire/scenario-reader.js) : la page lit elle-même le PDF du
   scénario choisi par le joueur (qui le possède), dans le navigateur (PDF.js, CDN ajouté à page.html), rien n'est envoyé ni
-  gardé ; le scénario reste la propriété de son auteur. Fait pour les scénarios ; les fiches ADC restent pour l'instant écrites
-  en dur (ADC_LIB, lot pas commencé, l'utilisateur a dit de commencer par les scénarios).
+  gardé ; le scénario reste la propriété de son auteur. Fiches ADC : lot séparé, voir « Lecture de fiche ADC PDF » plus bas.
 - Testé (12/12/2026) sur `Six-Pack#5 Scenario Set 1-4.pdf` (Air Power Publications, J.D. Webster) : mise en page magazine à
   DEUX COLONNES, plusieurs scénarios par page, un scénario pouvant commencer ou finir sur une AUTRE page ou un AUTRE fichier
   du pack. Chaque ligne de texte ET du tableau « Aircraft: » peut appartenir à l'une ou l'autre colonne, entrelacées par
@@ -313,6 +312,41 @@ lecture des fiches ADC en PDF dans le navigateur (même principe que le lot 6, p
   pas affectées** : elles se chargent depuis la sauvegarde du navigateur (`localStorage`, par dossier de la page), lue AVANT
   tout scénario ou valeur par défaut (03-partie.js) ; vérifié (12/12/2026) qu'une sauvegarde existante se charge toujours
   après ce retrait.
+
+## Lecture de fiche ADC PDF (lot 7 ; src/lire/adc-reader.js, src/js/05v-adc-pdf.js, onglet ADC, 11/12/2026)
+
+- Même principe et même but que le lot 6 : la page lit elle-même le PDF d'une fiche ADC choisie par le joueur (PDF.js), rien
+  n'est envoyé ni gardé côté serveur ; AUCUNE valeur de fiche n'est rebakée dans la page construite. Porté depuis
+  `tools/extract_adc.py` (mêmes champs, mêmes regex autant que possible) plutôt que réécrit : `pdftotext -layout` donne un texte
+  en colonnes fixes (espaces = séparateurs), PDF.js donne les positions (x, y) réelles de chaque morceau de texte — la page
+  reconstruit un texte équivalent en colonnes fixes (espace proportionnel à l'écart ÷ largeur moyenne d'un caractère, arrondi,
+  mini 1 espace ; indentation de début de ligne pareil) : la quasi-totalité des regex de Python se réutilisent alors presque
+  sans changement sur ce texte reconstruit. Pour les positions de table (facteurs d'attaque, colonnes Notes / DEFENSIVE GUN
+  COVERAGE), découpage par x réel (fonction `between`) plutôt que par colonne de caractères comme en Python.
+- `tableRightEdge` (bord droit du tableau des facteurs d'attaque, calculé depuis les en-têtes de colonnes du tableau lui-même,
+  + 15 pt de marge) : sert à la fois à borner la lecture des facteurs d'attaque (pour qu'une Note sur la MÊME ligne physique,
+  cas du G3M, ne pollue pas les chiffres) et de seuil universel pour la colonne Notes, plus fiable que la position du mot
+  « NOTES » lui-même (coupé bizarrement par le crénage de certaines polices, ex. « NOTE s & VARIANT s » du A6M2 — repéré par
+  `squash()`, qui retire tous les espaces avant de comparer).
+- Trois mises en page de fiche gérées : fiche simple (chasseurs, pas de DEFENSIVE GUN COVERAGE), fiche bombardier D3A2
+  (COVERAGE et NOTES en deux colonnes sous un même en-tête), fiche bombardier « TW » G3M (DEFENSIVE GUN ARCS séparé, un
+  tir par arme, juste au-dessus d'un tableau Mission Fuel voisin à peine plus large qu'un espace : lu directement sur les
+  morceaux de texte de PDF.js, pas sur le texte reconstruit, pour ne pas mélanger les deux tableaux).
+- Vérifié (11/12/2026) : les 6 fiches déjà extraites par extract_adc.py (A6M3, D3A2, A6M2 m21, G3M2 m22, Hurricane Mk.IIB
+  (Trop.), F4U-1D) comparées champ par champ à l'extraction Python : tout identique SAUF le texte libre (dgCover/notes, pas
+  utilisé par le moteur de jeu — seul `05p-combat.js` a un DEF_ARCS écrit en dur, indépendant) qui diffère parfois d'un mot
+  ou d'une phrase de fin (mise en page différente entre pdftotext et PDF.js) : jugé acceptable, la complétude prime sur
+  l'ordre exact des mots.
+- Fiche lue → gardée dans la partie (state.adcLib, 03-partie.js `cleanAdcLib`/`cleanGame`/`gameData`, demande de l'utilisateur
+  du 15/11/2026 « où la garder ? ») plutôt que rebakée dans la page : un bouton « Add to this game's data cards » dans l'onglet
+  ADC l'ajoute (identifiant unique dérivé du nom, comme extract_adc.py) et peut l'assigner tout de suite à l'avion sélectionné.
+  `adcById`/`adcOf`/`adcOptions` (02b-adc.js) cherchent d'abord dans state.adcLib, puis dans ADC_LIB (bakée) ; les fiches lues
+  sont marquées « (read from PDF) » dans les listes déroulantes et n'ont pas de lien PDF permanent dans l'onglet ADC (le PDF
+  choisi par le joueur n'a pas de dossier connu) — seul le lien de la section de lecture (URL blob) reste valable pendant la
+  session. Une partie gardée garde donc ses fiches lues ; « New game » repart propre (sans elles), comme pour le reste de l'état.
+- Vérifié (11/12/2026, navigateur réel) : lecture d'un PDF via le bouton, aperçu, ajout + assignation à l'avion sélectionné,
+  rechargement de la page (la fiche et l'assignation survivent dans la sauvegarde), liste déroulante de l'onglet Aircraft à
+  jour ; `window.__twdErrors` vide.
 
 ## Décalage de tous les avions (onglet Map, 11/12/2026)
 

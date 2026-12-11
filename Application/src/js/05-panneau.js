@@ -88,18 +88,23 @@
   }
 
   function refresh() {
-    state.planes.forEach(updatePlane); renderPanel(); renderInit(); renderMv(); renderCombat(); renderLog(); renderAdc(); renderDice(); renderWho();
+    state.planes.forEach(updatePlane); renderPanel(); renderInit(); renderMv(); renderCombat(); renderLog(); renderAdc(); adcPdfRender(); renderDice(); renderWho();
     drawTrack(currentTab === "mv" && lastR && planOf(selected).lines.length ? lastR.track : null, SIDES[selected.side].color);
     drawTrails(); renderMP(); renderMPSetup(); applyLocks(); save();
   }
   function select(p) { selected = p; refresh(); centerOn(p); }
 
   // ---- avion sélectionné ----
-  $("sAdc").innerHTML = adcOptions(""); $("newType").innerHTML = adcOptions("");
+  // listes des fiches (onglet ADC : lecture de PDF, 11/12/2026) : à refaire quand state.adcLib change
+  function refreshAdcOptions() {
+    const sel = $("sAdc").value, nt = $("newType").value;
+    $("sAdc").innerHTML = adcOptions(sel); $("newType").innerHTML = adcOptions(nt);
+  }
+  refreshAdcOptions();
   $("sCtr").innerHTML = counterOptions("");
   $("sName").addEventListener("input", e => { selected.name = e.target.value || "Unnamed"; refresh(); });
   $("sAdc").addEventListener("change", e => {
-    const a = ADC_BY_ID[e.target.value] || null, p = selected;
+    const a = adcById(e.target.value) || null, p = selected;
     p.adc = a ? a.id : null;
     const k = counterFor(a); if (k) p.ctr = k;                     // pion de la fiche, s'il existe
     refresh();
@@ -140,7 +145,7 @@
     $(id).addEventListener("keydown", e => { if (e.key === "Enter") pickRow(e); });
   });
   $("addPlane").addEventListener("click", () => {
-    const a = ADC_BY_ID[$("newType").value] || null, side = $("newSide").value;
+    const a = adcById($("newType").value) || null, side = $("newSide").value;
     const prefix = a ? prefixOf(a) : "Acft";
     const taken = new Set(state.planes.map(q => callsign(q).toLowerCase()));
     let n = 1; while (taken.has((prefix + " #" + n).toLowerCase())) n++;

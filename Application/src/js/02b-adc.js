@@ -1,12 +1,17 @@
   // ================= Fiches ADC (tools/extract_adc.py → ADC_LIB) et pions Vassal (tools/extract_vassal.py → COUNTERS) =================
   const ADC_BY_ID = {}; ADC_LIB.forEach(a => { ADC_BY_ID[a.id] = a; });
-  const adcOf = p => (p && p.adc && ADC_BY_ID[p.adc]) || null;
+  // fiches lues dans le navigateur (onglet ADC, src/lire/adc-reader.js, 11/12/2026) : gardées dans la partie
+  // (state.adcLib, demande de l'utilisateur) plutôt que rebakées dans la page — jamais de valeur de fiche en dur.
+  const adcLibOf = () => (typeof state !== "undefined" && state && state.adcLib) || [];
+  const adcById = id => !id ? null : adcLibOf().find(a => a.id === id) || ADC_BY_ID[id] || null;
+  const adcOf = p => (p && p.adc && adcById(p.adc)) || null;
   const shortName = a => a.name.replace(/^(Polikarpov|Nakajima|Mitsubishi|Kawasaki|Curtiss|Brewster|Hawker|Bristol|Lockheed|Boeing|Seversky|Republic|Douglas|Vickers|Commonwealth|Tachikawa|Aichi)\s+/, "").replace(/\s*["“][^"”]*["”]\s*$/, "");
   // préfixe des noms d'avions : « I-16 Type 5 #1 », « Ki.27 #1 »
   const prefixOf = a => shortName(a);
   function adcOptions(sel) {
-    return '<option value="">— no data card —</option>' + ADC_LIB.slice().sort((a, b) => shortName(a).localeCompare(shortName(b)))
-      .map(a => '<option value="' + a.id + '"' + (a.id === sel ? " selected" : "") + ">" + esc(shortName(a)) + " · " + esc(a.country) + "</option>").join("");
+    const all = adcLibOf().concat(ADC_LIB);
+    return '<option value="">— no data card —</option>' + all.slice().sort((a, b) => shortName(a).localeCompare(shortName(b)))
+      .map(a => '<option value="' + a.id + '"' + (a.id === sel ? " selected" : "") + ">" + esc(shortName(a)) + " · " + esc(a.country) + (a.pdf ? " (read from PDF)" : "") + "</option>").join("");
   }
   // Pions : COUNTERS = [{ name : « Ki-27 », imgs : [« ki-27-1 », …] }] ; un pion par image (variantes de peinture)
   const CTR_LIST = COUNTERS.flatMap(k => k.imgs.map((id, i) => ({ id, label: k.name + (k.imgs.length > 1 ? " (" + (i + 1) + ")" : "") })));

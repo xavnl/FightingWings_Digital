@@ -29,7 +29,10 @@
       '<section><h2>' + esc(a.name) + ' <small>' + esc(a.country) + " · " + esc(a.entry) + " · " + esc(a.edition) + "</small></h2>" +
       '<dl class="adc"><dt>Type</dt><dd>' + esc(a.type) + "</dd><dt>Engine</dt><dd>" + esc(a.engine) + "</dd><dt>Power</dt><dd>" + esc(a.enginePower || "") +
       "</dd><dt>Crew</dt><dd>" + esc(a.crew) + "</dd><dt>Max speed</dt><dd>" + esc(a.maxSpeed) + "</dd><dt>Max ceiling</dt><dd>" + esc(a.ceiling) + "</dd></dl>" +
-      '<p class="note" style="margin-top:8px"><a href="' + (window.TWD_ADC_ROOT || "../../../Documents%20originaux/ADC/") + encodeURI(a.file) + '" target="_blank" rel="noopener">Open the data card (PDF)</a> — the page reads the card; check it in case of doubt.</p></section>' +
+      // fiche lue dans le navigateur (a.pdf, 05v-adc-pdf.js) : pas de dossier connu, lien vers le PDF choisi par le joueur
+      // seulement tant qu'il reste lu dans l'onglet (lien blob de la session) ; sinon, chemin habituel vers les documents.
+      (a.pdf ? '<p class="note" style="margin-top:8px">Read from a PDF you chose (' + esc(a.file || "") + ') — the page reads the card; check it in case of doubt.</p>'
+        : '<p class="note" style="margin-top:8px"><a href="' + (window.TWD_ADC_ROOT || "../../../Documents%20originaux/ADC/") + encodeURI(a.file) + '" target="_blank" rel="noopener">Open the data card (PDF)</a> — the page reads the card; check it in case of doubt.</p>') + "</section>" +
       '<section><h2>Combat data</h2><dl class="kv">' +
       kv("Class", esc(a.cls), "Agility class (3.1.1): H, M, L or F") + kv("Defense factor", a.def + ' <small>size ' + signedInt(a.size) + "</small>") +
       kv("Damage factor", a.dmg ? a.dmg[0] + " / " + a.dmg[1] : "–", "More hits than the first number: severely damaged; more than the second: destroyed (7.4)") +

@@ -38,8 +38,22 @@
   };
   const clone = o => JSON.parse(JSON.stringify(o));
   // Corrige une partie lue (fichier, navigateur ou scénario) : valeurs manquantes, avions hors carte
+  // fiches ADC lues dans le navigateur (onglet ADC, 11/12/2026) : gardées dans la partie, jamais rebakées dans la page ;
+  // validation minimale (il faut au moins un id et un nom — le reste vient du lecteur, déjà vérifié sur 6 fiches).
+  function cleanAdcLib(lib) {
+    if (!Array.isArray(lib)) return [];
+    const out = [], ids = new Set();
+    lib.forEach(a => {
+      if (!a || typeof a !== "object" || !a.id || !a.name || ids.has(a.id)) return;
+      ids.add(a.id);
+      out.push(Object.assign({}, a, { pdf: true }));
+    });
+    return out;
+  }
   function cleanGame(g) {
     if (!g || !Array.isArray(g.planes) || !g.planes.length) return null;
+    const adcLib = cleanAdcLib(g.adcLib);
+    const adcLookup = id => ADC_BY_ID[id] || adcLib.find(a => a.id === id) || null;
     const s = g.scen || {};
     const out = { turn: Math.max(1, Math.round(+g.turn || 1)),
       scen: { name: String(s.name || ""), board: BOARDS[s.board] ? s.board : "blue", north: norm360(Math.round((s.north === undefined ? 90 : +s.north) / 30) * 30),
@@ -53,7 +67,7 @@
     g.planes.forEach((p, i) => {
       if (!p || typeof p !== "object") return;
       const q = { id: String(p.id || "p" + Date.now() + i), name: String(p.name || "Aircraft" + (i + 1)),
-        adc: ADC_BY_ID[p.adc] ? p.adc : null, side: SIDES[p.side] ? p.side : "blue",
+        adc: adcLookup(p.adc) ? p.adc : null, side: SIDES[p.side] ? p.side : "blue",
         c: clamp(Math.round(+p.c || 0), 0, COLS - 1), r: clamp(Math.round(+p.r || 0), 0, ROWS - 1), hex2: null,
         head: ((Math.round(+p.head || 0) % 12) + 12) % 12, alt: Math.max(0, Math.round((+p.alt || 0) / 100) * 100),
         speed: Math.max(0, Math.round((+p.speed || 0) * 2) / 2), half: !!p.half, acc: Math.round((+p.acc || 0) * 2) / 2,
@@ -81,7 +95,7 @@
         ammo: p.ammo && typeof p.ammo === "object" ? p.ammo : {}, gunsOut: Array.isArray(p.gunsOut) ? p.gunsOut.map(String) : [],
         killedTurn: Math.round(+p.killedTurn || 0), mvT: p.mvT && typeof p.mvT === "object" ? p.mvT : null,
         owner: String(p.owner || ""), decl: p.decl && typeof p.decl === "object" ? p.decl : null };   // multijoueur : joueur, tir déclaré (05h)
-      q.ctr = p.ctr === "" ? "" : (CTR_BY_ID[p.ctr] ? p.ctr : counterFor(ADC_BY_ID[q.adc]) || "");
+      q.ctr = p.ctr === "" ? "" : (CTR_BY_ID[p.ctr] ? p.ctr : counterFor(adcLookup(q.adc)) || "");
       const h2 = p.hex2 && { c: Math.round(+p.hex2.c), r: Math.round(+p.hex2.r) };
       if (h2 && h2.c >= 0 && h2.c < COLS && h2.r >= 0 && h2.r < ROWS && hexDist(q, h2) === 1) q.hex2 = h2;
       out.planes.push(q);
@@ -94,6 +108,7 @@
     out.checks = Array.isArray(g.checks) ? g.checks.filter(s => s && s.text) : [];    // feux, collisions de fin de tour
     out.mp = g.mp && typeof g.mp === "object" ? g.mp : null;                         // multijoueur (05h-mp.js)
     out.seq = Math.round(+g.seq || 0);                                                // ordre d'arrivée des mouvements (7.1.5)
+    out.adcLib = adcLib;
     return out.planes.length ? out : null;
   }
   let state = null;
@@ -102,7 +117,7 @@
   if (!state) state = cleanGame(clone(window.TWD_START || DEFAULT));
   setBoard(state.scen.board);
   let selected = state.planes.find(p => p.id === state.sel) || state.planes[0];
-  const gameData = () => ({ v: 1, turn: state.turn, scen: state.scen, sel: selected.id, dice: state.dice || [], init: state.init || null, boost: state.boost || {}, nextTails: state.nextTails || null, shots: state.shots || [], checks: state.checks || [], seq: state.seq || 0, mp: state.mp || null,
+  const gameData = () => ({ v: 1, turn: state.turn, scen: state.scen, sel: selected.id, dice: state.dice || [], init: state.init || null, boost: state.boost || {}, nextTails: state.nextTails || null, shots: state.shots || [], checks: state.checks || [], seq: state.seq || 0, mp: state.mp || null, adcLib: state.adcLib || [],
     planes: state.planes.map(p => { const q = Object.assign({}, p); delete q.obj; return q; }) });
   function save() { try { localStorage.setItem(GAME_KEY, JSON.stringify(gameData())); } catch (e) {} }
 
