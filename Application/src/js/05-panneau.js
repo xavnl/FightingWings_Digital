@@ -48,6 +48,7 @@
     renderChips();
     renderScenario();
     renderGame();
+    renderPhBar();
   }
   // sélecteur d'avion permanent : une ligne par camp, Blue puis Red ; ◀ ▶ dans cet ordre
   // dans chaque camp, ordre de mouvement dès que l'initiative est jetée (rang devant le nom) ; ✓ = déplacé ce tour, ✕ = hors jeu
@@ -179,8 +180,8 @@
   $("scBoard").addEventListener("change", e => { state.scen.board = e.target.value; setBoard(state.scen.board); buildMap(); refresh(); });
 
   // ---- partie : tour, scénarios, export / import / nouvelle partie ----
-  $("gmPrev").addEventListener("click", () => { state.turn = Math.max(1, state.turn - 1); refresh(); });
-  $("gmNext").addEventListener("click", () => { state.turn++; refresh(); });
+  $("gmPrev").addEventListener("click", () => { state.turn = Math.max(1, state.turn - 1); resetPhStep(); refresh(); });
+  $("gmNext").addEventListener("click", () => { state.turn++; resetPhStep(); refresh(); });
   function loadGame(g, msg) {
     const ok = g && cleanGame(clone(g));
     if (!ok) { $("gmMsg").textContent = msg; return false; }

@@ -33,6 +33,8 @@
         <button type="button" role="tab" id="tabbtn-game" aria-controls="tab-game" aria-selected="false">Game</button>
         <button type="button" role="tab" id="tabbtn-map" aria-controls="tab-map" aria-selected="false">Map</button></div>
     </nav>
+    <!-- bandeau de phase (partie solo) : tour + phase officielle de la Combat Scale Sequence of Play (dernière page des Play Aids) -->
+    <div class="phbar" id="phBar"></div>
     <!-- barre multijoueur (PBEM) : étape du tour, qui joue, boutons de l'étape -->
     <div class="mpbar" id="mpBar" hidden></div>
     <input type="file" id="mpOrdersFile" accept=".json,application/json" multiple hidden>
@@ -46,6 +48,8 @@
 
     <!-- ===================== Initiative (3.1, 8.4, 8.5, 8.7) ===================== -->
     <div class="tabpanel" id="tab-init" role="tabpanel" aria-labelledby="tabbtn-init" hidden>
+      <!-- rappel des points de l'Initiative Phase (8.1) dans la Combat Scale Sequence of Play, voir 05s-tour.js -->
+      <div class="sopref" id="sopInit"></div>
       <section aria-labelledby="inTitle">
         <h2 id="inTitle"><span id="inTurn"></span> — declarations</h2>
         <p class="note" id="inTailWhen"></p>
@@ -80,6 +84,8 @@
 
     <!-- ===================== Maneuver : le tour de l'avion sélectionné (4.0 à 6.2) ===================== -->
     <div class="tabpanel" id="tab-mv" role="tabpanel" aria-labelledby="tabbtn-mv" hidden>
+      <!-- rappel des points de la Movement Phase (8.2) dans la Combat Scale Sequence of Play, voir 05s-tour.js -->
+      <div class="sopref" id="sopMv"></div>
       <section aria-labelledby="mvTitle">
         <div class="actions" style="margin-top:0;justify-content:space-between;align-items:center"><h2 id="mvTitle" style="margin:0"><span id="mvTurn"></span></h2>
           <button type="button" id="mvNextTurn" title="All aircraft moved: next game turn">Next game turn</button></div>
@@ -119,6 +125,8 @@
 
     <!-- ===================== Combat : armes fixes (7.0 à 8.7) ===================== -->
     <div class="tabpanel" id="tab-cb" role="tabpanel" aria-labelledby="tabbtn-cb" hidden>
+      <!-- rappel des points de la Combat Phase (8.3) dans la Combat Scale Sequence of Play, voir 05s-tour.js -->
+      <div class="sopref" id="sopCb"></div>
       <section aria-labelledby="cbTitle">
         <h2 id="cbTitle">Gun attack by <span id="cbWho"></span></h2>
         <p class="note" id="cbState"></p>

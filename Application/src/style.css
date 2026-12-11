@@ -126,6 +126,18 @@ table.mvsegs input { width: 52px; font: 13px var(--mono); padding: 4px 6px; bord
 table.mvsegs select { font: 12px var(--mono); padding: 3px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel); color: var(--ink); }
 table.mvsegs td.mvtxt { white-space: normal; font-size: 11.5px; min-width: 180px; }
 button.mini { font-size: 11px; padding: 2px 8px; }
+.phbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; border: 1px solid var(--line); border-left: 4px solid var(--amber); border-radius: 8px; background: #fff; padding: 8px 12px; font-size: 12.5px; line-height: 1.5; margin-top: -10px; }
+.phbar[hidden] { display: none; }
+.phbar small { color: var(--muted); }
+.sop { display: flex; flex-wrap: wrap; gap: 3px; margin: 0 0 4px; }
+.sop span { font: 600 11px var(--mono); padding: 0 6px; border: 1px solid var(--line); border-radius: 999px; color: var(--ink); background: #fff; }
+.sop span.done { color: #2e7d4f; border-color: #2e7d4f; }
+.sop span.cur { background: #fbe7bf; border-color: var(--amber); box-shadow: inset 0 0 0 1px var(--amber); }
+.sopref { margin: 0 0 10px; }
+.sopref summary { cursor: pointer; font: 600 12px var(--mono); color: var(--muted); }
+.sopref ol { margin: 6px 0 0; padding-left: 20px; font-size: 12px; }
+.sopref li { margin: 2px 0; }
+.sopref li.empty { color: var(--muted); }
 .mpbar { border: 1px solid var(--line); border-left: 4px solid var(--amber); border-radius: 8px; background: #fff; padding: 8px 12px; font-size: 12.5px; line-height: 1.5; margin-top: -10px; }
 .mpbar .actions { margin-top: 6px; }
 .mporder { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }

@@ -9,7 +9,9 @@
   //   CPO (joueurs : confirment, changent ou ajoutent le tir de leurs avions, renvoient leurs ordres) → arbitre : import, résolution → END.
   //  Sauvegarde : envoyer / garder le fichier de partie à la fin de chaque phase (règle de l'utilisateur dans Warbirds).
   const MP_ME_KEY = "fwd-me:" + PAGE_DIR;
-  const STEPS = { DEC: "Initiative declarations — players", MPH: "Movement Phase", END: "Combat Phase — referee", CPO: "Combat orders — players" };
+  // intitulés alignés sur la Combat Scale Sequence of Play (8.0, dernière page des Play Aids) : même nom + numéro de phase
+  //  que le bandeau solo (05s-tour.js), avec le sous-pas PBEM après un tiret quand la phase recouvre plusieurs étapes de jeu.
+  const STEPS = { DEC: "Initiative Phase (8.1) — declarations", MPH: "Movement Phase (8.2)", END: "Combat Phase (8.3)", CPO: "Combat Phase (8.3) — combat orders" };
   const ORD_NAME = { DEC: "declarations", CPO: "combat orders" };
   function mpOf() {                                       // complète l'objet EN PLACE (toujours la même référence)
     if (!state.mp) state.mp = {};
