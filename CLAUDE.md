@@ -70,10 +70,25 @@ gros canons, roquettes, tir défensif des autres bombardiers, livret de scénari
   (copiée de Downloads), lue par extract_vassal.py avec le module (toutes les `Vassal\*.vmdx`, image de dessus « …t.png ») ;
   `python tools/extract_vassal.py counters` = pions seuls, sans Pillow (Pillow absent des Python de cet ordinateur : la carte
   build/maps/blue.jpg ne peut pas être refaite sans l'installer). Fiche Mc.200 : « counter » = mc200africat.
-  Commande actuelle (5/12/2026) : `python tools/extract_adc.py A6M3 D3A2 F4U-1D Mk-IIB A6M2 G3M` (+ Hurricane IIB trop, A6M2 m21,
-  G3M2 m22 Nell : fiches « TW ADC 1.x » de `ADC\UK\`, vérifiées dans l'onglet ADC). Lecture ajoutée : munitions « 3.5 (6) » (ammoAlt),
-  « 25 (5x5)* », groupes « LG, RG », arme à main « FG* » (handheld), en-tête « Range » sans Total, TT / HT sans BT / ET, « Slip / Skid
-  FPs », équipage sur deux lignes, « Fuel (Var.) » (= ligne Normal du tableau Mission Fuel, protFuelVar), bloc « DEFENSIVE GUN ARCS ».
+  Commande actuelle (11/12/2026) : `python tools/extract_adc.py A6M3 D3A2 F4U-1D Mk-IIB A6M2 G3M "Tempest Mk.V" "G-6U3"` (+ Hurricane
+  IIB trop, A6M2 m21, G3M2 m22 Nell : fiches « TW ADC 1.x » de `ADC\UK\`, vérifiées dans l'onglet ADC). Lecture ajoutée : munitions
+  « 3.5 (6) » (ammoAlt), « 25 (5x5)* », groupes « LG, RG », arme à main « FG* » (handheld), en-tête « Range » sans Total, TT / HT sans
+  BT / ET, « Slip / Skid FPs », équipage sur deux lignes, « Fuel (Var.) » (= ligne Normal du tableau Mission Fuel, protFuelVar), bloc
+  « DEFENSIVE GUN ARCS ».
+  **Ajoutées le 11/12/2026** (demande de l'utilisateur, après avoir testé la lecture de scénario PDF, lot 6 : les Minibox 3D
+  manquaient pour les avions du Six-Pack) : Bf 109G-6/U3 « Gustav » (`ADC\GE\BF 109G-6U3.pdf`, id `bf-109g-6u3`) et Hawker Tempest
+  Mk.V (`ADC\UK\Hawker Tempest Mk.V.pdf`, id `hawker-tempest-mk-v`) — nécessaires pour « The Good Wingman » (Six-Pack #5 Scenario
+  Set 2). Minibox faites avec `tools/extract_boxes.py bf-109g-6u3 hawker-tempest-mk-v` (pas de couleur pays dédiée dans PAINT_ID :
+  camouflage générique PAINT_OTHER, jugé acceptable) ; pion Vassal auto-assigné par `counterFor()` sans rien à ajouter (« Bf 109G-6 »
+  et « Tempest Mk V » existent déjà dans le module FW, extraits par défaut avec les 328 pions). Faces vérifiées (découpe propre,
+  proportions justes). **Le lecteur de scénario PDF n'assigne aucune fiche ADC automatiquement** (comme le reste : côté deviné,
+  tout le reste à régler soi-même) — un avion créé depuis un PDF de scénario n'a donc jamais de Minibox tant que le joueur n'a pas
+  choisi sa fiche à la main dans l'onglet Aircraft (menu « Data card ») ; une fiche manquante doit d'abord être extraite ici (ou lue
+  en PDF par le joueur, onglet ADC, si le joueur préfère ne pas me la faire extraire).
+  **Repéré en marge (11/12/2026, pas corrigé)** : Jolly Rogers.pdf donne « F4U-1A Corsair » (texte confirmé exact, pas une erreur de
+  lecture) alors que seule la fiche F4U-1D est extraite (celle du JSON fait à la main du scénario) — aucun PDF de F4U-1A sur le
+  disque de l'utilisateur (`ADC\USA\` n'a que F4U-1D et F4U-5) : la fiche F4U-1D reste utilisée comme approximation, comme déjà fait
+  dans le scénario à la main.
 - `Vassal\fw V60b.vmod` (zip, 194 Mo, lu sans décompresser).
 
 ## Différences relevées FW / TW (lot 1)
