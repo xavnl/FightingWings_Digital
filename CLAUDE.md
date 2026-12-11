@@ -101,7 +101,24 @@ gros canons, roquettes, tir défensif des autres bombardiers, livret de scénari
   les vrais 2e tons historiques de l'époque ; les autres pays n'ont pas de 2e ton mesuré dans Documents originaux/Pions, juste
   une teinte plus sombre de dessus A (mouchetures approximatives). Hurricane Trop : Dark Earth / Mid Stone, les deux tons réels
   du camouflage désertique RAF. Les 8 Minibox déjà faites régénérées (`python tools/extract_boxes.py <id> …`), comparées aux
-  images décodées : nettement moins « aplat », bandes bien visibles.) ; pion Vassal auto-assigné par `counterFor()`
+  images décodées : nettement moins « aplat », bandes bien visibles. **Dessus en vraie couleur (toujours 11/12/2026, le
+  dégradé à deux tons jugé « pas génial » par l'utilisateur, qui a pointé vers WarbirdsDigital : ses Minibox sont bien plus
+  jolies)** : regardé `WarbirdsDigital\tools\extract_boxes.py` — en fait ses fiches ADC sont EN COULEUR (vraies illustrations,
+  cocardes et camouflage compris, juste recadrées, jamais peintes) ; impossible de faire pareil avec des fiches FW au trait.
+  Mais le module Vassal a, pour la plupart des avions, un pion vu de dessus en vraie couleur déjà extrait
+  (`build/counters/<id>.png`, tools/extract_vassal.py) : repris pour la face « dessus » de la Minibox (recadré sur son
+  contenu, mis à l'échelle sans déformer, centré), par le même appariement par nom que `counterFor()` (02b-adc.js),
+  recopié en Python (`counter_for()`) — nécessite Pillow (présent sur cet ordinateur malgré l'ancienne note du lot 1 le
+  disant absent, à corriger un jour) ; sinon, ou si aucun pion ne correspond, le dessus reste peint à deux tons comme
+  ci-dessus. Les 5 autres faces restent peintes (le module Vassal n'a qu'une vue de dessus par pion, pas de profil ni de
+  face). Deux correctifs à la main (COUNTER_ID, comme PAINT_ID) : A6M3 et D3A2 n'ont pas d'entrée « toute seule » dans
+  build/data/counters.js (juste des variantes datées, « A6M3 1943 »…) → repris les mêmes pions que le scénario Jolly Rogers
+  (a6m3bvillet, d3a2coral1942top) ; Hurricane Mk.IIB (Trop.) matchait bien un pion par le nom, mais le premier de son
+  groupe (hurriit) est le camouflage EUROPÉEN, faux pour cette variante désertique → hurriiegyptt (même groupe, théâtre
+  Égypte) choisi à la place. Les 8 Minibox regénérées, comparées aux vrais pions : nettement plus proches (cocardes,
+  mouchetures réelles). `python tools/extract_boxes.py` (tous les avions de build/data/adc.js, sans id) tente aussi des
+  fiches qui n'ont jamais eu de Minibox (Gladiator Mk.II : vues mal découpées ; Hurricane Mk.IA (Trop.), Mc.200 : fiches
+  PNG, pas PDF, pdftoppm échoue) — échecs préexistants, sans rapport avec ce correctif.) ; pion Vassal auto-assigné par `counterFor()`
   sans rien à ajouter (« Bf 109G-6 » et « Tempest Mk V » existent déjà dans le module FW, extraits par défaut avec les 328
   pions). Faces vérifiées (découpe propre, proportions justes). **Depuis le lot 8 (11/12/2026), le lecteur de scénario PDF
   assigne une fiche ADC par nom** — mais la page

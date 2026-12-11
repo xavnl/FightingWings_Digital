@@ -15,10 +15,22 @@ Repris de WarbirdsDigital\tools\extract_boxes.py, avec deux différences pour le
 Découpage (repris tel quel) : fond = blanc relié au bord de la zone ; blanc enfermé > BIG_WHITE pixels (entre deux mâts,
 un fil d'antenne et le fuselage…) = fond aussi ; taches de pixels → dessus = la plus grande, profil = la plus haute des
 autres, face = la plus large du reste. Les fiches dessinent le profil côté GAUCHE nez à gauche et le dessus nez à gauche.
+
+Dessus en vraie couleur (11/12/2026, demande de l'utilisateur après avoir comparé au Minibox de WarbirdsDigital, bien
+plus joli : ses fiches ADC sont en COULEUR (vraies illustrations, cocardes et motif de camouflage compris), lues telles
+quelles — rien à peindre. Les fiches Fighting Wings sont au trait, en noir et blanc (voir ci-dessus) : impossible de
+leur faire la même chose. Mais le module Vassal a, pour la plupart des avions, un pion vu de dessus en vraie couleur
+(tools/extract_vassal.py → build/counters/<id>.png, déjà utilisé par la page en mode « Models: counters » et pour
+assigner un pion à une fiche, counterFor() de src/js/02b-adc.js) : repris ici pour la face « dessus » de la Minibox,
+par le même appariement par nom (counter_for(), copie Python de counterFor()), quand le pion existe sur le disque et
+que Pillow est installé ; sinon (pas de pion trouvé, ou Pillow absent) le dessus reste peint à deux tons comme avant.
+Les 5 autres faces restent peintes : le module Vassal n'a qu'une vue de dessus par pion, pas de profil ni de face.
 """
 import base64
+import io
 import json
 import os
+import re
 import struct
 import subprocess
 import sys
@@ -64,11 +76,79 @@ PAINT_ID = {"a6m3": ((70, 88, 64), (50, 66, 46), (196, 196, 176)),          # Ma
             # — Dark Earth / Mid Stone dessus (2 tons historiques du camouflage désertique RAF), Azure Blue dessous
             # (approximatif, pas mesuré : aucun pion désertique trouvé dans Documents originaux/Pions)
             "hurricane-mk-iib-trop": ((113, 93, 71), (150, 135, 95), (150, 184, 196))}
+# dessus (face « dessus » seulement) : pion Vassal à utiliser, quand counter_for() choisirait mal tout seul.
+# A6M3, D3A2 : build/data/counters.js n'a que des variantes datées « A6M3 1943 », « D3A2 1942 »…, jamais une entrée
+# « A6M3 » / « D3A2 » toute seule comme pour A6M2 ou F4U-1D (counter_for() ne trouve rien) — mêmes pions déjà utilisés
+# par le scénario Jolly Rogers (voir CLAUDE.md, section Scénario Jolly Rogers). Hurricane Mk.IIB (Trop.) : counter_for()
+# trouve bien un pion (« Hurricane Mk. II » est un préfixe de son nom normalisé), mais le premier de la liste
+# (hurriit) est le camouflage EUROPÉEN, faux pour cette variante désertique — hurriiegyptt (même groupe de pions,
+# théâtre Égypte/désert) choisi à la place.
+COUNTER_ID = {"a6m3": "a6m3bvillet", "d3a2-val": "d3a2coral1942top", "hurricane-mk-iib-trop": "hurriiegyptt"}
 
 
 def lib():
     t = open(os.path.join(ROOT, "build", "data", "adc.js"), encoding="utf-8").read()
-    return {c["id"]: (c["file"], c["country"]) for c in json.loads(t[t.index("["):t.rindex("]") + 1])}
+    return {c["id"]: (c["file"], c["country"], c["name"]) for c in json.loads(t[t.index("["):t.rindex("]") + 1])}
+
+
+def counters_list():
+    """COUNTERS de build/data/counters.js (tools/extract_vassal.py), ou [] si absent (Pillow non installé, ou le
+    script jamais lancé : le dessus reste peint à deux tons, voir box())."""
+    try:
+        t = open(os.path.join(ROOT, "build", "data", "counters.js"), encoding="utf-8").read()
+    except FileNotFoundError:
+        return []
+    return json.loads(t[t.index("["):t.rindex("]") + 1])
+
+
+_PREFIX_RE = re.compile(r"^(Polikarpov|Nakajima|Mitsubishi|Kawasaki|Curtiss|Brewster|Hawker|Bristol|Lockheed|Boeing|"
+                        r"Seversky|Republic|Douglas|Vickers|Commonwealth|Tachikawa|Aichi)\s+")
+
+
+def short_name(name):
+    """Copie de shortName() (src/js/02b-adc.js) : enlève le constructeur et un surnom entre guillemets en fin de nom."""
+    name = _PREFIX_RE.sub("", name)
+    return re.sub(r'\s*["“][^"”]*["”]\s*$', "", name)
+
+
+def norm_name(s):
+    """Copie de normName() (02b-adc.js)."""
+    return re.sub(r"[^a-z0-9]", "", re.sub(r"\btype\b", "tip", s.lower()))
+
+
+def counter_for(name, counters):
+    """Copie de counterFor() (02b-adc.js) : pion dont le nom commence le nom (normalisé) de la fiche, le plus long
+    qui convient (évite qu'« A6M2 » morde sur une fiche « A6M2 1944 » si un pion « A6M2 1944 » existe aussi)."""
+    n = norm_name(short_name(name))
+    best = None
+    for k in counters:
+        m = norm_name(k["name"])
+        if m and n.startswith(m) and (best is None or len(m) > len(norm_name(best["name"]))):
+            best = k
+    return best["imgs"][0] if best else None
+
+
+def face_img(img, fw, fh):
+    """Face « dessus » en vraie couleur : image du pion (RGBA), recadrée sur son contenu opaque, mise à l'échelle
+    (sans déformer) et centrée sur un fond BG de la taille cible — même convention que face() (marge PAD comprise)."""
+    W, H = round(fw * (1 + 2 * PAD)), round(fh * (1 + 2 * PAD))
+    bbox = img.getbbox()
+    if bbox:
+        img = img.crop(bbox)
+    scale = min(W / img.width, H / img.height) * 0.92
+    w2, h2 = max(1, round(img.width * scale)), max(1, round(img.height * scale))
+    img2 = img.resize((w2, h2), Image.LANCZOS)
+    out = Image.new("RGB", (W, H), BG)
+    out.paste(img2, ((W - w2) // 2, (H - h2) // 2), img2)
+    buf = io.BytesIO()
+    out.save(buf, format="PNG")
+    return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+
+
+try:
+    from PIL import Image
+except ImportError:
+    Image = None
 
 
 def render(pdf):
@@ -232,7 +312,7 @@ def face(view, fw, fh):
     return "data:image/png;base64," + base64.b64encode(png(W, H, rows)).decode("ascii")
 
 
-def box(pdf, country, bid=""):
+def box(pdf, country, bid="", name=""):
     w, h, px = render(pdf)
     bg = background(w, h, px)
     cl = sorted(clusters(w, h, bg), key=len, reverse=True)
@@ -252,12 +332,16 @@ def box(pdf, country, bid=""):
     if abs(topU.w - front.w) > 0.12 * S: warn.append("envergure dessus %d / face %d" % (topU.w, front.w))
     if prof.w < 1.8 * prof.h: warn.append("profil peu allongé %dx%d" % (prof.w, prof.h))
     if front.w < 1.8 * front.h: warn.append("face peu large %dx%d" % (front.w, front.h))
+    ctr_id = Image and (COUNTER_ID.get(bid) or (name and counter_for(name, counters_list())))
+    ctr_path = ctr_id and os.path.join(ROOT, "build", "counters", ctr_id + ".png")
+    dessus = (face_img(Image.open(ctr_path).convert("RGBA"), S, L) if ctr_path and os.path.exists(ctr_path)
+              else face(topU.paint2(up_a, up_b), S, L))
     return {
         "warn": warn, "dims": [L, S, H], "under": "#%02x%02x%02x" % under,
         "faces": {
             "gauche": face(prof.paint2(up_a, up_b), L, H),
             "droite": face(prof.mirror().paint2(up_a, up_b), L, H),
-            "dessus": face(topU.paint2(up_a, up_b), S, L),
+            "dessus": dessus,
             "dessous": face(underside(topU.flip(), under), S, L),
             "face": face(front.paint2(up_a, up_b), S, H),
             # pas de vue arrière sur les fiches : silhouette de la vue de face retournée, peinte sans les détails de l'avant
@@ -276,7 +360,7 @@ def main():
         if i not in files:
             print("inconnu : " + i); continue
         try:
-            b = box(os.path.join(os.path.dirname(ROOT), "Documents originaux", "ADC", files[i][0]), files[i][1], i)
+            b = box(os.path.join(os.path.dirname(ROOT), "Documents originaux", "ADC", files[i][0]), files[i][1], i, files[i][2])
         except Exception as e:
             print("ÉCHEC " + i + " : " + str(e)); continue
         if any(w.startswith(("longueur", "envergure")) for w in b["warn"]):
