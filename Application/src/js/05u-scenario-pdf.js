@@ -77,7 +77,9 @@
       sel.selectedIndex = scPdfScenarios.findIndex(sc => !sc.incomplete); if (sel.selectedIndex < 0) sel.selectedIndex = 0;
       $("scPdfSelWrap").hidden = false;
       if (scPdfBlobUrl) URL.revokeObjectURL(scPdfBlobUrl);   // le PDF lui-même (même s'il tient en plusieurs fichiers, le 1er) : pour le relire pendant la mise en place
-      scPdfBlobUrl = URL.createObjectURL(files[0]);
+      // type forcé à "application/pdf" (celui du fichier, selon l'association Windows, peut être vide ou faux : le
+      // navigateur enregistrerait alors le fichier au lieu de l'afficher dans son propre lecteur, dans le nouvel onglet)
+      scPdfBlobUrl = URL.createObjectURL(new Blob([await files[0].arrayBuffer()], { type: "application/pdf" }));
       const open = $("scPdfOpen"); open.href = scPdfBlobUrl; open.hidden = false;
       scPdfRender();
     } catch (e) { $("scPdfMsg").textContent = "Could not read: " + (e && e.message ? e.message : e); }
