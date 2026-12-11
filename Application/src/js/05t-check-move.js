@@ -139,5 +139,12 @@
     $("cmMsg").innerHTML = h;
   }
   $("cmCheck").addEventListener("click", runCheckMove);
+  // « ? » : affiche / cache l'explication sans (dé)plier le <details> qui le contient (preventDefault sur le clic du résumé)
+  $("cmHelpBtn").addEventListener("click", e => {
+    e.preventDefault();
+    const show = $("cmHelp").hidden;
+    $("cmHelp").hidden = !show;
+    $("cmHelpBtn").setAttribute("aria-expanded", String(show));
+  });
   // changer d'avion sélectionné vide le résultat du contrôle précédent (sinon il resterait affiché pour le mauvais avion)
   function select(p) { selected = p; $("cmMsg").innerHTML = ""; refresh(); centerOn(p); }

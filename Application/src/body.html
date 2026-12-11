@@ -106,8 +106,9 @@
         <div id="mvOoc"></div>
         <h2 id="mvlTitle">Flight points <small>(one line per maneuver; HFPs then VFPs; the facing change is made at the end of the line)</small></h2>
         <details class="paper">
-          <summary><b>Moved on paper instead?</b> <small>paste your move, in the Log's PBEM format, and check it</small></summary>
-          <p class="note">Paste the move you worked out on paper: a Power / Transition line and one line per maneuver, either the way this page's
+          <summary><b>Moved on paper instead?</b> <small>paste your move, in the Log's PBEM format, and check it</small>
+            <button type="button" class="mini qbtn" id="cmHelpBtn" aria-expanded="false" aria-controls="cmHelp" title="What to paste">?</button></summary>
+          <p class="note" id="cmHelp" hidden>Paste the move you worked out on paper: a Power / Transition line and one line per maneuver, either the way this page's
             Log tab writes it (« Power=MIL(4.5), pull TT(2)Transition to STC », « 2H TT 2/2 R30 to NNW ») or the usual PBEM move and firing
             format (« Power = Emerg. (9), EZx1 push -&gt; SHC », « 2H EZ 2/2 R30 to NNW »). Pasting the whole block — including the start and
             end position lines — is fine, the extra lines are ignored. « Check move » shows what it read for power and transition, replaces
