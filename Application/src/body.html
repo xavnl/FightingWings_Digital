@@ -408,6 +408,26 @@
         <p class="note" style="margin-top:10px">Double-click a hex: place the selected aircraft there (near a hex side: on the hex side).
           Arrow keys: move the view (Shift: faster).</p>
       </section>
+      <section aria-labelledby="mapShiftTitle">
+        <h2 id="mapShiftTitle">Shift all aircraft</h2>
+        <p class="note">Moves every aircraft, and their last turns' flight path, the same number of hexes the same way — e.g. a scenario's own
+          special rule to keep them all in play on the map, or to recenter a scenario just set up from a PDF or by hand. An aircraft already
+          at the map's edge in that direction stops there instead of leaving the map. On this map, North/South or East/West (whichever one
+          doesn't run along a hex side) may shift one hex more than asked, to land evenly on a hex rather than its edge.</p>
+        <div class="actions" style="margin-top:8px">
+          <label for="mapShiftN">Shift every aircraft</label>
+          <input type="number" id="mapShiftN" value="1" min="1" step="1" style="width:4em" aria-label="Number of hexes">
+          <span>hex(es)</span>
+          <select id="mapShiftDir" aria-label="Direction">
+            <option value="0">North</option>
+            <option value="90">East</option>
+            <option value="180">South</option>
+            <option value="270">West</option>
+          </select>
+          <button type="button" id="mapShiftGo">Shift</button>
+          <span class="msg" id="mapShiftMsg" role="status"></span>
+        </div>
+      </section>
     </div>
     <!-- ligne de fin et fin du tour : collée en bas du panneau (onglet Maneuver) -->
     <div class="endbar" id="endBar" hidden>

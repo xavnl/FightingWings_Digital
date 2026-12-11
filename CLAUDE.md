@@ -314,6 +314,27 @@ lecture des fiches ADC en PDF dans le navigateur (même principe que le lot 6, p
   tout scénario ou valeur par défaut (03-partie.js) ; vérifié (12/12/2026) qu'une sauvegarde existante se charge toujours
   après ce retrait.
 
+## Décalage de tous les avions (onglet Map, 11/12/2026)
+
+- Bouton « Shift » (onglet Map, src/js/05-panneau.js, `shiftPos` / `mapShiftGo`) : décale tous les avions en jeu, et leur
+  trace des 3 derniers tours (p.trail, pour que le vol dessiné ne se détache pas de l'avion), de N hexes dans une direction
+  boussole (Nord / Est / Sud / Ouest) — demande de l'utilisateur, pour une règle spéciale « shift all A/C to keep them in
+  play » (Vicious Bees, règle 2.0) ou pour recentrer un scénario qui tombe près du bord après une lecture de PDF (lot 6) ou
+  une mise en place à la main. Confirmation en deux clics (10 s, comme « New game… ») ; un avion déjà au bord de la carte
+  dans cette direction s'arrête là plutôt que de sortir.
+- Direction boussole → angle carte (`stepFrom`, 02-carte.js) : `a = state.scen.north + angle boussole` (0 Nord, 90 Est,
+  180 Sud, 270 Ouest). PIÈGE DE GÉOMÉTRIE (trouvé par test, pas évident) : sur cette grille d'hexagones, une direction est
+  soit le long d'un CÔTÉ d'hex (0, 60, 120… ; un stepFrom = un hex entier), soit le long d'un SOMMET (cap entre deux côtés,
+  4.2.2 ; un stepFrom n'avance que jusqu'au milieu du côté suivant). Comme state.scen.north = 90 pour la carte du module
+  (« Blue N is UP »), Nord / Sud tombent TOUJOURS sur un sommet et Est / Ouest TOUJOURS sur un côté (90 n'est jamais
+  multiple de 60, quel que soit north) : décaler Nord / Sud d'un nombre IMPAIR de hexes retomberait sur un côté d'hex
+  (hex2), pas un centre. Vérifié par le calcul (hexDist, 02-carte.js) : deux stepFrom de suite sur un sommet avancent de
+  DEUX hexes, pas un (un sommet n'est aligné avec aucun des 6 côtés) — donc un nombre pair de hexes tombe pile sur un
+  centre, un nombre impair est arrondi au-dessus (+1), et le message affiché dit toujours le nombre réellement appliqué.
+  Confirmé par le navigateur (avions F4U-1D / A6M3 par défaut) : Est et Ouest tombent pile sur le nombre demandé ; Nord et
+  Sud arrondissent 1→2 et 3→4, jamais de hex2 en résultat ; bord de la carte (999 hexes) : arrêt propre, pas d'erreur ; un
+  clic de trop dans les 10 s de la confirmation réarme au lieu de décaler une seconde fois.
+
 ## Partage d'une partie (tools/share.py, 5/12/2026, comme Warbirds Digital)
 
 - `python tools/share.py "scenarios/Vicious Bees/Vicious Bees.json"` (depuis Application\, lance build.py) → `build/partage/<nom du JSON>/` :

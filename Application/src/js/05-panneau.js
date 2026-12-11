@@ -206,3 +206,35 @@
     try { localStorage.removeItem(GAME_KEY); } catch (e) {}
     location.reload();
   });
+
+  // ---- Shift all aircraft (onglet Map) : décale tous les avions et leur trace des derniers tours, même direction, même
+  //  distance (règle spéciale « shift all A/C to keep them in play », 2.0 ; ou pour recentrer un scénario venu d'un PDF).
+  //  « a » = angle carte (stepFrom, 02-carte.js), déduit de l'angle boussole (0 N, 90 E, 180 S, 270 O) + state.scen.north.
+  //  Le long d'un côté d'hex, un stepFrom = un hex plein. Le long d'un sommet (cap entre deux côtés, 4.2.2), un stepFrom
+  //  n'avance que jusqu'au milieu du côté suivant (hex2) ; DEUX stepFrom de suite reviennent sur un centre, à DEUX hexes de
+  //  distance (vérifié : (29,28) + 2 stepFrom à 90° = (31,28), à bien 2 hexes, pas 1 — un sommet n'est aligné avec aucun des
+  //  6 côtés). Donc : un nombre de hex PAIR tombe pile sur un centre ; un nombre IMPAIR est arrondi au-dessus (+1).
+  function shiftPos(pos, n, a) {
+    let cur = { c: pos.c, r: pos.r, hex2: pos.hex2 || null }, steps = 0;
+    for (; steps < n; steps++) { const nx = stepFrom(cur, a); if (!nx) break; cur = nx; }
+    return { pos: cur, steps };
+  }
+  let shiftArmed = 0;
+  $("mapShiftGo").addEventListener("click", () => {
+    const nReq = Math.max(1, Math.round(+$("mapShiftN").value || 1)), dir = +$("mapShiftDir").value,
+      dirName = $("mapShiftDir").selectedOptions[0].textContent;
+    const a = norm360(state.scen.north + dir), n = (!isSideDir(a) && nReq % 2 === 1) ? nReq + 1 : nReq,
+      what = n + " hex" + (n === 1 ? "" : "es") + " " + dirName;
+    if (Date.now() - shiftArmed > 10000) { shiftArmed = Date.now(); $("mapShiftMsg").textContent = "Click « Shift » again within 10 s to shift every aircraft " + what + "."; return; }
+    shiftArmed = 0;   // un clic de trop dans les 10 s ne doit pas décaler une seconde fois (contrairement à « New game », qui recharge la page)
+    let short = 0;
+    state.planes.forEach(p => {
+      const { pos, steps } = shiftPos(p, n, a);
+      if (steps < n) short++;
+      p.c = pos.c; p.r = pos.r; p.hex2 = pos.hex2;
+      (p.trail || []).forEach(e => (e.pts || []).forEach(q => { const r = shiftPos(q, n, a).pos; q.c = r.c; q.r = r.r; q.hex2 = r.hex2; }));
+      if (p.mvT && Array.isArray(p.mvT.pts)) p.mvT.pts.forEach(q => { const r = shiftPos(q, n, a).pos; q.c = r.c; q.r = r.r; q.hex2 = r.hex2; });
+    });
+    refresh(); save();
+    $("mapShiftMsg").textContent = "Shifted every aircraft " + what + (short ? " (" + short + " aircraft could not go all the way: map edge)" : "") + ".";
+  });
