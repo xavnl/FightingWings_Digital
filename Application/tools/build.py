@@ -6,12 +6,15 @@ Assemble la table de vol Tiger Wings Digital (interface en anglais) :
   build/dist/counters/<id>.js    un pion d'avion par fichier (chargé à la demande)
 
 Utilisation :  python tools/build.py
-Avant (une fois) : python tools/extract_vassal.py (cartes, pions) et python tools/extract_adc.py (fiches ADC).
+Avant (une fois) : python tools/extract_vassal.py (cartes, pions) ; python tools/extract_adc.py (fiches ADC) n'est plus
+nécessaire pour cette page (plus aucune fiche embarquée, voir adc_lib() plus bas), seulement pour tools/extract_boxes.py
+(Minibox) et tools/share.py (partage d'une partie précise).
 
 Ce que fait le script :
   1. part de src/page.html, le squelette de la page ;
   2. y insère src/style.css, src/body.html et tous les fichiers src/js/*.js (dans l'ordre de leur nom : 01-…, 02-…) ;
-  3. y insère les données de build/data/ (fiches ADC, liste des pions) et les scénarios de scenarios/*/*.json ;
+  3. y insère les données de build/data/ (liste des pions seulement, PAS les fiches ADC, voir adc_lib() plus bas) et les
+     scénarios de scenarios/*/*.json ;
   4. transforme chaque image (carte, pion) en petit script qui la donne en data URL (marche aussi quand la page est ouverte
      par double-clic, contrairement à une image lue directement par la 3D) ;
   5. inclut la bibliothèque 3D (three.js r128, OrbitControls), téléchargée une fois dans build/vendor/ : pas besoin d'Internet.
@@ -98,6 +101,17 @@ def scenarios():
     return "const SCENARIOS = [];"
 
 
+def adc_lib():
+    """La page construite (build/dist/) ne contient plus aucune fiche ADC en dur (11/12/2026, demande de l'utilisateur,
+    même principe que scenarios() ci-dessus) : sinon une personne qui se procure seulement l'application (par ex. le
+    dépôt Git public) pourrait jouer avec les chiffres des avions sans posséder le jeu. Le joueur lit lui-même ses fiches
+    dans le navigateur (onglet ADC, lot 7, ou bouton « Select ADC folder » de l'onglet Scenario, lot 8) ; elles ne restent
+    que dans la sauvegarde de SA partie (state.adcLib), jamais dans la page. build/data/adc.js (python tools/extract_adc.py)
+    reste utile en local pour développer / tester l'extraction et pour tools/extract_boxes.py (Minibox) et tools/share.py
+    (qui embarque lui-même les SEULES fiches d'UN scénario précis à partager) : jamais lu ni embarqué ici."""
+    return "const ADC_LIB = [];"
+
+
 def vendor_script(url):
     import urllib.request
     path = os.path.join(ROOT, "build", "vendor", url.rsplit("/", 1)[1])
@@ -121,7 +135,7 @@ def build_page(maps, counters, boxes):
         elif s.startswith("<!-- @include ") and s.endswith(" -->"):
             lines.append(include(s[len("<!-- @include "):-len(" -->")]))
         elif s == "<!-- @data adc.js -->":
-            lines.append(data_file("adc.js", "const ADC_LIB = [];"))
+            lines.append(adc_lib())
         elif s == "<!-- @data counters.js -->":
             lines.append(data_file("counters.js", "const COUNTERS = [];"))
         elif s == "<!-- @scenarios -->":

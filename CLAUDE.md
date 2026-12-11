@@ -14,8 +14,11 @@ Après chaque modification, vérifier la page dans le navigateur (config « dist
 Les documents du jeu, les parties (`scenarios/`) et tout `build/` sont protégés par le droit d'auteur : jamais dans un dépôt public,
 SAUF les images de carte et de pions tirées du module Vassal (`build/dist/maps/`, `build/dist/counters/`), dont l'auteur du module
 (utilisé aussi par l'auteur lui-même pour les parties PBEM) autorise l'usage (12/12/2026) : seules ces deux images sont suivies par
-Git (`.gitignore`). La page elle-même (`flight-table.html`, qui contient les fiches ADC et les scénarios en clair), les Minibox
-(`build/dist/boxes/`) et le reste de `build/` restent hors dépôt, de même que les fiches ADC et les parties.
+Git (`.gitignore`). La page construite (`flight-table.html`) elle-même ne contient plus aucune fiche ADC ni aucun scénario en
+dur depuis le lot 8 (11/12/2026, voir plus bas) — sinon une personne qui se procure seulement l'application pourrait jouer sans
+posséder le jeu ; le joueur lit ses propres PDF dans le navigateur. Les Minibox (`build/dist/boxes/`) et le reste de `build/`
+restent quand même hors dépôt (construits depuis `build/data/adc.js`, les documents du jeu et les parties, tous protégés), de
+même que les fiches ADC et les parties.
 **Git (depuis le 15/11/2026)** : dépôt à la racine, branche `main`, distant https://github.com/xavnl/FightingWings_Digital.git
 (lisible sans identifiant : à traiter comme public). `.gitignore` exclut `Documents originaux/`, `Application/build/`,
 `Application/scenarios/`. Auteur des commits (config du dépôt) : xavnl, xavnl@users.noreply.github.com. Commit / push seulement
@@ -47,8 +50,8 @@ voir « Lecture de scénario PDF » plus bas.
 
 Lot 7 — **Lecture de fiche ADC PDF dans le navigateur, FAIT (11/12/2026)**, voir « Lecture de fiche ADC PDF » plus bas.
 
-Lot 8 — **Assignation automatique des fiches ADC par nom (« Select ADC folder »), FAIT (11/12/2026)**, voir « Assignation
-automatique des fiches ADC » plus bas.
+Lot 8 — **Assignation automatique des fiches ADC par nom (« Select ADC folder ») et page construite vide de fiches ADC
+(comme les scénarios depuis le lot 6), FAIT (11/12/2026)**, voir « Assignation automatique des fiches ADC » plus bas.
 
 Suite possible (rien de décidé) : voir les « Pas fait » de chaque lot (hammerhead, volets, zone de danger du head-on, explosions,
 gros canons, roquettes, tir défensif des autres bombardiers, livret de scénarios pour les PV).
@@ -84,11 +87,13 @@ gros canons, roquettes, tir défensif des autres bombardiers, livret de scénari
   Set 2). Minibox faites avec `tools/extract_boxes.py bf-109g-6u3 hawker-tempest-mk-v` (pas de couleur pays dédiée dans PAINT_ID :
   camouflage générique PAINT_OTHER, jugé acceptable) ; pion Vassal auto-assigné par `counterFor()` sans rien à ajouter (« Bf 109G-6 »
   et « Tempest Mk V » existent déjà dans le module FW, extraits par défaut avec les 328 pions). Faces vérifiées (découpe propre,
-  proportions justes). **Depuis le lot 8 (11/12/2026), le lecteur de scénario PDF assigne une fiche ADC par nom** (bakée, lue en PDF
-  par le joueur dans l'onglet ADC, ou lue par le bouton « Select ADC folder » de l'onglet Scenario) — comme le reste (côté deviné),
-  à vérifier par le joueur ; un avion créé depuis un PDF de scénario n'a toujours de Minibox QUE si une fiche a été trouvée ET
-  qu'un pion Vassal ou une Minibox déjà dans la page correspond par nom (counterFor) ; une fiche manquante doit d'abord être
-  extraite ici (ou lue en PDF par le joueur, onglet ADC ou « Select ADC folder », si le joueur préfère ne pas me la faire extraire).
+  proportions justes). **Depuis le lot 8 (11/12/2026), le lecteur de scénario PDF assigne une fiche ADC par nom** — mais la page
+  construite ne contient PLUS AUCUNE fiche par défaut (voir plus bas, « vide d'ADC ») : la fiche doit avoir été lue PAR LE JOUEUR
+  LUI-MÊME pendant SA partie (onglet ADC, lot 7, ou bouton « Select ADC folder » de l'onglet Scenario, lot 8) pour être reconnue —
+  comme le reste (côté deviné), à vérifier par le joueur. Un avion créé depuis un PDF de scénario n'a de Minibox QUE si une fiche
+  a été lue ET qu'un pion Vassal ou une Minibox déjà dans la page correspond par nom (counterFor) ; `build/data/adc.js`
+  (`extract_adc.py`, cette commande) reste utile pour moi (vérification, Minibox, parties partagées par tools/share.py) mais
+  n'est plus dans la page générique — si le joueur préfère ne pas m'envoyer son PDF, il le lit lui-même (onglet ADC ou dossier).
   **Repéré en marge (11/12/2026, pas corrigé)** : Jolly Rogers.pdf donne « F4U-1A Corsair » (texte confirmé exact, pas une erreur de
   lecture) alors que seule la fiche F4U-1D est extraite (celle du JSON fait à la main du scénario) — aucun PDF de F4U-1A sur le
   disque de l'utilisateur (`ADC\USA\` n'a que F4U-1D et F4U-5) : la fiche F4U-1D reste utilisée comme approximation, comme déjà fait
@@ -420,9 +425,10 @@ gros canons, roquettes, tir défensif des autres bombardiers, livret de scénari
   un PDF illisible est juste compté à part (« N file(s) could not be read, skipped »), ne bloque pas les autres.
 - Quand le joueur crée des avions depuis un scénario PDF (« Create these aircraft »), CHAQUE avion reçoit la fiche qui correspond
   à son TYPE par nom (comme le camp Blue/Red deviné par `scPdfNation` : À VÉRIFIER, jamais imposé) — dans cet ordre : d'abord une
-  fiche DÉJÀ CONNUE de la page (bakée dans `ADC_LIB`, ou déjà lue en PDF par le joueur — onglet ADC ou ce même dossier — et gardée
-  dans `state.adcLib`), pour garder son pion Vassal / sa Minibox déjà faits ; sinon, si rien ne correspond, une fiche du dossier
-  sélectionné ci-dessus, alors ajoutée à `state.adcLib` (une seule fois par fichier lu, même avec plusieurs avions du même type).
+  fiche DÉJÀ CONNUE de LA PARTIE EN COURS (déjà lue en PDF par le joueur — onglet ADC ou ce même dossier — et gardée dans
+  `state.adcLib` ; PLUS AUCUNE fiche n'est bakée dans `ADC_LIB`, voir « vide d'ADC » plus bas), pour garder son pion Vassal / sa
+  Minibox déjà faits si cette fiche a déjà servi ; sinon, si rien ne correspond encore, une fiche du dossier sélectionné
+  ci-dessus, alors ajoutée à `state.adcLib` (une seule fois par fichier lu, même avec plusieurs avions du même type).
   Comparaison par préfixe (`adcBestMatch`, même principe que `counterFor`, 02b-adc.js) : la désignation de la fiche (`shortName`,
   sans constructeur ni surnom, ex. « A6M3 », « Tempest Mk.V ») doit être le DÉBUT du nom de l'avion du scénario, code d'opérateur
   en tête ignoré comme pour le camp (« PAF Temp. II » ne reconnaît PAS une fiche « Tempest Mk.II » : abréviation trop différente,
@@ -436,15 +442,27 @@ gros canons, roquettes, tir défensif des autres bombardiers, livret de scénari
   `ctr` n'est jamais réglé directement par ce code : laissé à `undefined` sur l'avion créé, `cleanGame` (03-partie.js) le déduit
   tout seul de la fiche assignée (`counterFor(adcLookup(q.adc))`) — il a donc fallu passer `adcLib: state.adcLib` dans l'appel
   `cleanGame({...})` de `scPdfApply()` pour qu'une fiche du dossier qui vient juste d'être ajoutée soit reconnue dès cet appel.
-- Vérifié (11/12/2026, navigateur réel) : Jolly Rogers SANS rien lire dans « Select ADC folder » — les 9 D3A2 et 6 A6M3 reçoivent
-  quand même automatiquement les fiches bakées `d3a2-val` / `a6m3` (le A6M3 sans pion : aucun pion Vassal nommé juste « A6M3 »
-  dans ce module, seulement « A6M3 1942 » / « A6M3 1943 » — limite déjà présente avant ce lot, pas une régression), les 4
-  F4U-1A Corsair restent sans fiche (aucun PDF F4U-1A sur le disque, cf. note plus haut) ; Six-Pack « Tapped Over Schwerin »
-  (Set 3) avec le dossier `ADC\GE\` sélectionné (contenant Bf 109K-4.pdf, pas encore bakée) — le Tempest Mk.V reçoit la fiche
-  bakée `hawker-tempest-mk-v` (pion déjà connu), le Bf 109K-4 reçoit une fiche NOUVELLEMENT lue du dossier et un pion trouvé par
-  nom (`bf109k4t`) ; dans les deux essais, `window.__twdErrors` vide, pas de doublon ni de fiche bakée écrasée.
-- Pas fait : fusionner à la main une fiche du dossier avec une fiche bakée presque identique (l'utilisateur n'a pas demandé ce
-  cas, jugé rare) ; une fiche du dossier reste typée « (read from PDF) » dans les listes déroulantes, comme au lot 7.
+- **Page construite vide de fiches ADC (toujours 11/12/2026, demande de l'utilisateur après avoir comparé à Warbirds Digital,
+  qui va plus loin avec un verrou chiffré — jugé disproportionné ici, voir plus bas « version simple » retenue)** : « une personne
+  qui se procure l'application peut jouer sans avoir le jeu » sinon. `tools/build.py` n'insère plus `build/data/adc.js` dans
+  `<!-- @data adc.js -->` : `adc_lib()` renvoie toujours `const ADC_LIB = [];` (même principe que `scenarios()`, lot 6, pour les
+  scénarios). `build/data/adc.js` (donc `python tools/extract_adc.py`) reste nécessaire EN LOCAL pour moi : vérification des
+  champs, `tools/extract_boxes.py` (Minibox, a besoin du chemin du PDF dans la fiche) et `tools/share.py` (partage d'UNE partie
+  précise, Jolly Rogers / Vicious Bees — lit `build/data/adc.js` lui-même, à part, et n'embarque QUE les fiches de CE scénario,
+  inchangé par ce lot). Les fiches lues par un joueur (onglet ADC, « Select ADC folder ») restent dans `state.adcLib`, donc dans
+  SA SAUVEGARDE (reprendre une partie en cours les garde), mais jamais dans la page elle-même ni dans une AUTRE partie / « New
+  game » (reparti propre, comme le reste de l'état) : à refaire à chaque nouveau scénario, pas à chaque fois qu'on rouvre la page.
+- Vérifié (11/12/2026, navigateur réel, après le retrait de `ADC_LIB`) : partie neuve (« New game ») → `ADC_LIB` et `state.adcLib`
+  vides ; Jolly Rogers SANS rien lire dans « Select ADC folder » → les 19 avions créés SANS AUCUNE fiche (`adc: null` partout,
+  message sans « and data card »), aucune erreur ; en lisant le dossier `ADC\JAP\` (A6M3, D3A2 Val) puis en recréant les avions,
+  les 9 D3A2 et 6 A6M3 reçoivent bien leur fiche (lue du dossier, ajoutée à `state.adcLib`, pion `d3a2coral1942top` trouvé par
+  nom) ; `window.__twdErrors` vide dans les deux cas. Avant ce retrait, j'avais aussi vérifié (toujours en navigateur réel) la
+  correspondance avec une fiche DÉJÀ CONNUE de LA PARTIE (alors bakée, par ex. `hawker-tempest-mk-v`) prioritaire sur le dossier,
+  et un type encore inconnu (Bf 109K-4, Six-Pack « Tapped Over Schwerin ») lu depuis le dossier, pion trouvé par nom (`bf109k4t`)
+  : ce choix de priorité (connu avant dossier) reste valable maintenant, seulement pour une fiche déjà lue PENDANT la même partie.
+- Pas fait : fusionner à la main une fiche du dossier avec une fiche quasi identique déjà dans `state.adcLib` (l'utilisateur n'a
+  pas demandé ce cas, jugé rare) ; une fiche du dossier reste typée « (read from PDF) » dans les listes déroulantes, comme au
+  lot 7 ; pas de verrou chiffré (contrairement à Warbirds Digital) : sans PDF à donner, le joueur n'a simplement aucune fiche.
 
 ## Décalage de tous les avions (onglet Map, 11/12/2026)
 
