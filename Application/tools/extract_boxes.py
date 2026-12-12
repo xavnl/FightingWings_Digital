@@ -29,6 +29,7 @@ Les 5 autres faces restent peintes : le module Vassal n'a qu'une vue de dessus p
 import base64
 import io
 import json
+import math
 import os
 import re
 import struct
@@ -103,9 +104,13 @@ PAINT_ID = {
             # A6M2 Zero (12/12/2026, demande de l'utilisateur : « un peu bizarre », les côtés / l'arrière peints ne
             # correspondaient pas au dessus, qui utilise le vrai pion Vassal couleur a6m2ak1941t) : gris-olive mesuré
             # directement sur ce pion (moyenne des pixels du camouflage, hors contour noir / cocarde / verrière :
-            # (143, 139, 123)), pour que côtés et arrière soient enfin « de la même couleur que le dessus ». Dessous
-            # gris clair uni (demande explicite : oublier le ton ambre réel du Zero, trop fin pour cette échelle).
-            "a6m2-zero": ((150, 145, 125), (118, 115, 99), (205, 205, 205))}
+            # (143, 139, 123)). PUIS (toujours 12/12/2026, demande explicite après avoir vu le rendu 3D réel : « les
+            # côtés et l'arrière devraient être de couleur unie, la même que le dessus ») : même couleur deux fois de
+            # suite (up_a == up_b) pour que paint2()/underside() restent flats, sans tache ni bande — le vrai pion est
+            # un gris-vert uni, pas un camouflage à deux tons. Dessous gris clair uni (demande explicite du 12/12/2026 :
+            # oublier le ton ambre réel du Zero, trop fin pour cette échelle). Bandes rouges de fuselage arrière : voir
+            # STRIPE_ID plus bas (même demande que pour le chevron de l'A6M3).
+            "a6m2-zero": ((150, 145, 125), (150, 145, 125), (205, 205, 205))}
 # dessus (face « dessus » seulement) : pion Vassal à utiliser, quand counter_for() choisirait mal tout seul.
 # A6M3, D3A2 : build/data/counters.js n'a que des variantes datées « A6M3 1943 », « D3A2 1942 »…, jamais une entrée
 # « A6M3 » / « D3A2 » toute seule comme pour A6M2 ou F4U-1D (counter_for() ne trouve rien) — mêmes pions déjà utilisés
@@ -124,7 +129,11 @@ COUNTER_ID = {"a6m3": "a6m3bvillet", "d3a2-val": "d3a2coral1942top", "hurricane-
 # position le long du fuselage, pas la forme exacte du chevron (qui n'a de sens que vu de dessus) — pas de vraie vue
 # de dessous sur la fiche pour savoir si la marque existe aussi sous l'avion ; demande explicite malgré tout.
 # id -> (couleur, fraction de début, fraction de fin) le long du fuselage (0 = nez, 1 = queue).
-STRIPE_ID = {"a6m3": ((213, 148, 69), 0.63, 0.75)}
+STRIPE_ID = {"a6m3": ((213, 148, 69), 0.63, 0.75),
+             # A6M2 Zero (a6m2ak1941t, 12/12/2026, même demande que l'A6M3 ci-dessus) : deux bandes rouges rapprochées
+             # juste derrière la verrière, mesurées (couleur (127, 60, 55), hors cocardes des ailes) entre 66 % et 76 %
+             # de la longueur du fuselage — fusionnées en une seule bande (même simplification que l'A6M3).
+             "a6m2-zero": ((127, 60, 55), 0.655, 0.76)}
 
 
 def stripe_band(view, color, axis, frac0, frac1):
@@ -314,25 +323,34 @@ class View:
         """Dessin au trait peint : blanc → couleur, noir → noir, gris → couleur assombrie (mode « produit »)."""
         return self._new(self.w, self.h, [[None if c is None else tuple(int(col[i] * c[i] / 255) for i in range(3)) for c in row] for row in self.rgb])
 
-    def paint2(self, col_a, col_b, band=18):
-        """Comme paint(), mais en deux tons par bandes diagonales (camouflage disruptif façon « splinter / lozenge »,
-        11/12/2026, demande de l'utilisateur : le dessin peint d'une seule couleur plate ne ressemblait pas aux vrais
-        pions). Bandes à 45°, largeur band pixels (~150 DPI) : assez fines pour casser l'aplat sans dessiner le vrai
-        motif (que la fiche ADC, en noir et blanc, ne montre de toute façon pas)."""
+    def paint2(self, col_a, col_b):
+        """Comme paint(), mais en deux tons, répartis en taches irrégulières (_blotch(), voir plus bas) plutôt qu'en
+        bandes diagonales régulières (12/12/2026, demande de l'utilisateur sur le Hurricane : « toujours hachuré »,
+        les bandes à 45° de l'ancienne version — 11/12/2026 — ressemblaient à des hachures mécaniques, pas au vrai
+        camouflage disruptif organique de l'image de référence qu'il a envoyée)."""
         rows = []
         for y, row in enumerate(self.rgb):
             out = []
             for x, c in enumerate(row):
                 if c is None:
                     out.append(None); continue
-                col = col_a if ((x + y) // band) % 2 == 0 else col_b
+                col = col_a if _blotch(x, y) else col_b
                 out.append(tuple(int(col[i] * c[i] / 255) for i in range(3)))
             rows.append(out)
         return self._new(self.w, self.h, rows)
 
 
-def underside(top, col, col_b=None, band=18):
-    """Silhouette pleine de la couleur col (ou en deux tons par bandes diagonales si col_b fourni, comme paint2),
+def _blotch(x, y):
+    """Bruit déterministe (somme de sinusoïdes déphasées, pas de motif répétitif visible à cette échelle) : True/False
+    en taches irrégulières, pour un camouflage à deux tons qui a l'air d'un vrai motif disruptif plutôt que de bandes
+    mécaniques régulières. Partagé par paint2() et underside()."""
+    v = (math.sin(x * 0.09 + y * 0.17 + 1.3) + math.sin(x * 0.05 - y * 0.11 + 4.1)
+         + math.sin(-x * 0.13 + y * 0.06 + 2.7) + math.sin(x * 0.17 + y * 0.21 - 0.6))
+    return v >= 0
+
+
+def underside(top, col, col_b=None):
+    """Silhouette pleine de la couleur col (ou en deux tons par taches irrégulières si col_b fourni, comme paint2),
     contour foncé (dessous : un seul ton, le dessous réel d'un avion n'est pas disruptif ; arrière : deux tons,
     d'après la vue de face)."""
     v = object.__new__(View); v.w, v.h = top.w, top.h
@@ -346,7 +364,7 @@ def underside(top, col, col_b=None, band=18):
                 row.append(None); continue
             edge = any(not (0 <= x + dx < top.w and 0 <= y + dy < top.h) or top.rgb[y + dy][x + dx] is None
                        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))
-            base = col if (col_b is None or ((x + y) // band) % 2 == 0) else col_b
+            base = col if (col_b is None or _blotch(x, y)) else col_b
             row.append(dk(base) if edge else base)
         v.rgb.append(row)
     return v
