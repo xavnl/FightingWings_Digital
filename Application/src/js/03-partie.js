@@ -202,8 +202,12 @@
       mcs.push(t); return " ";
     });
     // report de virage / roulis écrit « BT L1/2 » (rythme, côté, fait/total ; Training Game de l'utilisateur, 12/12/2026) au
-    //  lieu de la forme courte « 1BTL » : ramené à la forme courte avant la lecture jeton par jeton (comme SS/SK/ST, parseCarry)
-    const rest2b = rest.replace(/\b(N?(?:EZ|TT|HT|BT|ET)|S[SKT])\s+([LR])\s*(\d+)\s*\/\s*\d+\b/gi, "$3$1$2");
+    //  lieu de la forme courte « 1BTL » : ramené à la forme courte avant la lecture jeton par jeton (comme SS/SK/ST, parseCarry).
+    //  Roulis en cours écrit « RR 1/2 » / « RL1/2 » (générique « R » + côté collés, pas de rythme à part : Training Game,
+    //  12/12/2026) : même principe, ramené à « 1RR » / « 1RL » (CARRY_TOK, S?R[LR]).
+    const rest2b = rest
+      .replace(/\b(N?(?:EZ|TT|HT|BT|ET)|S[SKT])\s+([LR])\s*(\d+)\s*\/\s*\d+\b/gi, "$3$1$2")
+      .replace(/\b(S)?R([LR])\s*(\d+)\s*\/\s*\d+\b/gi, "$3$1R$2");
     const toks = rest2b.split(/[\s,]+/).filter(Boolean);
     const d = { c: a.c, r: a.r, hex2: b ? { c: b.c, r: b.r } : null, head };
     if (own) d.owner = own;

@@ -721,6 +721,46 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
   de fiche ADC et d'un bank/pitch de départ différents de ceux du vrai Zero (pas de la fusion elle-même). `window.__twdErrors`
   vide. Partie Vicious Bees en cours non touchée cette fois (serveur et port séparés).
 
+## Test du Check move sur un vrai journal PBEM, Curtiss Hawk 75A-3 (lot 12 ; src/js/05t-check-move.js, 03-partie.js, 12/12/2026)
+
+- Demande de l'utilisateur (« Tests mouvements », puis le fichier) : tester le moteur / le Check move sur un vrai journal de
+  mouvements écrit à la main, `C:\Users\xhard\Desktop\Vassal2\FW\Training\FW Training Game.txt` (Curtiss Hawk 75A-3, avion pas
+  encore utilisé dans ce projet, tours 10 à 21). Fait dans un bac à sable isolé : nouvelle config `.claude/launch.json`
+  « test » (port 8825, même `build/dist/`, `localStorage` séparé de la vraie partie Vicious Bees du port 8822 — jamais touchée)
+  ; fiche ADC Hawk 75A-3 extraite à part (script ponctuel du scratchpad, page 4 du PDF multi-pages `Fighting_Wings_ADC_set_12_
+  French_Hawks.pdf`, hors du filtre normal de `extract_adc.py`) — UNIQUEMENT pour ce bac à sable, jamais ajoutée à
+  `adc_manual/` ni à la commande d'extraction habituelle : à refaire proprement (page 4 gérée par le script) si l'avion doit
+  rejoindre le projet pour de bon.
+- **Quatre vraies lacunes du Check move trouvées et corrigées** (vérifiées ensuite en rejouant plusieurs tours du journal
+  dans le navigateur réel du bac à sable, « No rule problem found » + fin de tour qui retombe sur celle écrite) :
+  1. Roulis compact franchissant PLUSIEURS crans de bank en une seule ligne (« 2H RL 2/2 to IR » depuis IL, 2 crans par IV) :
+     le moteur (05d-manoeuvre.js) ne fait avancer le bank que d'UN cran par ligne (« one line per maneuver ») ; nouvelle
+     fonction `splitRollSteps()` (05t-check-move.js) qui coupe une telle ligne en autant de lignes d'un cran chacune, FPs
+     répartis également (seulement si le total se divise exactement), à partir du bank RÉEL de l'avion au moment du Check
+     move (`parseCheckMove(text, startBank)`, nouveau 2e paramètre, passé par `runCheckMove()` et `readReport()`).
+  2. Ligne d'OC entre parenthèses (« (MC=-0.2, V=0.0, OC=0.0) = -0.2 ») non reconnue (le code attendait que la ligne commence
+     littéralement par « MC » / « M ») : regex assouplie (`/^\(?\s*MC?\s*[=:]/i`).
+  3. Virage / roulis en cours écrit en toutes lettres, « BT L1/2 » ou « RR 1/2 » / « RL1/2 » (rythme ou « R » générique, côté,
+     fait/total), au lieu de la forme courte attendue par `parseLine` (« 1BTL », « 1RR ») : deux normalisations ajoutées
+     juste avant le découpage en jetons de `parseLine` (03-partie.js), sur le même principe que celle déjà faite pour
+     slip/skid dans `parseCarry` (05d-manoeuvre.js) — l'une pour les rythmes de virage (EZ/TT/HT/BT/ET), l'autre pour le
+     roulis générique (« R » + côté collés, avec ou sans espace avant les chiffres : « RR 1/2 » et « RL1/2 » tous les deux).
+- **Repéré, PAS corrigé (lacunes restantes, laissées de côté par prudence plutôt que de deviner une règle mal comprise)** :
+  - Notation « TIF » / « TIFF R30 to W » avec des VFPs non nuls devant (« 1V TIFF R30 to W », tours 19 et 20) : le code ne
+    reconnaît que « TIF » à 0 FP (règle 6.6) ; le glossaire PBEM confirme « TIF = Free Turn due to Transition » mais la forme
+    avec VFPs semble relever d'une règle différente (6.1.4, « Vertical FP Exception », peut-être déjà automatique via
+    `p.lastV`) — pas assez sûr de la bonne lecture pour l'implémenter sans risque d'erreur.
+  - Un renversement suivi d'un roulis SANS chiffres sur la même ligne (« RV to SE RL to RB », tour 19 #02) : `cmActions`
+    exige toujours un ratio « n/m » pour un roulis ; non géré (cas rare, pas rencontré ailleurs dans ce journal).
+  - Écart numérique constaté sur un tour (Turn 12 #02) entre la fin calculée et la fin écrite par le joueur, entièrement
+    expliqué par une valeur de « vitesse maxi atteignable » probablement fausse dans la fiche Hawk 75A-3 extraite à la
+    va-vite pour ce test (pas une erreur de moteur ni de parseur) — à revérifier si cet avion est extrait pour de bon un jour.
+  - Transposition de chiffres d'hex probable dans le journal lui-même (« 3240 » écrit vs « 3420 » recalculé, Turn 12 #02) :
+    coquille de recopie humaine, sans rapport avec le code.
+- Config `.claude/launch.json` « test » (port 8825) laissée en place (utile pour de futurs tests isolés sans toucher la
+  partie Vicious Bees en cours) ; fiche Hawk 75A-3 du bac à sable non committée nulle part (seulement dans le `localStorage`
+  de ce port, hors du dépôt). `window.__twdErrors` vide dans tous les cas testés.
+
 ## Étiquettes des avions en 3D (barre caméra, 11/12/2026)
 
 - Menu « Labels: on / translucent / off » (src/body.html, src/js/04-scene.js `labelMode`, src/js/06-souris-camera.js),
