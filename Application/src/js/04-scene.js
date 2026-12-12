@@ -251,13 +251,18 @@
     trackGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([end, new THREE.Vector3(end.x, 0.03, end.z)]), new THREE.LineDashedMaterial({ color: col, dashSize: 0.2, gapSize: 0.2 })));
     trackGroup.children[trackGroup.children.length - 1].computeLineDistances();
   }
-  // ---- traces des 3 derniers tours joués (p.trail, « Apply end of turn ») : tube dans l'air, plus pâle quand le tour est ancien ----
+  // ---- traces des derniers tours joués (p.trail, « Apply end of turn ») : tube dans l'air, plus pâle quand le tour est ancien ----
+  // Réglage « Trails » de la barre caméra (comme Warbirds Digital, gardé dans ce navigateur) : 0 = off, 1 à 3 tours, « s3 » =
+  //  3 tours de l'avion sélectionné seulement (p.trail n'en garde de toute façon jamais plus de 3, 05e-onglet-mv.js/05t-check-move.js).
+  const TRAILS_KEY = "fwd-trails";
+  let trailMode = "3"; try { const v = localStorage.getItem(TRAILS_KEY); if (["0", "1", "2", "3", "s3"].includes(v)) trailMode = v; } catch (e) {}
   const trailGroup = new THREE.Group(); world.add(trailGroup);
   function drawTrails() {
     clearGroup(trailGroup);
-    state.planes.forEach(p => {
+    const n = trailMode === "s3" ? 3 : +trailMode; if (!n) return;
+    state.planes.filter(p => trailMode !== "s3" || p === selected).forEach(p => {
       const col = new THREE.Color(SIDES[p.side].color);
-      (p.trail || []).filter(e => e.turn > state.turn - 4).forEach(e => {
+      (p.trail || []).filter(e => e.turn > state.turn - n - 1).slice(-n).forEach(e => {
         const age = state.turn - e.turn, op = [0.95, 0.95, 0.6, 0.35][age] || 0.3;
         const pts = e.pts.map(q => { const P = posPoint(q); return new THREE.Vector3(P.x, altY(q.alt), P.z); });
         const path = new THREE.CurvePath();
@@ -267,5 +272,6 @@
       });
     });
   }
+  function setTrailMode(v) { trailMode = v; try { localStorage.setItem(TRAILS_KEY, v); } catch (e) {} drawTrails(); }
   buildMap();
   state.planes.forEach(buildPlane);
