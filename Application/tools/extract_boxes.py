@@ -67,15 +67,45 @@ for a, b in (("USSR", "Russia"), ("Soviet", "Russia"), ("USA", "U.S.A."), ("Unit
     PAINT[a] = PAINT[b]
 PAINT_OTHER = ((160, 164, 146), (130, 134, 118), (190, 194, 194))
 # couleurs propres à une fiche (id) : Pacifique 1943 (scénario Jolly Rogers)
-PAINT_ID = {"a6m3": ((70, 88, 64), (50, 66, 46), (196, 196, 176)),          # Marine japonaise : vert foncé, dessous gris clair
-            "d3a2-val": ((70, 88, 64), (50, 66, 46), (196, 196, 176)),
-            "f4u-1d": ((58, 76, 112), (40, 56, 88), (226, 228, 230)),       # US Navy : bleu de mer, dessous blanc
-            # Malaisie 1942 (scénario Vicious Bees) : Nell vert foncé dessus ; A6M2 gris-vert clair (« Japan ») ; Hurricane « United Kingdom »
-            "g3m-m22-nell": ((70, 88, 64), (50, 66, 46), (180, 182, 172)),
-            # Hurricane Mk.IIB (Trop.) : théâtre désertique, PAS le vert « United Kingdom » (théâtre européen, ci-dessus)
-            # — Dark Earth / Mid Stone dessus (2 tons historiques du camouflage désertique RAF), Azure Blue dessous
-            # (approximatif, pas mesuré : aucun pion désertique trouvé dans Documents originaux/Pions)
-            "hurricane-mk-iib-trop": ((113, 93, 71), (150, 135, 95), (150, 184, 196))}
+PAINT_ID = {
+            # A6M3 (a6m3bvillet, 12/12/2026, même correctif que les autres ci-dessous) : vert mesuré directement sur le
+            # pion (moyenne des pixels de camouflage, hors contour noir / cocardes / chevron / verrière : (70, 96, 70)),
+            # très proche du D3A2 (même famille de vert IJN) ; dessous inchangé (pas de vraie vue de dessous à mesurer).
+            # Chevron orange de fuselage arrière : voir STRIPE_ID plus bas (demande explicite de l'utilisateur).
+            "a6m3": ((70, 96, 70), (55, 75, 55), (196, 196, 176)),
+            # D3A2 Val (d3a2coral1942top, 12/12/2026, même correctif que l'A6M2 : les côtés en vert deux tons ne
+            # correspondaient pas au dessus réel, un vert foncé quasi UNI, pas un camouflage moucheté comme le Zero ou
+            # le Nell) : vert mesuré directement sur le pion (moyenne des pixels, hors contour noir / cocardes /
+            # verrière : (69, 96, 81)), 2e ton = la même teinte assombrie (pas de 2e ton réel mesurable, comme pour
+            # l'A6M2) pour garder un peu de relief sans inventer un motif absent du vrai pion. Dessous inchangé (déjà
+            # vérifié, pas de plainte dessus).
+            "d3a2-val": ((69, 96, 81), (54, 76, 64), (196, 196, 176)),
+            # F4U-1D (f4u1dtop, 12/12/2026, même correctif) : le bleu marine vif inventé (58,76,112) ne correspondait
+            # pas au dessus réel, un bleu-gris sombre et désaturé (« Glossy Sea Blue » du Corsair, qui rend très foncé
+            # à cette échelle) — mesuré sur les pixels les plus clairs du pion (hors ombres et contour noir, pour ne
+            # pas sous-estimer la teinte réelle) : (87, 92, 92). Dessous blanc inchangé (US Navy, déjà vérifié).
+            "f4u-1d": ((85, 90, 92), (61, 65, 66), (226, 228, 230)),        # US Navy : bleu de mer, dessous blanc
+            # Nell (g3m2mt, 12/12/2026, même correctif que l'A6M2 ci-dessous : côtés et arrière peints en vert uni ne
+            # correspondaient pas au dessus réel, qui est un camouflage vert foncé moucheté SUR UNE BASE BRUN/OLIVE, pas
+            # un vert uni) : brun et vert mesurés directement sur le pion Vassal (moyenne des pixels de chaque ton, hors
+            # contour noir / cocardes) ; dessous couleur métal naturel (demande explicite, au lieu du gris-tan générique
+            # du pays) ; arrière en brun uni (4e couleur `rear`, demande explicite : « le même brun que le camouflage 2
+            # tons », pas de bandes).
+            "g3m-m22-nell": ((78, 68, 40), (44, 61, 56), (197, 199, 201), (78, 68, 40)),
+            # Hurricane Mk.IIB (Trop.) : théâtre désertique, PAS le vert « United Kingdom » (théâtre européen, ci-dessus).
+            # Dark Earth / Mid Stone mesurés sur le pion Vassal réel du dessus (12/12/2026) remplacés le même jour par
+            # les 2 couleurs mesurées sur une image de référence envoyée par l'utilisateur (profil Hurricane IIB Trop.,
+            # juste les couleurs, pas les marquages/cocardes) : (123, 95, 66) brun foncé / (174, 143, 99) brun clair —
+            # très proches des valeurs précédentes, préférées car désignées explicitement par l'utilisateur. Azure Blue
+            # dessous inchangé (pas demandé) ; arrière en brun clair uni (4e couleur `rear`, demande du 12/12/2026 :
+            # « le même brun clair que le camouflage 2 tons »).
+            "hurricane-mk-iib-trop": ((123, 95, 66), (174, 143, 99), (150, 184, 196), (174, 143, 99)),
+            # A6M2 Zero (12/12/2026, demande de l'utilisateur : « un peu bizarre », les côtés / l'arrière peints ne
+            # correspondaient pas au dessus, qui utilise le vrai pion Vassal couleur a6m2ak1941t) : gris-olive mesuré
+            # directement sur ce pion (moyenne des pixels du camouflage, hors contour noir / cocarde / verrière :
+            # (143, 139, 123)), pour que côtés et arrière soient enfin « de la même couleur que le dessus ». Dessous
+            # gris clair uni (demande explicite : oublier le ton ambre réel du Zero, trop fin pour cette échelle).
+            "a6m2-zero": ((150, 145, 125), (118, 115, 99), (205, 205, 205))}
 # dessus (face « dessus » seulement) : pion Vassal à utiliser, quand counter_for() choisirait mal tout seul.
 # A6M3, D3A2 : build/data/counters.js n'a que des variantes datées « A6M3 1943 », « D3A2 1942 »…, jamais une entrée
 # « A6M3 » / « D3A2 » toute seule comme pour A6M2 ou F4U-1D (counter_for() ne trouve rien) — mêmes pions déjà utilisés
@@ -84,6 +114,35 @@ PAINT_ID = {"a6m3": ((70, 88, 64), (50, 66, 46), (196, 196, 176)),          # Ma
 # (hurriit) est le camouflage EUROPÉEN, faux pour cette variante désertique — hurriiegyptt (même groupe de pions,
 # théâtre Égypte/désert) choisi à la place.
 COUNTER_ID = {"a6m3": "a6m3bvillet", "d3a2-val": "d3a2coral1942top", "hurricane-mk-iib-trop": "hurriiegyptt"}
+
+# Bande de couleur unie reprise d'une marque du pion Vassal réel (chevron, bande…) et reportée sur les côtés et le
+# dessous (12/12/2026, demande de l'utilisateur sur l'A6M3 : « la ligne rouge à l'arrière du fuselage », un chevron
+# orange juste derrière la verrière sur le pion a6m3bvillet — mesuré : couleur (213, 148, 69), entre 63 % et 75 % de
+# la longueur du fuselage (nez → queue), repéré par la position des pixels de cette couleur dans l'image du pion,
+# hors cocardes (rouges, pas oranges) et bande similaire juste derrière le capot (plus près du nez, pas « à l'arrière »)).
+# SIMPLIFICATION DÉLIBÉRÉE (comme pour les autres couleurs de ce fichier) : une bande pleine largeur/hauteur à la bonne
+# position le long du fuselage, pas la forme exacte du chevron (qui n'a de sens que vu de dessus) — pas de vraie vue
+# de dessous sur la fiche pour savoir si la marque existe aussi sous l'avion ; demande explicite malgré tout.
+# id -> (couleur, fraction de début, fraction de fin) le long du fuselage (0 = nez, 1 = queue).
+STRIPE_ID = {"a6m3": ((213, 148, 69), 0.63, 0.75)}
+
+
+def stripe_band(view, color, axis, frac0, frac1):
+    """Peint `view` en `color`, uni, entre les fractions frac0..frac1 le long de l'axe donné (« x » : gauche→droite,
+    « y » : haut→bas), seulement là où `view` est déjà peint (pas le fond) — pour reporter une marque du pion Vassal
+    réel (mesurée en fraction de la longueur du fuselage) sur une vue peinte (profil, dessous)."""
+    total = view.w if axis == "x" else view.h
+    i0, i1 = frac0 * total, frac1 * total
+    rows = []
+    for y, row in enumerate(view.rgb):
+        out = []
+        for x, c in enumerate(row):
+            if c is None:
+                out.append(None); continue
+            pos = x if axis == "x" else y
+            out.append(color if i0 <= pos < i1 else c)
+        rows.append(out)
+    return view._new(view.w, view.h, rows)
 
 
 def lib():
@@ -326,7 +385,12 @@ def box(pdf, country, bid="", name=""):
     front = max((v for v in rest if v is not prof), key=lambda v: v.w)
     topU = top.rot_cw()
     L = max(prof.w, topU.h); S = max(topU.w, front.w); H = max(prof.h, front.h, round(MIN_H * L))
-    up_a, up_b, under = PAINT_ID.get(bid) or PAINT.get(country, PAINT_OTHER)
+    entry = PAINT_ID.get(bid) or PAINT.get(country, PAINT_OTHER)
+    up_a, up_b, under = entry[:3]
+    # 4e couleur optionnelle (12/12/2026, demande de l'utilisateur pour le Nell et le Hurricane Mk.IIB (Trop.) : « derrière
+    # brun/brun clair, le même que celui du camouflage 2 tons ») : un seul ton plat au lieu des bandes à deux tons habituelles
+    # (par défaut rear = None, comportement inchangé pour les autres avions).
+    rear = entry[3] if len(entry) > 3 else None
     warn = []
     if abs(prof.w - topU.h) > 0.12 * L: warn.append("longueur profil %d / dessus %d" % (prof.w, topU.h))
     if abs(topU.w - front.w) > 0.12 * S: warn.append("envergure dessus %d / face %d" % (topU.w, front.w))
@@ -336,18 +400,27 @@ def box(pdf, country, bid="", name=""):
     ctr_path = ctr_id and os.path.join(ROOT, "build", "counters", ctr_id + ".png")
     dessus = (face_img(Image.open(ctr_path).convert("RGBA"), S, L) if ctr_path and os.path.exists(ctr_path)
               else face(topU.paint2(up_a, up_b), S, L))
+    gauche_v, droite_v, dessous_v = prof.paint2(up_a, up_b), prof.mirror().paint2(up_a, up_b), underside(topU.flip(), under)
+    stripe = STRIPE_ID.get(bid)
+    if stripe:
+        # fraction le long du fuselage (0 = nez, 1 = queue) : « droite » est le profil MIROIR (nez à droite) et
+        # « dessous » est topU RETOURNÉ (flip, nez en bas) — fractions inversées (1 - f) dans ces deux vues.
+        col, f0, f1 = stripe
+        gauche_v = stripe_band(gauche_v, col, "x", f0, f1)
+        droite_v = stripe_band(droite_v, col, "x", 1 - f1, 1 - f0)
+        dessous_v = stripe_band(dessous_v, col, "y", 1 - f1, 1 - f0)
     return {
         "warn": warn, "dims": [L, S, H], "under": "#%02x%02x%02x" % under,
         "faces": {
-            "gauche": face(prof.paint2(up_a, up_b), L, H),
-            "droite": face(prof.mirror().paint2(up_a, up_b), L, H),
+            "gauche": face(gauche_v, L, H),
+            "droite": face(droite_v, L, H),
             "dessus": dessus,
-            "dessous": face(underside(topU.flip(), under), S, L),
+            "dessous": face(dessous_v, S, L),
             "face": face(front.paint2(up_a, up_b), S, H),
             # pas de vue arrière sur les fiches : silhouette de la vue de face retournée, peinte sans les détails de l'avant
             #  (hélice, capot moteur, verrière vus de face), contour foncé (5/12/2026 : l'arrière montrait l'avant),
-            #  deux tons comme le dessus / les profils (11/12/2026)
-            "arriere": face(underside(front.mirror(), up_a, up_b), S, H),
+            #  deux tons comme le dessus / les profils (11/12/2026), ou un seul ton plat si `rear` est fourni (12/12/2026)
+            "arriere": face(underside(front.mirror(), rear) if rear else underside(front.mirror(), up_a, up_b), S, H),
         },
     }
 
