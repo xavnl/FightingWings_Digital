@@ -62,12 +62,49 @@
     $("cbState").textContent = "Hits " + hb + (dm ? " (severe above " + dm[0] + ", destroyed above " + dm[1] + ")" : "") + (isSevere(p) ? " — SEVERELY DAMAGED" : "") +
       " · critical hits: " + ((p.crits || []).join(", ") || "none") + (ct ? " · crew: " + ct : "") + (p.status ? " · " + p.status.toUpperCase() : "");
   }
-  // ---- tir défensif : armes défensives de l'avion sélectionné et des avions de sa formation ----
+  // ---- tir défensif : armes défensives de l'avion sélectionné et des avions de sa formation (FW, 10.5) ----
   function defGunners(p) {
     const root = q => chainUp(q).slice(-1)[0], mates = alive().filter(q => q.side === p.side && root(q) === root(p));
     return [p].concat(mates.filter(q => q !== p)).flatMap(q => ((adcOf(q) || {}).guns || []).filter(isDefGun).map(g => ({ p: q, g })));
   }
+  // avions de même camp ayant au moins une arme défensive (règle Tiger Wings 14.3, option : pas de restriction de formation)
+  const defCandidatesTW = side => alive().filter(q => q.side === side && ((adcOf(q) || {}).guns || []).some(isDefGun));
   function renderDefFire() {
+    const tw = !!(state.opts && state.opts.twDefFire);
+    $("cbdRuleTag").textContent = tw ? "(Tiger Wings 14.3, simplified; resolved before the fixed gun attacks)" : "(10.5; resolved before the fixed gun attacks)";
+    $("cbDGunsLbl").textContent = tw ? "Bombers firing" : "Gunners";
+    if (tw) { renderDefFireTW(); return; }
+    renderDefFireFW();
+  }
+  // ---- tir défensif, règle Tiger Wings simplifiée (option) : un seul prime shooter, pas de combinaison par formation ----
+  function renderDefFireTW() {
+    const p = selected, C = defCandidatesTW(p.side), sec = $("cbDefSec");
+    sec.hidden = !C.length; if (!C.length) return;
+    const o = dfOpt[p.id] = dfOpt[p.id] || {};
+    const E = state.planes.filter(q => q.side !== p.side && canFire(q)).sort((x, y) => totalRange(p, x) - totalRange(p, y));
+    if (!o.tgt || !E.some(q => q.id === o.tgt)) o.tgt = (E[0] || {}).id;
+    const tg = E.find(q => q.id === o.tgt);
+    $("cbDTgt").innerHTML = E.map(q => '<option value="' + q.id + '"' + (q.id === o.tgt ? " selected" : "") + ">" + esc(callsign(q)) + " — range " + totalRange(p, q) + "</option>").join("") || "<option>(no enemy)</option>";
+    if (!o.selTW) o.selTW = {};
+    $("cbDGuns").innerHTML = C.map(q => {
+      const w = tg ? defFireWhyTW(q) : [], best = tg ? defBestGunTW(q, tg) : null, ok = !!(tg && !w.length && best);
+      if (o.selTW[q.id] === undefined) o.selTW[q.id] = q === p;
+      return '<label><input type="checkbox" data-dgtw="' + q.id + '"' + (o.selTW[q.id] && ok ? " checked" : "") + (ok ? "" : " disabled") + "> " + esc(callsign(q)) +
+        " <small>" + (ok ? best.g.id + " · range " + best.range + ", AF " + num(best.af) + ", crit " + best.crit : esc(w.concat(best ? [] : ["no defensive gun can bear on the target"]).join("; "))) + "</small></label>";
+    }).join("");
+    const ids = C.filter(q => o.selTW[q.id] && tg && !defFireWhyTW(q).length && defBestGunTW(q, tg)).map(q => q.id);
+    const S = defOfTW(tg, ids);
+    $("cbDPreview").textContent = ids.length ? defTextTW(S) : "";
+    $("cbDErrs").innerHTML = (ids.length ? S.errs : []).map(e => '<p class="warnline">' + esc(e) + "</p>").join("");
+    $("cbDFire").disabled = !ids.length || !!S.errs.length;
+    const dd = p.defDecl && p.defDecl.turn === state.turn ? p.defDecl : null;
+    const ddt = dd && state.planes.find(q => q.id === dd.tgt);
+    $("cbDDecl").textContent = dd ? "Cancel defensive fire" : "Declare defensive fire";
+    $("cbDDeclTxt").textContent = dd ? "Declared: defensive fire at " + (ddt ? callsign(ddt) : "?") + " with " +
+      (dd.ids || []).map(id => { const q = state.planes.find(x => x.id === id); return q ? callsign(q) : "?"; }).join(", ") + " (Tiger Wings rule, 14.3)." : "";
+    $("cbDChance").textContent = S.col !== undefined && !S.errs.length && ids.length ? "Chance to hit: " + num(hitChance(S.mod, S.col)) + " %" : "";
+  }
+  function renderDefFireFW() {
     const p = selected, G = defGunners(p), sec = $("cbDefSec");
     sec.hidden = !G.length; if (!G.length) return;
     const o = dfOpt[p.id] = dfOpt[p.id] || {};
@@ -109,18 +146,37 @@
   }
   $("cbJett").addEventListener("click", () => { const rec = jettison(selected); if (rec) { $("cbResult").textContent = rec.text; refresh(); } });
   $("cbJettDecl").addEventListener("click", () => { const p = selected; p.jettDecl = p.jettDecl === state.turn ? 0 : state.turn; refresh(); });
-  $("cbDDecl").addEventListener("click", () => { const p = selected, o = dfOpt[p.id] || {}; p.defDecl = p.defDecl && p.defDecl.turn === state.turn ? null : { turn: state.turn, tgt: o.tgt, sel: Object.assign({}, o.sel) }; refresh(); });
+  $("cbDDecl").addEventListener("click", () => {
+    const p = selected, o = dfOpt[p.id] || {};
+    if (p.defDecl && p.defDecl.turn === state.turn) { p.defDecl = null; }
+    else if (state.opts && state.opts.twDefFire) { p.defDecl = { turn: state.turn, tgt: o.tgt, tw: true, ids: Object.keys(o.selTW || {}).filter(k => o.selTW[k]) }; }
+    else { p.defDecl = { turn: state.turn, tgt: o.tgt, sel: Object.assign({}, o.sel) }; }
+    refresh();
+  });
   $("cbDTgt").addEventListener("change", e => { (dfOpt[selected.id] = dfOpt[selected.id] || {}).tgt = e.target.value; refresh(); });
   $("cbDGuns").addEventListener("click", e => {
     const k = e.target.dataset && e.target.dataset.sw; if (!k) return;
     const [pid, gid] = k.split(":"), q = state.planes.find(x => x.id === pid), g = q && ((adcOf(q) || {}).guns || []).find(x => x.id === gid);
     if (g) { hhSwitch(q, g); refresh(); }
   });
-  $("cbDGuns").addEventListener("change", e => { const k = e.target.dataset.dg; if (!k) return; const o = dfOpt[selected.id] = dfOpt[selected.id] || {}; (o.sel = o.sel || {})[k] = e.target.checked; refresh(); });
+  $("cbDGuns").addEventListener("change", e => {
+    const o = dfOpt[selected.id] = dfOpt[selected.id] || {}, k1 = e.target.dataset.dg, k2 = e.target.dataset.dgtw;
+    if (k1) (o.sel = o.sel || {})[k1] = e.target.checked;
+    else if (k2) (o.selTW = o.selTW || {})[k2] = e.target.checked;
+    else return;
+    refresh();
+  });
   $("cbDFire").addEventListener("click", () => {
     const p = selected, o = dfOpt[p.id] || {}, tg = state.planes.find(q => q.id === o.tgt); if (!tg) return;
-    const G = defGunners(p).filter(x => (o.sel || {})[x.p.id + ":" + x.g.id] && defGunOn(x.p, x.g, tg).ok && !defFireWhy(x.p).length);
-    const rec = defFire(tg, G); if (!rec) return;
+    let rec;
+    if (state.opts && state.opts.twDefFire) {
+      const ids = defCandidatesTW(p.side).filter(q => (o.selTW || {})[q.id] && !defFireWhyTW(q).length && defBestGunTW(q, tg)).map(q => q.id);
+      rec = defFireTW(tg, ids);
+    } else {
+      const G = defGunners(p).filter(x => (o.sel || {})[x.p.id + ":" + x.g.id] && defGunOn(x.p, x.g, tg).ok && !defFireWhy(x.p).length);
+      rec = defFire(tg, G);
+    }
+    if (!rec) return;
     $("cbDResult").textContent = rec.text; refresh();
   });
   $("cbTgt").addEventListener("change", e => { optOf(selected).tgt = e.target.value; refresh(); });

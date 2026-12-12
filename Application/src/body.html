@@ -187,10 +187,10 @@
         <div class="actions"><button type="button" id="cbJett">Jettison stores</button><button type="button" id="cbJettDecl" hidden>Declare jettison</button></div>
       </section>
       <section aria-labelledby="cbdTitle" id="cbDefSec">
-        <h2 id="cbdTitle">Defensive fire <small>(10.5; resolved before the fixed gun attacks)</small></h2>
+        <h2 id="cbdTitle">Defensive fire <small id="cbdRuleTag">(10.5; resolved before the fixed gun attacks)</small></h2>
         <div class="form">
           <label for="cbDTgt">Target</label><select id="cbDTgt"></select>
-          <label>Gunners</label><div class="ammo" id="cbDGuns"></div>
+          <label id="cbDGunsLbl">Gunners</label><div class="ammo" id="cbDGuns"></div>
         </div>
         <pre class="lines pbem" id="cbDPreview" style="margin-top:10px"></pre>
         <div id="cbDErrs"></div>
@@ -323,11 +323,13 @@
       </section>
       <section aria-labelledby="scAdcTitle">
         <h2 id="scAdcTitle">Select ADC folder</h2>
+        <details class="infobox"><summary>ⓘ What is this?</summary>
         <p class="note">Choose the folder of Aircraft Data Card PDFs you own (its subfolders are read too, e.g. one per country): the
           page reads every PDF in it itself, the same way it reads one data card in the ADC tab — nothing is sent anywhere, nothing
           is kept once you reload. When you create aircraft below, any whose type matches one of these PDFs by name gets that data
           card (and, if a Vassal counter or Minibox already in the page matches it by name, that 3D model too) — it is only matched
           by name, so check it, like the Side below.</p>
+        </details>
         <div class="actions">
           <button type="button" id="scAdcBtn">Select ADC folder…</button>
           <input type="file" id="scAdcFolder" webkitdirectory multiple hidden>
@@ -336,11 +338,13 @@
       </section>
       <section aria-labelledby="scPdfTitle">
         <h2 id="scPdfTitle">Open scenario (PDF)</h2>
+        <details class="infobox"><summary>ⓘ What is this?</summary>
         <p class="note">Choose the PDF of an official scenario from a module you own: the page reads it itself, the same way it reads an
           Aircraft Data Card. Nothing is sent anywhere. One PDF can hold several scenarios (pick which one below); a scenario split across
           several pages of the same pack can be read in one go by choosing every page's PDF at once. It fills in the background, map name
           and aircraft positions below — review them, then press “Create these aircraft”. Pilot quality, loads, formation and anything
           else from the Special Rules are not set automatically: read them below and set them by hand in the Aircraft tab.</p>
+        </details>
         <div class="actions">
           <button type="button" id="scPdfBtn">Choose scenario PDF(s)…</button>
           <input type="file" id="scPdfFile" accept=".pdf,application/pdf" multiple hidden>
@@ -366,11 +370,13 @@
       </section>
       <section aria-labelledby="formTitle">
         <h2 id="formTitle">Formations (8.5)</h2>
+        <details class="infobox"><summary>ⓘ What is this?</summary>
         <p class="note">Set in the Aircraft tab: each aircraft's formation leader, and on the leaders the formation type (fixed or flexible).
           Fixed: wingmen stacked with the leader, or on / behind his 03:00 or 09:00 line within 2 hexes, 100 ft and 30° (2-1-3); junior flight leaders 3-3-3 from
           a more senior leader (300 ft, at most 100 ft per hex away). Flexible: wingmen on / behind the 03:00 or 09:00 line within 6 hexes, 600 ft and 60° (same hex:
           300 ft and 30°, 6-6-6); junior flight leaders 9-9-9 from the squadron leader, not in his hex. Fixed formation limits: slips only, TT rate or less
           (EZ for H and M), upright level or shallow attitudes; else out of formation this turn and the next (a leader's flight becomes flexible for good).</p>
+        </details>
       </section>
       <section aria-labelledby="mapSetTitle">
         <h2 id="mapSetTitle">Map</h2>
@@ -380,9 +386,28 @@
           <label for="scBase">Map base altitude</label>
           <div class="inl"><input id="scBase" type="number" step="100" min="0" class="short"><small>ft — the map is drawn at this altitude; aircraft stands start from it</small></div>
         </div>
-        <p class="note" style="margin-top:8px">Rule 3.1: 12 facings, 30° apart, each pointing to a hex side or a hex juncture; on a hex side the counter must be parallel to it.
+        <details class="infobox" style="margin-top:8px"><summary>ⓘ What is this?</summary>
+        <p class="note">Rule 3.1: 12 facings, 30° apart, each pointing to a hex side or a hex juncture; on a hex side the counter must be parallel to it.
           The Blue map (Vassal « Blue N is UP ») is shown with north up: hex numbers grow northwards (first two digits) and eastwards (last two).
           1 hex = 100 yards, 1 game turn = 4 seconds (1.3, 1.5).</p>
+        </details>
+      </section>
+      <section aria-labelledby="optTitle">
+        <h2 id="optTitle">Optional rules</h2>
+        <div class="form">
+          <label for="optTwDef">Tiger Wings bomber defensive fire</label>
+          <div class="inl"><input type="checkbox" id="optTwDef"><small>use the simplified Tiger Wings rule (14.3) instead of the Fighting Wings one (10.5) — off by default</small></div>
+        </div>
+        <details class="infobox" style="margin-top:8px"><summary>ⓘ What is this?</summary>
+        <p class="note">Off by default. Fighting Wings (10.5): bombers in the same formation combine their defensive fire (up to 6 fixed,
+          3 flexible, 2 otherwise), each gun using its own data card arc, range and vertical field of fire. Tiger Wings, simplified (14.3):
+          for a mixed-rules game. Tick the bombers choosing to fire at a target; the closest eligible one becomes the single “prime shooter”
+          (ties: lowest critical hit rating, then the first aircraft), using the best odds and lowest critical rating among its own eligible
+          defensive guns; the other bombers only shift the combat odds one column right for every two of them (3 shifts at most) instead of
+          adding their firepower; deflection is ignored; range gives a −5 modifier per hex short of the gun's maximum range; bombers in a
+          steep or vertical attitude may not fire unless also a fighter, light bomber or dive bomber type, and none may fire using better
+          than a High (HT) rate, regardless of type.</p>
+        </details>
       </section>
     </div>
 

@@ -58,6 +58,9 @@ danger du head-on » plus bas. Le tir défensif des autres bombardiers (demande 
 Nell de Vicious Bees avait déjà ses arcs complets depuis le 5/12/2026 (voir « Scénario Vicious Bees » plus bas) — à clarifier si
 l'utilisateur pensait à un autre avion.
 
+Lot 10 — **Tir défensif des bombardiers en règle Tiger Wings simplifiée (option, décochée par défaut) et infobulles cliquables
+de l'onglet Scenario, FAIT (12/12/2026)**, voir « Tir défensif Tiger Wings (option) et infobulles » plus bas.
+
 Suite possible (rien de décidé) : voir les « Pas fait » de chaque lot (explosions, gros canons, roquettes, tir défensif des
 bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
 
@@ -564,6 +567,74 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
   séparément (0 et +10 pour le CRR range selon les hexes dedans, − 5 par avion en virage, − 5 par avion n'ayant pas tiré,
   − 10 pour un pilote vétéran + héros), zone retirée après un seul contrôle (collision ou pas). `window.__twdErrors` vide dans
   tous les cas, aucune nouvelle erreur console après le correctif d'`applyMove()`.
+
+## Tir défensif Tiger Wings (option) et infobulles (lot 10 ; src/js/05p-combat.js, 05q-onglet-combat.js, 05h-mp.js,
+05-panneau.js, 03-partie.js, src/body.html, src/style.css, 12/12/2026)
+
+- Demande de l'utilisateur : des parties commencent à mélanger les règles Fighting Wings et Tiger Wings ; il a demandé la règle
+  de tir défensif des bombardiers de Tiger Wings (14.3) comme option décochée par défaut, et au passage (pour aérer la page
+  Scenario) de mettre tout le texte explicatif des paragraphes derrière une infobulle cliquable, en plus gros et en noir.
+  Pendant le travail, l'utilisateur a collé les commentaires de conception de l'auteur du jeu expliquant POURQUOI la règle FW
+  (10.5) est volontairement plus précise que celle de TW/Warbirds : les mitrailleurs tirent et suivent en continu tout le tour
+  (tir défensif résolu avant les armes fixes), −10 contre un tireur qui a fait un tir suivi sur eux, et surtout les joueurs ont
+  une vue « ruche » de toute la carte que les vrais mitrailleurs n'ont pas (responsables d'abord de leur avion, puis de leur
+  formation, rarement de tout le ciel, munitions limitées) — d'où les règles FW de feu combiné par formation et de restriction
+  de portée (10.5, p. 26) que la règle TW simplifiée n'a pas. Confirme que la règle FW déjà en place est le modèle complet et
+  que celle demandée ici est l'alternative volontairement plus simple, pour les parties mixtes.
+- **Option** (`state.opts.twDefFire`, bool, décochée par défaut ; `cleanGame`/`gameData` dans 03-partie.js) : case « Tiger Wings
+  bomber defensive fire » dans une nouvelle section « Optional rules » de l'onglet Scenario, placée juste après le paragraphe
+  Map (demande explicite de l'utilisateur). `renderDefFire()` (05q-onglet-combat.js) devient un aiguilleur : si l'option est
+  cochée, titre et libellé de la section Defensive fire changent dynamiquement (« Tiger Wings 14.3, simplified… », « Bombers
+  firing » au lieu de « Gunners ») et `renderDefFireTW()` s'affiche à la place de l'ancienne fonction FW (renommée
+  `renderDefFireFW()`, inchangée).
+- **Règle TW 14.3 lue** (`Documents originaux\Régles, aides\Tiger Wings Rules Final Draft Jun-2026 after edit.pdf`,
+  `pdftotext -layout`) : prime shooter (le bombardier le plus proche ; égalité = plus basse note de critique, puis le premier
+  de la liste) — tous les modificateurs du tir viennent de lui ; interdits : pitch steep/vertical sauf classe F, L ou D ;
+  rythme > HT interdit à TOUT LE MONDE sans exception de classe (contrairement à FW) ; déflexion ignorée ; résolu avec un seul
+  jet de % contre les odds du prime shooter + modificateurs (−5 par hex sous sa portée maxi ; les autres bombardiers cochés ne
+  font QUE décaler les odds d'une colonne vers la droite par tranche de deux, 3 décalages maxi, au lieu d'additionner leur
+  facteur d'attaque) ; note de critique et AF du prime shooter = meilleurs parmi SES PROPRES armes défensives utilisables
+  (14.3.5, indépendamment l'une de l'autre) ; dégâts/critiques/rechargement/enrayage « per Module 7.0 » = le moteur générique
+  déjà partagé avec la règle FW, pas redéfini.
+- **Choix d'implémentation** : l'application n'a pas les données abstraites de BBIC de TW (odds et note de critique globales
+  par fiche) — seulement les fiches ADC FW (facteurs d'attaque par arme et par portée `gunAF`, arcs `DEF_ARCS`). La règle TW
+  réutilise donc telle quelle la physique d'arc / portée / limite verticale du moteur FW (`DEF_ARCS`, `defGunOn`) pour savoir
+  SI une arme peut porter sur la cible, mais applique la RÉSOLUTION propre à TW (prime shooter unique, décalage de colonne,
+  déflexion ignorée — déjà le cas dans `defOf` FW, donc rien à changer là —, restriction de classe au pitch, rythme > HT
+  interdit à tous). Nouvelles fonctions dans 05p-combat.js, à côté de (et sans toucher) `defOf`/`defFire`/`DEF_ARCS`/`defGunOn`
+  /`defFireWhy` FW : `defFireWhyTW` (interdits 14.3.2), `gunMaxRange` (portée maxi listée d'une arme, pour le modificateur de
+  portée), `defBestGunTW` (meilleure arme défensive utilisable d'un bombardier donné sur la cible), `defOfTW` (prime shooter,
+  décalage, odds, modificateurs, texte), `defTextTW`, `defFireTW` (jet, dégâts, munitions, enrayage, rechargement, critiques —
+  réutilise `applyHits`/`rollLH`/`hitsAt` du moteur commun). UI (05q-onglet-combat.js) : `defCandidatesTW` (n'importe quel
+  bombardier du même camp ayant une arme défensive, PAS seulement les coéquipiers de formation comme en FW),
+  `renderDefFireTW()` (case à cocher par bombardier, aperçu, chance de toucher), boutons Declare/Fire aiguillés sur `o.selTW`
+  (liste d'ids simple) au lieu de `o.sel` (« id:gun » FW). PBEM (05h-mp.js, `resolveDeclared`) : `p.defDecl.tw` aiguille vers
+  `defOfTW`/`defFireTW` au lieu de `defGunners`/`defOf`/`defFire`.
+- **Infobulles cliquables** (`<details class="infobox"><summary>ⓘ What is this?</summary>…</details>`, repris du motif déjà
+  utilisé une fois dans la page ; aucun JS nouveau, comportement natif du navigateur) : appliquées aux paragraphes
+  explicatifs de « Select ADC folder », « Open scenario (PDF) », « Formations (8.5) » et « Map », plus la nouvelle section
+  « Optional rules ». CSS (style.css) : `.infobox summary` (résumé cliquable, orange, sans puce), `.infobox > .note` (texte
+  une fois ouvert : 15px au lieu de 12px, noir `var(--ink)` au lieu de gris `var(--muted)`) — ne touche PAS `.note` ailleurs
+  dans la page.
+- Vérifié (12/12/2026, navigateur réel, build/dist/flight-table.html, config « dist ») : moteur (`window.__twd.defOfTW` /
+  `defFireTW`) sur 3 avions construits (Nell #1 proche, Nell #2 loin, cible F4U-1D), fiches ADC complètes injectées via
+  localStorage (`fwd-game-v1:<dossier>`) — prime shooter correct (le plus proche), décalage de colonne (+1 pour 1 bombardier
+  en plus), modificateur de portée (−5 par hex sous la maxi), interdiction pitch steep/vertical sauf classe F/L/D (testé sur
+  un D3A2 en vertical : autorisé), interdiction rythme > HT sans exception de classe, meilleure arme/note de critique parmi
+  plusieurs armes utilisables (14.3.5), résolution complète (jet, hits, critique, munitions) — tout conforme au calcul à la
+  main. **UI RÉELLE** (pas seulement les fonctions du moteur) : partie de test chargée via localStorage, onglet Combat ouvert
+  par un vrai clic, case à cocher « Bombers firing » affichée avec Nell #1/#2, aperçu et chance de toucher mis à jour en direct
+  en cochant le 2e bombardier (72,5 % → 85,5 %, « 1 extra bomber also firing: +1 column »), clic réel sur « Defensive fire (%) »
+  → tir résolu (3 hits, critique carburant, fuite mineure), le Nell qui vient de tirer redevient indisponible (« no defensive
+  gun can bear on the target », arme déjà utilisée ce tour) ; option décochée en direct → titre et libellé reviennent à
+  « (10.5...) » / « Gunners » sans erreur. `window.__twdErrors` vide dans tous les cas. Un bug a été trouvé et corrigé en route :
+  les fiches ADC de test envoyées trop allégées (sans `power`/`prot`) faisaient planter `window.__twd` dès le chargement de la
+  page (TypeError avant même que `window.__twd` existe) — sans rapport avec le code livré, uniquement un défaut de mes données
+  de test ; corrigé en utilisant des fiches complètes.
+- Pas fait : pas de bouton de choix de côté pour l'arme à main en mode TW (reste celui de FW, `p.hhSide`, partagé) ; pas de
+  fusion automatique si une fiche TW abstraite existait (TW n'a pas de vraies fiches dans cette appli) ; test du bouton PBEM
+  « Declare defensive fire » en mode TW fait seulement par appel direct des fonctions (le bouton est masqué hors multijoueur),
+  jugé suffisant car il appelle exactement `defOfTW`/`defFireTW`, déjà vérifiées de bout en bout.
 
 ## Étiquettes des avions en 3D (barre caméra, 11/12/2026)
 

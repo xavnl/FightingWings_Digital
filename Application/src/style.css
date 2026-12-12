@@ -75,6 +75,12 @@ code { font: 12px var(--mono); background: var(--chip); padding: 1px 4px; border
 .import { width: 100%; box-sizing: border-box; margin-top: 6px; font: 12px var(--mono); color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 8px; resize: vertical; }
 .msg { font-size: 12px; color: var(--muted); align-self: center; }
 .note { margin: 0; font-size: 12px; line-height: 1.5; color: var(--muted); }
+/* infobulle cliquable (<details>) : résume une explication derrière un clic, texte plus grand et plus lisible une fois ouverte */
+.infobox { margin: 4px 0; }
+.infobox summary { cursor: pointer; font: 600 12px var(--mono); color: var(--amber); list-style: none; }
+.infobox summary::-webkit-details-marker { display: none; }
+.infobox[open] summary { margin-bottom: 8px; }
+.infobox > .note { font-size: 15px; line-height: 1.6; color: var(--ink); }
 
 .table-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-size: 12px; }
