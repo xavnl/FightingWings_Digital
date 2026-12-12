@@ -17,7 +17,8 @@
   //  à part, pas une ligne), hammerhead (pas dans Fighting Wings).
   const CM_RATE_RX = "(EZ|TT|HT|BT|ET|Free)";
   const cmRateTok = r => /^free$/i.test(r) ? "Free" : r.toUpperCase();
-  function cmStripPos(t) { return t.replace(/\s*\([^()]*\)\s*$/, "").trim(); }
+  // position finale entre parenthèses (« (2646/2746) ») ; pas un compte de FPs (« (1/4 TTL) »)
+  function cmStripPos(t) { return t.replace(/\s*\(([^()]*)\)\s*$/, (x, a) => /(^|\D)\d{1,2}\/\d{1,2}(\D|$)/.test(a) ? x : "").trim(); }
   function cmPower(word, numStr) {
     const w = word.toLowerCase();
     if (w.startsWith("idl")) return "idle";
@@ -71,9 +72,61 @@
     }
     return { acts: out, leftover: s };
   }
+  // ---- écritures plus libres des joueurs (tour 1 de Vicious Bees, 12/12/2026) : ramenées à l'écriture ci-dessus quand la
+  //  lecture stricte ne comprend pas la ligne. « 3H,1V (4/4 TTL) Face N », « 3H HT(3/3) 30L to NE in 2238 »,
+  //  « 3H 2133 E 3/3 RL to LB », « 3H 2136 E 3/6 TTL / 1t (…) », « 2H 2/2 HTL-30L to W in 3542 », « BR2/2 to IR » (BR = bank right),
+  //  « 2H HTL (2/2) to 3540. HTL30 to W », « 1V 2627/2527. Option down to 100 feet. »
+  const CM_HDG = "(?:NNE|NNW|SSE|SSW|NE|NW|SE|SW|N|E|S|W)";
+  function cmLoose(raw) {
+    const RT = "(?:NG\\s*)?(?:EZ|TT|HT|BT|ET)[LR]?", ROLL = "S?R[LR]", re = (s, f) => new RegExp(s, f || "gi");
+    let m, pre = "", s = raw.replace(/\bOption(al)?\b.*$/i, "").replace(/\s\/\s*\d*\.?\d*\s*t\b.*$/i, "").replace(/\bBR?([LR])(?=\s*\(?\s*\d+\/)/g, "R$1");
+    if ((m = /^\s*(\d+)\s*H(?:\s*[,\/+&]?\s*(\d+)\s*V)?(?![A-Za-z])/i.exec(s))) pre = m[1] + "H" + (m[2] ? "/" + m[2] + "V" : "");
+    else if ((m = /^\s*(\d+)\s*V(?:\s*[,\/+&]?\s*(\d+)\s*H)?(?![A-Za-z])/i.exec(s))) pre = (m[2] ? m[2] + "H/" : "") + m[1] + "V";
+    if (m) s = s.slice(m[0].length);
+    s = " " + s.replace(/[().;,|]|-+>/g, x => /^-+>$/.test(x) ? " to " : " ") + " ";
+    s = s.replace(re("(?:\\b(?:in|to|at)\\s+)?\\b\\d{4}(?:\\s*\\/\\s*\\d{4})?\\b(?:\\s+" + CM_HDG + "(?=\\s+\\d+\\s*\\/))?"), " ");   // hexes, et le cap écrit après
+    s = s.replace(/\bfrom\s+[A-Z]{2}(?=\s+to\b)/gi, " ");
+    s = s.replace(re("\\b(" + RT + "|" + ROLL + ")\\s*(\\d+)\\s*\\/\\s*(\\d+)"), " $1 $2/$3 ");                     // « HT(3/3) » → « HT 3/3 »
+    s = s.replace(re("(?<!\\b(?:" + RT + "|" + ROLL + ")\\s+)\\b(\\d+)\\s*\\/\\s*(\\d+)\\s*(" + RT + "|" + ROLL + ")(?![A-Za-z])"), " $3 $1/$2 ");   // « 2/2 HTL » → « HTL 2/2 »
+    s = s.replace(re("\\b(?:" + RT + "|-)?\\s*-?\\s*(30|60|90)\\s*([LR])?\\s+to\\s+(" + CM_HDG + ")\\b"), (x, d, lr, hd) => " L" + d + " to " + hd + " ");
+    s = s.replace(re("\\b(?:Face|facing)\\s+(" + CM_HDG + ")\\b"), " L30 to $1 ");
+    s = s.replace(re("(\\b" + RT + "\\s+(\\d+)\\/\\2)\\s+to\\s+(" + CM_HDG + ")\\b"), "$1 L30 to $3");             // « HTL 2/2 to W » : 30° par virage fini
+    return (pre + " " + s).replace(/\s+/g, " ").trim();
+  }
+  // transition et total de FPs (« 3H1V », « 4FP (3H/1V) ») d'une ligne de puissance écrite librement
+  function cmTransLoose(line) {
+    const s = line.replace(/[().]/g, " ");
+    let m = new RegExp("\\b(pull|push)\\s+(NG\\s*)?" + CM_RATE_RX + "\\s*x?\\s*(\\d)?(?!\\d)", "i").exec(s);
+    if (m) return m[1].toLowerCase() + ":" + (m[2] ? "NG" : "") + cmRateTok(m[3]) + ":" + (m[4] || 1);
+    m = new RegExp("\\b(NG\\s*)?" + CM_RATE_RX + "\\s*x?\\s*(\\d)?\\s+(pull|push)\\b", "i").exec(s);
+    if (m) return m[4].toLowerCase() + ":" + (m[1] ? "NG" : "") + cmRateTok(m[2]) + ":" + (m[3] || 1);
+    return /\bno(ne)?\b/i.test(s) ? "keep" : undefined;
+  }
+  // puissance : « Throttle = Cruise (0.0) », « P=EMG (4) », « E(6) », « M(5) », « Emerg-6 » ; undefined si ce n'est pas une ligne de puissance
+  function cmPowerLoose(line) {
+    const m = /^(?:(?:P|Pwr|Power|Throttle)\s*[=:]\s*)?(Military|Mil|M|Emergency|Emerg|Emer|EMG|E|Cruise|CRS|C|Idle|IDL|I)\b\.?\s*[-(:]?\s*(\d+(?:[.,]\d+)?)?\s*\)?/i.exec(line);
+    if (!m || (m[2] === undefined && !/^(?:P|Pwr|Power|Throttle)\s*[=:]/i.test(line))) return undefined;
+    return cmPower({ e: "emer", m: "mil", c: "cruise", i: "idle" }[m[1].toLowerCase()] || m[1], m[2]);
+  }
+  const cmHV = line => { const m = /(\d+)\s*H\s*[,\/+]?\s*(\d+)\s*V/i.exec(line); return m ? { h: +m[1], v: +m[2] } : null; };
+  // un roulis fini avant la fin des FPs de la ligne (« 3H 1V BR2/2 to IR ») : le reste des FPs est du vol droit
+  function cmSplitRoll(r, needs) {
+    const L = r.Ls[0], need = needs[0];
+    if (r.Ls.length !== 1 || !/^(roll|snap)/.test(L.act) || !need || need.n1 !== need.n2 || L.h + L.v <= need.n2) return r;
+    const h = Math.min(L.h, need.n2), v = need.n2 - h;
+    r.Ls = [Object.assign({}, L, { h, v }), { h: L.h - h, v: L.v - v, act: "fly" }];
+    return r;
+  }
+  function cmLine(raw) {
+    const a = cmLineStrict(raw); if (!a || a.understood) return a;
+    const t = cmLoose(raw), b = cmLineStrict(t);
+    if (!b || (!b.understood && b.Ls.every(L => L.act === "fly"))) return a;
+    const f = /(\d+)\/(\d+)/.exec(t);
+    return cmSplitRoll(b, f ? [{ n1: +f[1], n2: +f[2] }] : []);
+  }
   // une ligne de manœuvre (préfixe « nH », « nV » ou « nH/mV » retiré, position finale entre parenthèses retirée) →
   //  { Ls: [{h, v, act, rate, fac, keep}, …], understood, split, extra }
-  function cmLine(raw) {
+  function cmLineStrict(raw) {
     const t0 = cmStripPos(raw);
     if (!t0) return null;
     let m, h = 0, v = 0, rest = t0;
@@ -89,22 +142,35 @@
     return { Ls, understood: !leftover, split: acts.length > 1, extra: leftover };
   }
   // tout le texte collé (en-tête, lignes de position et formule tolérées et ignorées) → { power, trans, lines, declaredEnd, notes, unread }
+  const CM_MAN = /^\d{1,2}\s*[HV](?![A-Za-z])/i;                       // ligne de manœuvre : « nH », « nV », « nH/mV », « nHmV »
   function parseCheckMove(text) {
-    const out = { lines: [], notes: [], unread: [], declaredEnd: null };
+    const out = { lines: [], notes: [], unread: [], declaredEnd: null, oc: 0 };
+    let hv = null;
     String(text || "").split(/\r?\n/).map(l => l.trim()).forEach((line, i) => {
       if (!line || /^TURN\s*\d+$/i.test(line)) return;
-      if (/^Power\s*=/i.test(line)) {
-        const pw = cmPowerFrom(line), tr = cmTransFrom(line);
-        if (pw !== undefined) out.power = pw;
-        if (tr !== undefined) out.trans = tr;
+      const man = CM_MAN.test(line);
+      // altitude : « MC=+0.2, VC=+0.3, OC=-0.1 », « MC: 0.0 V: -0.3 OC: -0.2 », « M : 0.0  V : -0.3 O : -0.1 = -0.4 » ; seul l'OC est un choix
+      if (/^MC?\s*[=:]/i.test(line)) {
+        const m = /\bOC?\s*[=:]\s*([+-]?\d*\.?\d+)/i.exec(line);
+        if (m) out.oc = Math.round((Math.abs(+m[1]) >= 50 ? +m[1] : +m[1] * 1000) / 100) * 100;
         return;
       }
-      if (/^MC\s*=/i.test(line)) return;
-      const pl = parseLine(line);
-      if (!pl.err) { out.declaredEnd = pl.data; return; }
+      if (!man) {
+        let pw = cmPowerFrom(line), tr = cmTransFrom(line);
+        if (pw === undefined) pw = cmPowerLoose(line);
+        if (pw !== undefined || /^Power\s*=/i.test(line)) {
+          if (tr === undefined) tr = cmTransLoose(line);
+          if (pw !== undefined) out.power = pw;
+          if (tr !== undefined) out.trans = tr;
+          hv = cmHV(line);
+          return;
+        }
+        const pl = parseLine(line);
+        if (!pl.err) { out.declaredEnd = pl.data; return; }
+      }
       // une ligne de manœuvre commence toujours par « nH », « nV » ou « nH/mV », ou (0 FP) par REV / TIF : tout le reste
       //  (formule, « Excess speed decel… », « X speed Y carry », notes de fin de tour…) est ignoré sans le signaler
-      if (!/^\d+\s*[HV]\b/i.test(line) && !/^(REV|TIF)\b/i.test(line)) return;
+      if (!man && !/^(REV|TIF)\b/i.test(line)) return;
       const r = cmLine(line);
       if (!r) return;
       out.lines.push(...r.Ls);
@@ -114,14 +180,24 @@
         out.unread.push("line " + (i + 1) + ": " + why + " — « " + line + " »");
       }
     });
+    // « 2H … / 2H » alors que le joueur annonce « 3H1V » : même nombre de FPs, les derniers HFPs sont des VFPs
+    const H = out.lines.reduce((t, L) => t + (L.h || 0), 0), V = out.lines.reduce((t, L) => t + (L.v || 0), 0);
+    if (hv && H + V === hv.h + hv.v && V < hv.v) {
+      let n = hv.v - V;
+      for (let k = out.lines.length - 1; k >= 0 && n; k--) { const L = out.lines[k], x = Math.min(n, L.h || 0); L.h -= x; L.v = (L.v || 0) + x; n -= x; }
+      out.notes.push("the move announces " + hv.h + "H/" + hv.v + "V: the last FP" + (hv.v - V > 1 ? "s" : "") + " read as VFP");
+    }
     return out;
   }
+  const planFrom = (X, p) => Object.assign(defaultPlan(p), { lines: X.lines, oc: X.oc || 0 }, X.power === undefined || X.power === null ? {} : { power: X.power }, X.trans === undefined ? {} : { trans: X.trans });
   function runCheckMove() {
+    const REP = readReport($("cmText").value);
+    if (REP.recs.length > 1) { showReport(REP); return; }
     const p = selected, X = parseCheckMove($("cmText").value), mv = planOf(p);
     if (!X.lines.length) { $("cmMsg").innerHTML = '<p class="neg">No maneuver line found (e.g. « 2H TT 2/2 R30 to NNW », « 3H », « 1H RR 2/2 to IR »).</p>'; return; }
     if (X.power !== undefined) mv.power = X.power === null ? mv.power : X.power;
     if (X.trans !== undefined) mv.trans = X.trans;
-    mv.lines = X.lines;
+    mv.lines = X.lines; mv.oc = X.oc;
     mvChanged();
     const R = lastR || simulate(p);
     let h = '<p class="note">Read: power <b>' + esc(cmPowerLabel(mv.power)) + "</b> · transition <b>" + esc(cmTransLabel(mv.trans)) + "</b></p>";
@@ -138,6 +214,133 @@
     }
     $("cmMsg").innerHTML = h;
   }
+  // ---- un tour entier collé d'un coup (mouvements de tous les avions, puis récapitulatif) ----
+  //  Chaque ligne de position qui nomme un avion ouvre son bloc ; la DERNIÈRE ligne de position lue pour un avion fait foi (le
+  //  récapitulatif corrige les fautes de frappe des mouvements). Une ligne sans nom continue l'avion en cours. Ligne courte du
+  //  récapitulatif (« Nell #2 2937 [left] (In Formation) ») : le reste vient de la dernière ligne complète du même type.
+  //  Les mouvements sont rejoués par le moteur pour le trajet et le combat, mais c'est la fin écrite qui est appliquée.
+  const SHORT_POS = /^([A-Za-z].*?\d)\s+(\d{4}(?:\s*[\/|]\s*\d{4})?)\s*((?:[\[(][^\])]*[\])]\s*)*)$/;
+  function planeNamed(id) {
+    const L = state.planes.filter(q => sameAircraft(id, q));
+    return L.find(q => sameName(q.name, id)) || (L.length === 1 ? L[0] : null);
+  }
+  function readReport(text) {
+    const recs = [], unknown = []; let cur = null, full = null, turn = null;
+    const recOf = p => { let r = recs.find(x => x.p === p); if (!r) recs.push(r = { p, pos: [], raw: [], body: [], remarks: [] }); return r; };
+    String(text || "").split(/\r?\n/).map(l => l.trim()).forEach(line => {
+      if (!line) return;
+      let m;
+      if ((m = /^T(?:URN)?\s*0*(\d+)\b/i.exec(line))) { turn = +m[1]; cur = null; return; }
+      const rem = /<<<\s*(.*?)\s*(?:>>>|$)/.exec(line);
+      if (!CM_MAN.test(line)) {
+        const r = parseLine(line);
+        if (!r.err) {
+          let p = r.id ? planeNamed(r.id) : cur && cur.p;
+          if (!p) { if (r.id) unknown.push(r.id); cur = null; return; }
+          const rc = recOf(p); rc.pos.push(r.data); full = { p, d: r.data };
+          if (rem) rc.remarks.push(rem[1]);
+          if (!rc.closed) rc.raw.push(line);
+          if (rc.body.length) rc.closed = true;                        // fin du mouvement lue : la suite (récapitulatif) n'entre pas dans le Log
+          cur = rc; return;
+        }
+        if ((m = SHORT_POS.exec(line)) && full) {
+          const p = planeNamed(m[1]), hx = m[2].replace(/\s+/g, "").split(/[\/|]/).map(parseHex);
+          if (p && !hx.some(h => h.err) && p.adc === full.p.adc) {
+            const x = parseLine("X, " + m[2] + ", N, 1, 1 " + m[3]).data || {}, rc = recOf(p);
+            rc.pos.push(Object.assign({}, full.d, { c: hx[0].c, r: hx[0].r, hex2: hx[1] ? { c: hx[1].c, r: hx[1].r } : null, hand: x.hand, owner: undefined }));
+            rc.like = full.p; cur = null; return;
+          }
+        }
+      }
+      if (cur && !cur.closed) { cur.raw.push(line); cur.body.push(line); }
+    });
+    recs.forEach(rc => {
+      const X = parseCheckMove(rc.body.join("\n"));
+      rc.moves = X.lines.length ? X : null;
+      rc.unread = X.unread.map(t => t.replace(/^line \d+: /, ""));
+      rc.notes = X.notes.map(t => t.replace(/^line \d+: /, ""));
+      // une seule position avant un mouvement : c'est le départ, la fin sera celle du moteur
+      rc.end = rc.pos.length > 1 || !rc.moves ? rc.pos[rc.pos.length - 1] : null;
+      rc.start = rc.moves && rc.pos.length ? rc.pos[0] : null;
+    });
+    // membre d'une formation sans mouvement écrit : le mouvement de celui dont il reprend la ligne
+    recs.forEach(rc => { if (!rc.moves && rc.like) { const l = recs.find(x => x.p === rc.like); if (l && l.moves) { rc.moves = l.moves; rc.copied = l.p; } } });
+    return { recs, unknown, turn };
+  }
+  // rejoue un mouvement du rapport sur l'avion tel qu'il est : { R, d (fin à appliquer), diffs [texte] }
+  function playRec(rc) {
+    const p = rc.p, old = p.mv, done = p.moved === state.turn;
+    if (done) return { done, d: rc.end, diffs: rc.end && lineOf(Object.assign({}, p, rc.end, { hand: 0, mcarry: p.mcarry, load: p.load })) !== lineOf(p) ? ["already moved: its position will be changed to the one in the report"] : [] };
+    p.mv = rc.moves ? planFrom(rc.moves, p) : defaultPlan(p);
+    const plan = p.mv, R = simulate(p); p.mv = old;
+    const diffs = [], q = Object.assign({}, p, { c: R.endPos && R.endPos.c, r: R.endPos && R.endPos.r, hex2: R.endPos && R.endPos.hex2, head: R.endHead, alt: R.endAlt, speed: R.end, half: R.newHalf, acc: R.rem, pitch: R.endPitch, bank: R.endBank, mcarry: R.carry });
+    const played = !!rc.moves && !!R.endPos && R.end !== undefined;
+    if (rc.start && posName(rc.start) !== posName(p)) diffs.push("starts at " + posName(rc.start) + " in the report, at " + posName(p) + " in this game");
+    let samePath = played;
+    if (rc.moves && played && rc.end) {
+      const d = rc.end, cmp = (t, a, b) => { if (a !== b) diffs.push(t + ": report " + a + ", page " + b); };
+      samePath = posName(d) === posName(q);
+      cmp("hex", posName(d), posName(q)); cmp("heading", HEADINGS[d.head], HEADINGS[q.head]); cmp("altitude", altName(d.alt), altName(q.alt));
+      cmp("speed", speedText(d), speedText(q)); cmp("bank", BANKS[d.bank], BANKS[q.bank]); cmp("attitude", pitchName(d.pitch, d.bank), pitchName(q.pitch, q.bank));
+      cmp("carry", signed(d.acc), signed(q.acc)); cmp("turn / roll carry", carryOnly(d.mcarry) || "none", carryOnly(q.mcarry) || "none");
+    }
+    if (rc.moves && !rc.copied) R.errs.forEach(e => diffs.push("page: " + e));
+    if (!rc.moves) diffs.push("no move in the report: only the end position is used");
+    return { R, plan, played, samePath, d: rc.end || q, diffs };
+  }
+  const carryOnly = t => { const cs = parseCarry(t); cs.notes = []; return carryText(cs); };
+  let REPORT = null;
+  function showReport(REP) {
+    REPORT = REP;
+    const wrongTurn = REP.turn !== null && REP.turn !== state.turn, lock = mpOn() && !isRef();
+    const rows = REP.recs.map(rc => {
+      const P = playRec(rc), notes = P.diffs.concat(rc.unread, rc.notes);
+      return "<tr><td>" + esc(callsign(rc.p)) + '</td><td style="text-align:left">' + esc(P.done && !P.diffs.length ? "already moved, same position" : lineOf(Object.assign({}, rc.p, P.d, rc.end ? { load: P.d.load || rc.p.load } : {})).replace(/^.*? = /, "")) +
+        (notes.length ? '<br><small class="warn">' + notes.map(esc).join("<br>") + "</small>" : "") + "</td></tr>";
+    });
+    $("cmMsg").innerHTML = '<p class="note"><b>' + REP.recs.length + " aircraft read</b>" + (REP.turn !== null ? " (turn " + REP.turn + ")" : "") +
+      ". The end positions written in the report are applied as they are; a difference with this page's own calculation is only shown.</p>" +
+      (REP.unknown.length ? '<p class="neg">Not found in this game: ' + esc([...new Set(REP.unknown)].join(", ")) + "</p>" : "") +
+      (wrongTurn ? '<p class="neg">This report is for turn ' + REP.turn + ", the game is at turn " + state.turn + ".</p>" : "") +
+      (lock ? '<p class="neg">Multiplayer: only the referee applies a whole turn.</p>' : "") +
+      '<div class="table-wrap"><table class="adct"><thead><tr><th>Aircraft</th><th style="text-align:left">End of move</th></tr></thead><tbody>' + rows.join("") + "</tbody></table></div>" +
+      '<div class="actions"><button type="button" id="cmApplyAll"' + (wrongTurn || lock ? " disabled" : "") + ">Apply these moves</button></div>";
+  }
+  function applyReport(REP) {
+    const L = REP.recs.map(rc => ({ rc, P: playRec(rc) })), bad = []; let n = 0;   // tout rejouer avant de bouger quoi que ce soit
+    // ordre d'arrivée (tracking, même hex) : l'ordre d'initiative s'il a été jeté ici, sinon l'ordre du texte
+    const O = orderOf(), rank = p => { const i = O ? O.list.indexOf(p) : -1; return i < 0 ? 999 : i; };
+    L.sort((a, b) => rank(a.rc.p) - rank(b.rc.p));
+    L.forEach(({ rc, P }) => {
+      const p = rc.p, d = P.d; if (!d || p.status) return;
+      const end = Object.assign({}, p, d);
+      if (!sideHeadingOk(end)) { bad.push(callsign(p) + ": on a hex side the counter must be parallel to the side (2.7)"); return; }
+      const keep = { load: d.load || p.load, hand: d.hand, owner: d.owner };
+      if (P.done) { applyParsed(p, Object.assign({}, d, keep)); n++; return; }
+      const R = P.R, from = { c: p.c, r: p.r, hex2: p.hex2, alt: p.alt }, to = { c: d.c, r: d.r, hex2: d.hex2, alt: d.alt };
+      const undo = JSON.stringify(UNDO_KEYS.reduce((o, k) => (o[k] = p[k] === undefined ? null : p[k], o), {}));
+      if (P.samePath) R.track[R.track.length - 1].alt = d.alt;             // altitude de fin du rapport
+      const pts = P.samePath ? R.track.map(q => ({ c: q.c, r: q.r, hex2: q.hex2, alt: q.alt })) : [from, to];
+      const text = ["TURN" + pad2(state.turn)].concat(rc.copied ? ["Moved as " + callsign(rc.copied)] : rc.raw, rc.remarks.map(t => "<<<" + t + ">>>"),
+        lineOf(Object.assign({}, p, d, { load: keep.load }))).join("\n");
+      applyParsed(p, Object.assign({}, d, keep));
+      p.undo = undo;
+      p.logs = (p.logs || []).filter(x => x.turn !== state.turn).concat({ turn: state.turn, text });
+      p.trail = (p.trail || []).filter(e => e.turn !== state.turn && e.turn > state.turn - 3).concat({ turn: state.turn, pts });
+      const noExc = (R.trans && R.trans.e.rv) || R.stall || R.recovered || R.fixNeed || R.spin || !P.played;
+      state.seq = (state.seq || 0) + 1;
+      Object.assign(p, { mv: null, moved: state.turn, lastV: noExc ? null : R.vTot, flaps: "" });
+      const cs = parseCarry(p.mcarry), fps = P.samePath ? R.track.filter(q => q.fp) : [];
+      p.mvT = { turn: state.turn, seq: state.seq, fps: R.fps, rateMax: R.rateMax, snaps: R.snaps, slip: R.slipKind, et: !!R.et, ng: !!R.ng, fof: cs.turn ? cs.turn.dir : R.lastFaceDir || "",
+        setting: R.setting || "", emer: R.setting === "emer", anyInv: !!R.anyInv || isInv(p.bank), jink: (R.gUse || []).filter(u => RATES.indexOf(u.rate) >= 2).reduce((t, u) => t + u.n, 0),
+        ooc: !!(R.stall || R.spin || R.comp), pts: fps.length ? fps.map(q => ({ c: q.c, r: q.r, hex2: q.hex2, alt: q.alt, head: q.head, trn: q.trn || "" })) : [Object.assign({}, to, { head: p.head, trn: "" })],
+        before: state.planes.filter(q => q !== p && q.moved === state.turn).map(q => q.id) };
+      n++;
+    });
+    REPORT = null; refresh(); centerOn(selected);
+    $("cmMsg").innerHTML = '<p class="pos">' + n + " aircraft moved.</p>" + (bad.length ? '<p class="neg">' + bad.map(esc).join("<br>") + "</p>" : "");
+  }
+  $("cmMsg").addEventListener("click", e => { if (e.target.id === "cmApplyAll" && REPORT) applyReport(REPORT); });
   $("cmCheck").addEventListener("click", runCheckMove);
   // « ? » : affiche / cache l'explication sans (dé)plier le <details> qui le contient (preventDefault sur le clic du résumé)
   $("cmHelpBtn").addEventListener("click", e => {

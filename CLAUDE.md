@@ -328,6 +328,23 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
   tir FG + TT, changement de côté sauvegardé ; Val de Jolly Rogers inchangé (ligne 6:00 plus haut seulement).
 - Pas fait : pilote tué d'un avion à co-pilote (encore « abattu »), décalages verticaux des arcs en montée / piqué, carburant Short / Long.
 
+- **Tour 1 joué (12/12/2026)** : `Vicious Bees.json` = fin du mouvement du tour 1 (21 avions bougés, combat du tour 1 pas encore
+  résolu, tir annoncé du Hurricane #1 sur le Nell #6), fiches ADC incluses (adcLib : la page n'en contient plus) ; position de
+  départ gardée dans `Vicious Bees - start.json`. Zero #4 a maintenant Zero #1 pour leader (récapitulatif : une escadrille, deux
+  sections). Tour suivant : coller le fichier du tour dans Maneuver › « Moved on paper instead? », « Apply these moves », exporter.
+
+## Mouvements collés : lecture tolérante et tour entier (05t-check-move.js, 03-partie.js parseLine, 12/12/2026)
+
+- Demande de l'utilisateur : chaque joueur écrit son mouvement à sa façon, la page ne doit pas être stricte. `cmLineStrict` d'abord,
+  puis `cmLoose` (ramène la ligne à l'écriture stricte) seulement si la ligne n'est pas comprise ; `cmPowerLoose`, `cmTransLoose` ;
+  l'OC est lu sur la ligne « MC / V / OC ». Lignes de position : « (-1.0, 1TTL) », « (IF) », « (Reg) », « 3444NW », « Hurricane-4 »,
+  « Zero #1 » = A6M2 #1 (surnom de la fiche), « [left] » = côté de l'arme à main ; un joueur inconnu (« (Pat) ») ne remplace pas owner.
+- Plusieurs avions dans le texte → `readReport` / `showReport` / `applyReport` : la DERNIÈRE position écrite d'un avion fait foi (le
+  récapitulatif corrige les fautes de frappe), le moteur rejoue le mouvement pour le trajet et `mvT` ; un écart est montré, jamais
+  bloquant ; un avion déjà bougé est seulement corrigé ; refusé si le numéro de tour diffère. Pas de jets d'overstress / GLOC.
+- Vérifié avec le fichier du tour 1 : 19 avions sur 21 identiques au moteur. Pas fait : roulis LB ↔ IL joué EN MÊME TEMPS qu'un
+  nouveau virage (5.2, permis ; Zero #6), que le tableau de l'onglet Maneuver ne sait pas saisir.
+
 ## Lecture de scénario PDF (lot 6 ; src/lire/scenario-reader.js, src/js/05u-scenario-pdf.js, onglet Scenario, 12/12/2026,
 étendu au format « Set Up: » de Jolly Rogers / Vicious Bees le 11/12/2026)
 

@@ -158,32 +158,53 @@
   // même avion malgré une autre écriture du nom (« I-16 Type 5 #01 » = « I-16 #1 ») : même numéro, début du nom commun
   function sameAircraft(name, p) {
     if (sameName(p.name, name)) return true;
-    const nn = t => String(t).toLowerCase().replace(/#.*$/, "").replace(/[^a-z0-9]/g, ""), num = t => (/#\s*0*(\d+)/.exec(t) || [])[1];
+    //  numéro avec ou sans « # » (« Hurricane-4 », « Hurricane 5 », « Zero#1 », « # 3 ») ; surnom ou constructeur de la fiche
+    //  (« Zero #1 » = « A6M2 #1 », « Mitsubishi A6M2 # 3 », « Nell #1 » = « G3M2 #1 »)
+    const NUM = /(?:#\s*|[-\s])0*(\d{1,2})\s*$/;
+    const nn = t => String(t).toLowerCase().replace(/#.*$/, "").replace(NUM, "").replace(/[^a-z0-9]/g, ""), num = t => (/#\s*0*(\d+)/.exec(t) || NUM.exec(t) || [])[1];
     const a = nn(name), b = nn(callsign(p));
-    return !!num(name) && num(name) === num(callsign(p)) && !!a && !!b && (a.startsWith(b) || b.startsWith(a));
+    if (!num(name) || num(name) !== num(callsign(p)) || !a || !b) return false;
+    if (a.startsWith(b) || b.startsWith(a)) return true;
+    const card = adcOf(p); if (!card) return false;
+    const nick = (/["“]([^"”]+)["”]/.exec(card.name) || [])[1];
+    return (!!nick && a === nn(nick)) || nn(card.name).startsWith(a);
   }
-  const HEX_RE = /^(.*?)\s*[=,:]?\s*(\d{4}(?:\s*[\/|]\s*\d{4})?)(?:[a-z]{1,4})?\s*[,\s]\s*(NNE|NNW|SSE|SSW|NE|NW|SE|SW|N|E|S|W)(?![A-Za-z])\s*(.*)$/i;
+  const HEX_RE = /^(.*?)\s*[=,:]?\s*(\d{4}(?:\s*[\/|]\s*\d{4})?)(?:(?:[a-z]{1,4})?\s*[,\s]\s*|(?=[NESW]{1,3}\b))(NNE|NNW|SSE|SSW|NE|NW|SE|SW|N|E|S|W)(?![A-Za-z])\s*(.*)$/i;
   const CARRY_TOK = /^(\d+(N?(EZ|TT|HT|BT|ET)[LR]|S?R[LR]|SS[LR]|SK[LR]|ST[LR])\*?|SPIN\d+[LR]|IDLE|(NG|DD|COMP|GLOC)\d+)$/i;   // reports écrits sans crochets (« CL, 3SSR »)
+  //  Écritures des joueurs acceptées aussi (tour 1 de Vicious Bees, 12/12/2026) : « (0.0, 0) » / « (-1.0, 1TTL) » = report d'accel
+  //  puis de virage ; « (IF) », « (OOF) » (dans / hors formation) et « (Reg) », « (Grn) », « (Vet Ace) » ignorés ; « <<<…>>> »
+  //  (annonce de tir) et « / Bob K (Green) » en fin de ligne retirés ; « [Nav FG to left side, 10-11] » = côté de l'arme à main ;
+  //  « 3444NW » sans espace ; « (ISHD) ».
+  const PILOT_WORDS = /^(?:all\b.*|(?:recruit|rec|green|grn|regular|reg|veteran|vet|ace|hero)(?:[\s,\/]+(?:ace|hero))*)$/i;
+  const FORM_WORDS = /^(?:in formation|out of formation|if|oof|in form\.?)$/i;
   function parseLine(line) {
-    let s = line.trim().replace(/(^|[^\d])(\d{1,2}),(\d)(?!\d)/g, "$1$2.$3");   // virgule décimale (« 9,4 »), pas « #1,4424 »
+    let s = line.replace(/<<<.*?(?:>>>|$)/g, " ").replace(/\s\/\s*[A-Za-z][^\/]*$/, "").trim().replace(/(^|[^\d])(\d{1,2}),(\d)(?!\d)/g, "$1$2.$3");   // virgule décimale (« 9,4 »), pas « #1,4424 »
     s = s.replace(/\s*\(\s*\+?\s*0?\.5\s*(?:FP)?\s*\)/i, "+");          // « 3.5 (+0.5 FP) » = « 3.5+ »
+    s = s.replace(/\((I(?:SHC|SHD|STC|STD|VTC|VTD|VC|VD)|INV)\)/gi, "$1");
     s = s.replace(/\((SHC|SHD|STC|STD|VTC|VTD|VC|VD)\)/gi, "I$1");             // attitude inversée écrite « (SHD) » (FW 6.0) = « ISHD »
     const m = HEX_RE.exec(s);
     if (!m) return { err: "unreadable line, expected: Aircraft, Hex, Heading, Altitude, Speed, Bank, Carry, Pitch, [Maneuvers]" };
     // « D3A2 #1 (Tapper) » : le nom entre parenthèses est le joueur (lignes PBEM de l'utilisateur)
-    const own = /\(([^)]*)\)\s*[\s=,:]*$/.exec(m[1]);
-    const id = m[1].replace(/[\s=,:]+$/, "").replace(/\s*\([^)]*\)\s*$/, "").trim();
+    const own = (m[1].match(/\(([^)]*)\)/g) || []).map(x => x.slice(1, -1).trim()).find(x => x && !PILOT_WORDS.test(x) && !FORM_WORDS.test(x));
+    const id = m[1].replace(/\s*\([^)]*\)/g, "").replace(/[\s=,:]+$/, "").trim();
     const hx = m[2].replace(/\s+/g, "").split(/[\/|]/), a = parseHex(hx[0]);
     if (a.err) return { id, err: a.err };
     let b = null;
     if (hx[1]) { b = parseHex(hx[1]); if (b.err) return { id, err: "second hex: " + b.err }; if (hexDist(a, b) !== 1) return { id, err: "a hex side needs two adjacent hexes" }; }
     const head = HEADINGS.indexOf(m[3].toUpperCase());
     // reports et notes : entre crochets ou parenthèses (« [1TTL] », « (1MG) (SSR 3/3) »), ou jetons de report sans crochets
-    const mcs = [];
-    const rest = m[4].replace(/\[([^\]]*)\]|\(([^)]*)\)/g, (x, b1, b2) => { const t = (b1 !== undefined ? b1 : b2).trim(); if (t) mcs.push(t); return " "; });
+    const mcs = []; let accP, hand = "";
+    const rest = m[4].replace(/\[([^\]]*)\]|\(([^)]*)\)/g, (x, b1, b2) => {
+      const t = (b1 !== undefined ? b1 : b2).trim(); let q;
+      if (!t || FORM_WORDS.test(t) || (b2 !== undefined && PILOT_WORDS.test(t))) return " ";
+      if ((q = /^(?:.*\bFG\b.*\b)?(left|right)(?:\s+side)?\b[\s,\d-]*$/i.exec(t))) { hand = q[1][0].toUpperCase(); return " "; }
+      if (b2 !== undefined && (q = /^([+-]?\d*\.?\d+)(?:[\s,]+(.*))?$/.exec(t))) { accP = q[1]; if (q[2] && !/^[0.\s-]*$/.test(q[2])) mcs.push(q[2].trim()); return " "; }
+      mcs.push(t); return " ";
+    });
     const toks = rest.split(/[\s,]+/).filter(Boolean);
     const d = { c: a.c, r: a.r, hex2: b ? { c: b.c, r: b.r } : null, head };
-    if (own && own[1].trim()) d.owner = own[1].trim();
+    if (own) d.owner = own;
+    if (hand) d.hand = hand;
     const nums = [];
     let invPitch = false;
     for (const t of toks) {
@@ -198,7 +219,7 @@
     if (nums.length < 2) return { id, err: "altitude and speed are needed (e.g. 9.4, 4.0)" };
     // nombres dans l'ordre : altitude, vitesse, report d'accel / decel ; un nombre signé est toujours le report
     const sgn = nums.findIndex(t => /^[+-]/.test(t)), plain = nums.filter((t, i) => i !== sgn);
-    const altT = plain[0], spT = plain[1], accT = sgn >= 0 ? nums[sgn] : plain[2];
+    const altT = plain[0], spT = plain[1], accT = accP !== undefined ? accP : sgn >= 0 ? nums[sgn] : plain[2];
     const altV = parseFloat(altT);
     if (!isFinite(altV) || altV < 0) return { id, err: "invalid altitude" };
     d.alt = altV >= 100 ? Math.round(altV / 100) * 100 : Math.round(altV * 10) * 100;   // « 9.4 » (milliers.centaines) ou « 9400 » (pieds)
@@ -220,9 +241,20 @@
   // Applique une ligne lue ; refusée (avion inchangé) si le pion est sur un côté d'hex sans lui être parallèle
   const applyParsed = (p, d) => {
     if (!sideHeadingOk(Object.assign({}, p, d))) return "on a hex side the counter must be parallel to the side (rule 2.7): line not applied";
+    d = Object.assign({}, d);
+    // joueur : celui de la partie est gardé si le nom entre parenthèses n'est pas un joueur connu (« (Pat) » = « Splat »)
+    if (!d.owner) delete d.owner;
+    else if (p.owner && !((state.mp && state.mp.players) || []).includes(d.owner)) delete d.owner;
+    if (d.hand) setHandSide(p, d.hand);
+    delete d.hand;
     Object.assign(p, d);
     return "";
   };
+  // arme à main (Nell : FG) : côté annoncé dans la ligne de position, si rien n'est encore choisi ou si le côté change
+  function setHandSide(p, side) {
+    const g = ((adcOf(p) || {}).guns || []).find(x => { const A = defArcOf(p, x); return A && A.sides; });
+    if (g && (hhSideOf(p, g) || {}).side !== side) hhSwitch(p, g, side);
+  }
   function applyLines(text) {
     const done = [], errs = [];
     text.split(/\n+/).map(s => s.trim()).filter(s => s && !/^[A-Za-z ]+:?$/.test(s)).forEach(line => {   // titres « Moved: », « UP: » ignorés

@@ -536,9 +536,9 @@
   const vTxt = n => n === 0 ? "A/C" : (isFinite(n) ? (Math.abs(n) === 0.5 ? "(1/2)" : Math.abs(n)) : "U") + (n > 0 ? "+" : "−");
   //  côté d'une arme à main : p.hhSide[g] = { side: "L" | "R", ready: tour où elle peut de nouveau tirer }
   const hhSideOf = (p, g) => (p.hhSide || {})[g.id] || null;
-  function hhSwitch(p, g) {
+  function hhSwitch(p, g, want) {
     const A = defArcOf(p, g), cur = hhSideOf(p, g); if (!A || !A.sides) return;
-    const side = cur ? (cur.side === "L" ? "R" : "L") : "R";
+    const side = want || (cur ? (cur.side === "L" ? "R" : "L") : "R");
     p.hhSide = Object.assign({}, p.hhSide, { [g.id]: { side, ready: cur ? state.turn + (A.swap || 0) : 0 } });
   }
   //  membre d'équipage de l'arme (gunnerIdx) hors de combat ?
