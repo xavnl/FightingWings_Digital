@@ -5,6 +5,8 @@
   view.prepend(renderer.domElement);
   const scene = new THREE.Scene();
   scene.background = new THREE.Color("#dfe8ee");
+  // Tout ce qui est sur la carte est dans « world » : la vue « Level » (06) le fait tourner pour mettre l'avion sélectionné à plat au centre
+  const world = new THREE.Group(); world.matrixAutoUpdate = false; scene.add(world);
   const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 3000);
   const controls = new THREE.OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true; controls.maxPolarAngle = Math.PI / 2 - 0.03; controls.minDistance = 3; controls.maxDistance = 600;
@@ -69,13 +71,13 @@
     requestBoard(id);
     return texCache["grid:" + id];
   }
-  const slab = new THREE.Mesh(new THREE.BoxGeometry(1, 0.3, 1), new THREE.MeshLambertMaterial({ color: 0x55606a })); scene.add(slab);
-  const compass = new THREE.Group(); scene.add(compass);
+  const slab = new THREE.Mesh(new THREE.BoxGeometry(1, 0.3, 1), new THREE.MeshLambertMaterial({ color: 0x55606a })); world.add(slab);
+  const compass = new THREE.Group(); world.add(compass);
   function buildMap() {
-    if (mapMesh) { mapMesh.geometry.dispose(); mapMat.dispose(); scene.remove(mapMesh); }
+    if (mapMesh) { mapMesh.geometry.dispose(); mapMat.dispose(); world.remove(mapMesh); }
     mapMat = new THREE.MeshBasicMaterial({ map: boardTexture(state.scen.board) });
     mapMesh = new THREE.Mesh(new THREE.PlaneGeometry(MAP_W, MAP_H), mapMat);
-    mapMesh.rotation.x = -Math.PI / 2; scene.add(mapMesh);
+    mapMesh.rotation.x = -Math.PI / 2; world.add(mapMesh);
     slab.scale.set(MAP_W + 0.4, 1, MAP_H + 0.4); slab.position.y = -0.155;
     buildCompass();
   }
@@ -166,32 +168,33 @@
   const pickables = [];
   function buildPlane(p) {
     const col = new THREE.Color(SIDES[p.side].color), mat = new THREE.MeshLambertMaterial({ color: col });
-    const root = new THREE.Group(), body = new THREE.Group(); root.add(body); scene.add(root);
+    const root = new THREE.Group(), body = new THREE.Group(); root.add(body); world.add(root);
     const model = modelOf(p), tex = model && model.startsWith("ctr:") ? ctrTex[p.ctr] : null, bx = model && model.startsWith("box:") ? p.adc : null;
-    let ow = 1.75, oh = 0.45, ol = 1.6, nose = 0.7;
+    let ow = 1.75, oh = 0.45, ol = 1.6;
     if (bx) {
       const [L, S, H] = boxData[bx].dims, k = BOX_LEN / L;
       const m = new THREE.Mesh(new THREE.BoxGeometry(S * k, H * k, BOX_LEN), matsOf(bx));
       m.userData.plane = p; pickables.push(m); body.add(m);
       const edge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(S * k, H * k, BOX_LEN)), new THREE.LineBasicMaterial({ color: col }));
       body.add(edge);                                                         // arêtes de la couleur du camp
-      ow = S * k * 1.08; oh = H * k * 1.2; ol = BOX_LEN * 1.06; nose = BOX_LEN / 2;
+      ow = S * k * 1.08; oh = H * k * 1.2; ol = BOX_LEN * 1.06;
     } else if (tex) {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(CTR_SIZE, CTR_SIZE), new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.1, side: THREE.DoubleSide }));
       m.rotation.x = -Math.PI / 2; m.userData.plane = p; pickables.push(m); body.add(m);
       const edge = new THREE.Mesh(new THREE.RingGeometry(CTR_SIZE * 0.49, CTR_SIZE * 0.55, 4, 1), new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide }));
       edge.rotation.x = -Math.PI / 2; edge.position.y = -0.01; body.add(edge);       // liseré du camp autour du losange
-      ow = CTR_SIZE * 0.8; oh = 0.2; ol = CTR_SIZE * 0.8; nose = CTR_SIZE * 0.55;
+      ow = CTR_SIZE * 0.8; oh = 0.2; ol = CTR_SIZE * 0.8;
     } else {
       const parts = [[0.24, 0.22, 1.4, 0, 0, 0], [1.6, 0.05, 0.36, 0, 0, -0.12], [0.62, 0.04, 0.2, 0, 0, 0.6], [0.04, 0.3, 0.24, 0, 0.15, 0.6]];
       parts.forEach(([w, h, d, x, y, z]) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.userData.plane = p; pickables.push(m); body.add(m); });
       const canopy = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.1, 0.3), new THREE.MeshLambertMaterial({ color: 0xc98316 })); canopy.position.set(0, 0.15, -0.2); body.add(canopy);
     }
-    body.add(new THREE.ArrowHelper(new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 0.05, -nose), 0.6, col, 0.2, 0.13));
     const outline = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(ow, oh, ol)), new THREE.LineBasicMaterial({ color: 0xc98316 }));
     if (tex) outline.rotation.y = Math.PI / 4;
     body.add(outline);
-    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1, 8), mat);
+    // trait avion → hex (pas un tube épais : juste un repère visuel, comme Warbirds Digital)
+    const rod = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 1, 0)]),
+      new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: 0.45 }));
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.72, 0.9, 6, 1), new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide }));
     ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02;
     const bar = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.16), new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide }));
@@ -205,7 +208,7 @@
     p.obj = { root, body, rod, ring, barPivot, trackPivot, outline, label, model };
   }
   function destroyPlane(p) {
-    scene.remove(p.obj.root);
+    world.remove(p.obj.root);
     p.obj.root.traverse(o => { const i = pickables.indexOf(o); if (i >= 0) pickables.splice(i, 1); if (o.geometry) o.geometry.dispose(); });
   }
   const planeY = p => Math.max(0, p.alt - state.scen.base) * ftUnit + 0.6;
@@ -221,7 +224,7 @@
     root.position.set(pos.x, 0, pos.z);
     body.rotation.set(rad(PITCH_DEG[p.pitch + 3]), -rad(s), -rad(BANK_DEG[norm6(p.bank)]), "YXZ");   // cap, puis pitch, puis bank (droite = aile droite en bas)
     body.position.y = y;
-    rod.scale.y = y; rod.position.y = y / 2;
+    rod.scale.y = Math.max(y, 0.01);
     ring.visible = !p.hex2; barPivot.visible = !!p.hex2;
     if (p.hex2) barPivot.rotation.y = -rad(dirBetween(p, p.hex2));            // trait le long du côté d'hex
     trackPivot.visible = Math.abs(p.pitch) !== 3; trackPivot.rotation.y = rad(90 - s);
@@ -231,7 +234,7 @@
     outline.visible = p === selected;
   }
   // ---- trajet prévu du tour (onglet Maneuver) : dans l'air, un point par FP, trait vers le sol et flèche du cap à la fin ----
-  const trackGroup = new THREE.Group(); scene.add(trackGroup);
+  const trackGroup = new THREE.Group(); world.add(trackGroup);
   const altY = alt => Math.max(0, alt - state.scen.base) * ftUnit + 0.6;
   const clearGroup = g => g.children.slice().forEach(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); g.remove(o); });
   function drawTrack(track, color) {
@@ -249,7 +252,7 @@
     trackGroup.children[trackGroup.children.length - 1].computeLineDistances();
   }
   // ---- traces des 3 derniers tours joués (p.trail, « Apply end of turn ») : tube dans l'air, plus pâle quand le tour est ancien ----
-  const trailGroup = new THREE.Group(); scene.add(trailGroup);
+  const trailGroup = new THREE.Group(); world.add(trailGroup);
   function drawTrails() {
     clearGroup(trailGroup);
     state.planes.forEach(p => {

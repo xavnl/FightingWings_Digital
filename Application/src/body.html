@@ -5,6 +5,21 @@
       <button id="cam3d" type="button">3D view</button>
       <button id="camTop" type="button">Top</button>
       <button id="camFollow" type="button">Center</button>
+      <button id="camLevel" type="button" aria-pressed="false" title="Level view: the whole map turns around the selected aircraft, which stays level in the middle, nose away from you. Drag to look around it freely. Selecting another aircraft levels the view on it. The Compass button sets what is drawn around it: wing plane (H) and vertical plane (V) discs with their arcs, map, labels (true 3D geometry).">Level</button>
+      <button id="camLevel3d" type="button" aria-expanded="false" aria-controls="lv3dPanel" title="Level view settings: H and V discs, map, labels" hidden>Compass ▾</button>
+      <div id="lv3dPanel" class="lv3d" role="group" aria-label="Compass" hidden>
+        <label>Disc H <select id="lv3dH" title="Wing plane of the selected aircraft: off, plain (disc, nose and wing axes) or with the horizontal arcs (0, R30 … 180 … L30)">
+          <option value="off">off</option><option value="plain">plain</option><option value="arcs">arcs</option></select></label>
+        <label>Disc V <select id="lv3dV" title="Vertical plane of the selected aircraft (nose and top): off, plain or with the vertical arcs (0, 30C … 90C … 180 … 30D)">
+          <option value="off">off</option><option value="plain">plain</option><option value="arcs">arcs</option></select></label>
+        <label id="lv3dOnL" hidden>on <select id="lv3dOn" title="Disc V turned around the nose–tail axis of the selected aircraft until it passes through this aircraft (true 3D)">
+          <option value="">nose / top</option></select></label>
+        <span id="lv3dTilt" class="lv3dtilt"></span>
+        <label>Map <select id="lv3dMap" title="Map in the Level view: faint or off to see the aircraft behind it">
+          <option value="solid">solid</option><option value="faint">faint</option><option value="off">off</option></select></label>
+        <label>Labels <select id="lv3dLab" title="Aircraft labels (name/altitude/speed) in the Level view">
+          <option value="on">on</option><option value="small">small</option><option value="off">off</option></select></label>
+      </div>
       <select id="camModel" aria-label="Aircraft models" title="Aircraft shown as Minibox (from the data card drawings) or as Vassal counters">
         <option value="box">Models: Minibox</option><option value="counter">Models: counters</option>
       </select>
