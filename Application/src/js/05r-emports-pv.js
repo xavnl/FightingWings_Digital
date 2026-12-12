@@ -9,6 +9,7 @@
     if (p.status) why.push("out of play");
     if (isInv(p.bank)) why.push("inverted attitude at the end of the move");
     if (mvt && mvt.ng) why.push("negative-G this turn");
+    if (parseCarry(p.mcarry).hh && p.moved === state.turn) why.push("hammerhead declared this turn (7.0)");
     if ((state.shots || []).some(s => s.turn === state.turn && s.sh === p.id && s.jett)) why.push("already jettisoned this turn");
     return why;
   }

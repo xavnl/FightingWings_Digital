@@ -72,6 +72,7 @@
         head: ((Math.round(+p.head || 0) % 12) + 12) % 12, alt: Math.max(0, Math.round((+p.alt || 0) / 100) * 100),
         speed: Math.max(0, Math.round((+p.speed || 0) * 2) / 2), half: !!p.half, acc: Math.round((+p.acc || 0) * 2) / 2,
         pitch: clamp(Math.round(+p.pitch || 0), -3, 3), bank: norm6(p.bank), mcarry: String(p.mcarry || ""), load: LOADS.includes(p.load) ? p.load : "",
+        flaps: p.flaps === "mvr" ? "mvr" : "",   // volets de manœuvre déployés en fin de tour précédent (5.8.1, 05d/05e)
         pq: PQ.includes(p.pq) ? p.pq : "Regular", ace: !!p.ace, hero: !!p.hero, crack: clamp(Math.round(+p.crack || 0), 0, 2),
         notes: String(p.notes || ""), var: !!p.var,                   // var : valeurs entre parenthèses de la fiche (variante des notes)
         mv: p.mv && typeof p.mv === "object" && Array.isArray(p.mv.lines) ? p.mv : null,   // plan du tour (05d, 05e)
@@ -106,6 +107,7 @@
     out.nextTails = g.nextTails && typeof g.nextTails === "object" && g.nextTails.tails ? g.nextTails : null;   // tailing déclaré en fin de mouvement (8.1.1, 05g)
     out.shots = Array.isArray(g.shots) ? g.shots.filter(s => s && s.text) : [];       // tirs (05p)
     out.checks = Array.isArray(g.checks) ? g.checks.filter(s => s && s.text) : [];    // feux, collisions de fin de tour
+    out.dz = Array.isArray(g.dz) ? g.dz.filter(x => x && x.a && x.b) : [];            // zones de danger du head-on (10.3, 05p)
     out.mp = g.mp && typeof g.mp === "object" ? g.mp : null;                         // multijoueur (05h-mp.js)
     out.seq = Math.round(+g.seq || 0);                                                // ordre d'arrivée des mouvements (7.1.5)
     out.adcLib = adcLib;
@@ -117,7 +119,7 @@
   if (!state) state = cleanGame(clone(window.TWD_START || DEFAULT));
   setBoard(state.scen.board);
   let selected = state.planes.find(p => p.id === state.sel) || state.planes[0];
-  const gameData = () => ({ v: 1, turn: state.turn, scen: state.scen, sel: selected.id, dice: state.dice || [], init: state.init || null, boost: state.boost || {}, nextTails: state.nextTails || null, shots: state.shots || [], checks: state.checks || [], seq: state.seq || 0, mp: state.mp || null, adcLib: state.adcLib || [],
+  const gameData = () => ({ v: 1, turn: state.turn, scen: state.scen, sel: selected.id, dice: state.dice || [], init: state.init || null, boost: state.boost || {}, nextTails: state.nextTails || null, shots: state.shots || [], checks: state.checks || [], dz: state.dz || [], seq: state.seq || 0, mp: state.mp || null, adcLib: state.adcLib || [],
     planes: state.planes.map(p => { const q = Object.assign({}, p); delete q.obj; return q; }) });
   function save() { try { localStorage.setItem(GAME_KEY, JSON.stringify(gameData())); } catch (e) {} }
 

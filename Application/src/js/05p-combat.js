@@ -160,6 +160,7 @@
     if (tg.status && tg.killedTurn !== state.turn) S.errs.push(callsign(tg) + " is out of play");
     if (mvt && mvt.et) S.errs.push("ET rate used this turn: no gun fire (5.2)");
     if (mvt && mvt.ooc) S.errs.push("stalled, spinning or in compressibility: no attacks (4.5, 4.7)");
+    if (parseCarry(sh.mcarry).hh && sh.moved === state.turn) S.errs.push("hammerhead declared this turn: no gun fire or stores (7.0)");
     if (I.fixed && I.fixed[sh.id]) S.errs.push("started the turn in fixed formation: no fixed gun fire (8.5.1)");
     if (I.unsighted && I.unsighted[tg.id]) S.errs.push(callsign(tg) + " started the turn unsighted: no attack (8.1.2)");
     if ((sh.crew || [])[0] === "KIA" || (sh.crew || [])[0] === "OUT") S.errs.push("pilot out of action");
@@ -471,6 +472,9 @@
     if (S.detNeed) {
       const d = dieRoll(100, "head-on pilot determination", sh), r = d + S.detMods;
       L.push("Head-on determination: % " + pad2(d) + modTxt(S.detMods) + " = " + r + (r <= S.detNeed ? " ≤ " + S.detNeed + ": fires" : " > " + S.detNeed + ": the pilot aborts the shot"));
+      // zone de danger (10.3) : activée dès la déclaration dans le CRR, que le tir parte ou non ; une seule tentative de collision
+      //  (voir endChecks), expire sinon au tour suivant si jamais déclenchée (simplification : pas la géométrie exacte des lignes 3:00/9:00)
+      state.dz = (state.dz || []).concat({ a: sh.id, b: tg.id, turn: state.turn, inside: S.inside, pq: sh.pq, hero: !!(sh.hero || sh.ace) });
       if (r > S.detNeed) { const rec = { turn: state.turn, sh: sh.id, tg: tg.id, text: L.join("\n"), range: S.range, tail: !!opt.tail, ts: false, aborted: true }; logShot(sh, rec); return rec; }
     }
     const R = rollLH(sh, "gun attack % vs " + callsign(tg)), fin = R.base + S.mod;
@@ -689,6 +693,16 @@
       const p = state.planes.find(q => q.id === s.sh), t = state.planes.find(q => q.id === s.tg);
       if (p && !p.status && t) out.push({ kind: "shot0", p, pool: [t], why: "range 0 attack on " + callsign(t) });
     });
+    // zones de danger du head-on (10.3) : collision si l'un entre dans 1 hex / ± 300 ft de l'autre pendant le mouvement qui suit la
+    //  déclaration ; expire au tour suivant si jamais déclenchée (simplifié, voir fire()) ; la zone n'est retirée qu'à sa résolution
+    //  (doCheck), pas ici (endChecks est appelée à chaque rendu, juste pour lister les contrôles encore à faire) — seul le nettoyage
+    //  des zones trop vieilles (plus aucune chance d'être déclenchées) est fait ici, sans effet sur celles encore actives
+    state.dz = (state.dz || []).filter(z => state.turn <= z.turn + 1);
+    state.dz.forEach(z => {
+      const p = state.planes.find(q => q.id === z.a), t = state.planes.find(q => q.id === z.b);
+      if (!p || !t || p.status || t.status) return;
+      if (rangeHex(p, t) <= 1 && Math.abs(p.alt - t.alt) <= 300.01) out.push({ kind: "dz", p, pool: [t], why: "head-on danger zone (10.3)", dz: z });
+    });
     return out;
   }
   function collideDamage(p, q, L) {
@@ -737,6 +751,16 @@
       if (b !== null && Math.abs(b) > 90.01) M.push([-5, "entered from aft of the 3 / 9 line"]);
       else if (b !== null && t0) M.push([Math.round(combSpeed(deflection(p, t0).fin, p.speed, t0.speed)), "entered from the front: combined speed"]);
       if (pool.length && pool.every(q => p.speed < q.speed)) M.push([-5, "slower than all others"]);
+      if (c.kind === "dz" && t0) {
+        // modificateurs propres à la zone de danger du head-on (10.3, Combat Tables page 1)
+        const crrM = [0, 5, 10, 20, 30][Math.min(5, c.dz.inside) - 1]; if (crrM) M.push([crrM, "head-on shot CRR range"]);
+        const turning = q => q.bank !== 0 && q.bank !== 3;
+        if (turning(p)) M.push([-5, callsign(p) + " turning"]); if (turning(t0)) M.push([-5, callsign(t0) + " turning"]);
+        const firedAt = (x, y) => (state.shots || []).some(s => s.turn === state.turn && s.sh === x.id && s.tg === y.id && !s.def && !s.jett && !s.aborted);
+        if (!firedAt(p, t0)) M.push([-5, callsign(p) + " did not fire fixed guns at " + callsign(t0)]);
+        if (!firedAt(t0, p)) M.push([-5, callsign(t0) + " did not fire fixed guns at " + callsign(p)]);
+        const ipq = { Recruit: 10, Green: 5, Veteran: -5 }[c.dz.pq] || 0; if (ipq || c.dz.hero) M.push([ipq + (c.dz.hero ? -5 : 0), "instigating pilot quality"]);
+      }
       const m = M.reduce((t, x) => t + x[0], 0), d = dieRoll(100, "collision check", p), r = d + m;
       L.push(callsign(p) + " collision check (" + c.why + "): % " + pad2(d % 100) + (M.length ? " " + M.map(x => (x[0] > 0 ? "+" : "") + x[0] + " " + x[1]).join(", ") : "") + " = " + r + (r >= 85 ? " ≥ 85: collision" : ": no collision"));
       if (r >= 85 && pool.length) {
@@ -744,6 +768,8 @@
         L.push("  → collides with " + callsign(v));
         collideDamage(p, v, L);
       }
+      // la zone de danger ne donne droit qu'à une tentative : retirée dès qu'elle est contrôlée, collision ou non (10.3)
+      if (c.kind === "dz") state.dz = (state.dz || []).filter(z => z !== c.dz);
     }
     state.checks = (state.checks || []).concat({ turn: state.turn, key: c.kind + ":" + p.id + ":" + (c.f || c.why), text: L.join("\n") });
   }

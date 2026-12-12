@@ -101,6 +101,12 @@
   const signedAlt = ft => (ft < 0 ? "-" : "+") + (Math.abs(ft) / 1000).toFixed(1);
   const num = v => Number.isInteger(v) ? String(v) : fmt1(v);                       // « 4 » plutôt que « 4.0 » dans les formules
   const flipBank = b => ({ 0: 3, 3: 0, 1: 2, 2: 1, "-1": -2, "-2": -1 })[norm6(b)];   // reversal (6.4.1) : LB ↔ IL, RB ↔ IR, LV ↔ IV
+  // ---- volets de manœuvre (5.8.1) : réduisent la vitesse mini des virages de 0.5 (pas en vol NG, 6.5) ; +1 decel tant
+  //  qu'ils sont sortis ou qu'ils rentrent ce tour (5.8.1, Play Aids) ; pas d'effet le tour même où ils sortent (déclarés en
+  //  début de mouvement comme la puissance ; détection par le texte de la fiche, Gladiator Mk.II exclu : « only … landing »)
+  const hasFlaps = p => { const n = (adcOf(p) || {}).notes || ""; return /flap/i.test(n) && !/only\s+have\s+up\s+or\s+landing|no\s+maneuver\s+setting/i.test(n); };
+  const flapsDown = p => !!(p.mv && p.mv.flaps);
+  const flapsBenefit = p => flapsDown(p) && p.flaps === "mvr";
   const noFI = p => /No\s*F\.?\s*I/i.test((adcOf(p) || {}).engine || "");
   const engCount = p => { const m = /^(One|Two|Three|Four|Six)\b/i.exec((adcOf(p) || {}).engine || ""); return m ? ({ one: 1, two: 2, three: 3, four: 4, six: 6 })[m[1].toLowerCase()] : 1; };
   const crewOf = p => Math.max(1, String((adcOf(p) || {}).crew || "Pilot").split(/,|\band\b/).filter(x => x.trim()).length);
@@ -202,7 +208,7 @@
   // vitesse mini d'un rythme (4.4, 5.2) ; NG : celle du rythme au-dessus (sinon le plus haut listé + 1.0, 6.5) ; Free et EZ : toujours
   function rateMin(p, band, rate, ng) {
     if (rate === "Free" || (rate === "EZ" && !ng)) return 0;
-    if (!ng) return perfVal(p, band, rate);
+    if (!ng) { const v = perfVal(p, band, rate); return v === null ? null : Math.max(0, v - (flapsBenefit(p) ? 0.5 : 0)); }
     const i = RATES.indexOf(rate), up = RATES[i + 1], v = up ? perfVal(p, band, up) : null;
     if (v !== null) return v;
     const hi = RATES.slice(1).reverse().map(r => perfVal(p, band, r)).find(x => x !== null);
@@ -238,9 +244,10 @@
   // ---- reports écrits entre crochets dans la ligne de position (p.mcarry) ----
   //  virage « 2HTR » (FPs, rythme, sens ; « 2NHTR » = virage NG, 5.9), roulis « 1RL » / « 1SRL » (snap), slip « 3SSR », skid « 3SKL »,
   //  skidding turn « 3STL » ; vrille « SPIN2L » ; idle forcé « IDLE » (4.3.1) ; tours d'effets NG « NG2 » (3.6) ; tours de piqué
-  //  dangereux « DD1 » (4.7) ; compressibilité « COMP1 » (4.7) ; black / red out « GLOC3 » (5.7) ; le reste (« MF », « SD ») est gardé.
+  //  dangereux « DD1 » (4.7) ; compressibilité « COMP1 » (4.7) ; black / red out « GLOC3 » (5.7) ; hammerhead déclaré « HH »
+  //  (7.0, résolu au début du tour suivant) ; le reste (« MF », « SD ») est gardé.
   function parseCarry(t) {
-    const cs = { turn: null, roll: null, slip: null, spin: null, idle: false, ng: 0, dd: 0, comp: 0, gloc: 0, notes: [] };
+    const cs = { turn: null, roll: null, slip: null, spin: null, idle: false, ng: 0, dd: 0, comp: 0, gloc: 0, hh: false, notes: [] };
     String(t || "").replace(/\b(S[SKT])([LR])\s+(\d+)\s*\/\s*\d+/gi, "$3$1$2").split(/[\s,]+/).filter(Boolean).forEach(tok => {
       let m;
       if ((m = /^SPIN(\d+)([LR])$/i.exec(tok))) cs.spin = { n: +m[1], dir: m[2].toUpperCase() };
@@ -248,6 +255,7 @@
       else if ((m = /^(\d+)(S)?R([LR])$/i.exec(tok))) cs.roll = { fps: +m[1], snap: !!m[2], dir: m[3].toUpperCase() };
       else if ((m = /^(\d+)(SS|SK|ST)([LR])$/i.exec(tok))) cs.slip = { fps: +m[1], kind: { SS: "slip", SK: "skid", ST: "skidturn" }[m[2].toUpperCase()], side: m[3].toUpperCase() };
       else if (/^IDLE$/i.test(tok)) cs.idle = true;
+      else if (/^HH$/i.test(tok)) cs.hh = true;
       else if ((m = /^(NG|DD|COMP|GLOC)(\d+)$/i.exec(tok))) cs[m[1].toLowerCase()] = +m[2];
       else cs.notes.push(tok);
     });
@@ -262,6 +270,7 @@
     if (cs.roll) out.push(cs.roll.fps + (cs.roll.snap ? "S" : "") + "R" + cs.roll.dir);
     if (cs.slip) out.push(cs.slip.fps + SLIP_CODE[cs.slip.kind] + cs.slip.side);
     if (cs.idle) out.push("IDLE");
+    if (cs.hh) out.push("HH");
     ["ng", "dd", "comp", "gloc"].forEach(k => { if (cs[k]) out.push(k.toUpperCase() + cs[k]); });
     return out.concat(cs.notes || []).join(" ");
   }
@@ -377,6 +386,39 @@
         return R0;
       }
       return spinMove(p, R, ooc, cs);
+    }
+    // ---- hammerhead en cours (7.0) : jet de réussite au début du tour suivant la déclaration (mv.hhRoll, pas mv.ooc : le
+    //  décrochage en cascade d'un échec a besoin de mv.ooc intact) ; réussite → demi-tour, piqué vertical, bank au choix,
+    //  vitesse mini ajustée, vol normal ensuite (MC = 0, compte comme la transition) ; échec → vitesse mini − 0.5, inchangé
+    //  sinon, procédure de décrochage / vrille pour le tour (enchaîne sur le mécanisme existant via le mv.ooc normal) ----
+    if (cs.hh) {
+      if (mv.hhRoll) {
+        const r = mv.hhRoll, m0 = perfVal(p, band, "min") || 0;
+        if (r.success) {
+          const p0 = Object.assign({}, p, { pitch: -3, bank: r.bank, head: (p.head + 6) % 12, speed: m0, acc: 0, half: false, lastV: null,
+            mcarry: carryText({ notes: cs.notes, gloc: cs.gloc }), mv: Object.assign({}, mv, { trans: "keep" }) });
+          const R0 = simulate(p0);
+          R0.notes.unshift("Hammerhead: % " + r.d + modTxt(r.mod) + " = " + (r.d + r.mod) + " ≤ 60: success — facing reversed 180°, vertical dive, bank " + BANKS[r.bank] + ", speed " + fmt1(m0) + " (7.0)");
+          R0.hammerhead = "success";
+          return R0;
+        }
+        const m1 = Math.max(0, m0 - 0.5);
+        const p0 = Object.assign({}, p, { speed: m1, acc: 0, half: false, mcarry: carryText({ notes: cs.notes, gloc: cs.gloc }), mv: Object.assign({}, mv) });
+        const R0 = simulate(p0);
+        R0.notes.unshift("Hammerhead: % " + r.d + modTxt(r.mod) + " = " + (r.d + r.mod) + " > 60: failure — facing and attitude kept, speed " + fmt1(m1) + ", stall / spin procedure (7.0)");
+        R0.hammerhead = "failure";
+        return R0;
+      }
+      const m0 = perfVal(p, band, "min") || 0, pmil = powerMax(p, band, p.speed), pemer = powerMax(p, band, p.speed, true);
+      Object.assign(R, { s: p.speed, fps: 0, newHalf: p.half, power: 0, pmax: pmil, pemer: pemer !== pmil ? pemer : null, cruiseMax: pmil === null ? 0 : fvt(pmil, 1),
+        maxL: null, minS: m0, maxD: null, vLo: 0, vHi: 0, hTot: 0, vTot: 0, oc: 0, mc: 0, A: 0, D: 0, net: 0, dSpeed: 0, rem: 0, end: p.speed,
+        endPos: { c: p.c, r: p.r, hex2: p.hex2 }, endHead: p.head, endAlt: p.alt, endPitch: p.pitch, endBank: p.bank,
+        vChange: 0, carry: p.mcarry, powerTxt: "-", transTxt: "Hammerhead: select power and bank, then roll for success (7.0)",
+        hh: true, sPos: attOf(p.pitch, p.bank), sInv: isInv(p.bank) });
+      R.track.push({ c: p.c, r: p.r, hex2: p.hex2, alt: p.alt, head: p.head });
+      R.oocNeed = "hammerhead";
+      err("hammerhead: select power and bank, then roll for success before moving (7.0)");
+      return R;
     }
     // ---- A. puissance (4.1, 4.3.1) : Idle, Cruise (0 à 1/3 de la militaire), Military (> 1/3 à toute), Emergency (toute l'urgence) ----
     const idle = mv.power === "idle";
@@ -496,6 +538,8 @@
     if (p.pitch > 0 && a) addD(a.climbDecel * k2, "ca", "start attitude is a climb: ADC climb decel (4.2)");
     if (p.pitch < 0 && a) addA(a.diveAccel, "da", "start attitude is a dive: ADC dive accel (4.1)");
     if (+mv.brakes && /dive brakes/i.test((a && a.notes) || "")) addD(clamp(+mv.brakes, 5, 10), "db", "dive brakes (4.2)");
+    if (flapsDown(p)) addD(1 * k2, "fl", "wing flaps, maneuver setting: extended or transiting (5.8.1, Play Aids)");
+    else if (p.flaps === "mvr") addD(1 * k2, "fl", "wing flaps retracting from maneuver setting (5.8.1, Play Aids)");
 
     // ---- F. vol standard pur vertical (6.2) et MC (6.1.3) : changement imposé par l'attitude de DÉPART, appliqué au début ----
     const planV = mv.lines.reduce((t, L) => t + Math.max(0, Math.round(+L.v || 0)), 0), planH = mv.lines.reduce((t, L) => t + Math.max(0, Math.round(+L.h || 0)), 0);
@@ -891,6 +935,10 @@
       if (w.length) { R.fixViol = w; warn("fixed formation limits exceeded (" + w.join(", ") + "): out of formation this turn and the next" + (wingmenOf(p).length ? "; as a leader, his flight becomes a flexible formation for good" : "") + " (8.5.1)"); }
     }
     if (R.forfeit) R.notes.push("Accel past the max attainable speed " + fmt1(maxL) + " forfeit (" + num(R.forfeit) + "): no dive at the start or end of the move (4.4)");
+    // ---- hammerhead (7.0) : déclarable si le tour finit en montée verticale à la vitesse mini ajustée ± 0.5 ----
+    const hhMinS = perfVal(p, bandOf(R.endAlt), "min");
+    R.hhOk = !R.stall && !R.spin && !R.comp && !R.recovered && !R.crash && !R.destroyed && R.endPitch === 3 && hhMinS !== null && Math.abs(R.end - hhMinS) <= 0.5 + 1e-9 && !dmgOf(p).rudder;
+    if (R.hhOk && mv.hh) R.carry = (R.carry ? R.carry + " " : "") + "HH";
     return R;
   }
 

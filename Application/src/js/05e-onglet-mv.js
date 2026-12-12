@@ -79,7 +79,7 @@
         opt(o.id, (d === "pull" ? "Pull " : "Push ") + o.e.label + " → " + attLabel(o.endPos, invSide(o.endPos) || ((o.endPos === 3 || o.endPos === 9) && R.sInv !== !!o.e.rv)) + ": " + o.e.code + (o.ok ? "" : " — " + o.why), mv.trans, !o.ok && mv.trans !== o.id)).join("") + "</optgroup>");
     });
     $("mvPitch").innerHTML = tr.join("");
-    $("mvPitch").disabled = !!(R.stall || R.spin || R.comp || R.recovered);
+    $("mvPitch").disabled = !!(R.stall || R.spin || R.comp || R.recovered || R.hammerhead);
     // OC (6.1.3)
     const ocs = []; for (let v = R.ocUp || 0; v >= -(R.ocDn || 0); v -= 100) ocs.push(v);
     $("mvOc").innerHTML = ocs.map(v => opt(String(v), v ? (v > 0 ? "+" : "−") + Math.abs(v) + " ft" : "None", String(R.ocForced ? -(R.ocDn || 0) : (mv.oc || 0)))).join("");
@@ -92,6 +92,9 @@
     if (a && /dive brakes/i.test(a.notes || "")) ex.push('<label title="4.2: 5 to 10 decel, declared at the start of the move">Dive brakes <select data-x="brakes">' +
       [0, 5, 6, 7, 8, 9, 10].map(v => opt(String(v), v ? v + " decel" : "closed", String(mv.brakes || 0))).join("") + "</select></label>");
     if (cs.spin) ex.push('<label title="4.5.2">On spin recovery <select data-x="rec">' + opt("STD", "steep dive", mv.rec || "STD") + opt("VD", "vertical dive", mv.rec || "STD") + "</select></label>");
+    if (a && hasFlaps(p)) ex.push('<label title="5.8.1"><input type="checkbox" data-x="flaps"' + (mv.flaps ? " checked" : "") + '> Wing flaps, maneuver setting (−0.5 min turn speed from next turn if kept out; +1 decel while deployed or transiting)</label>');
+    if (cs.hh && !mv.hhRoll) ex.push('<label title="7.0">Hammerhead: bank on success <select data-x="hhBank">' + [0, 1, 2, 3, -2, -1].map(b => opt(String(b), BANKS[b], String(mv.hhBank === undefined ? 0 : mv.hhBank))).join("") + "</select></label>");
+    if (R.hhOk) ex.push('<label title="7.0"><input type="checkbox" data-x="hh"' + (mv.hh ? " checked" : "") + '> Declare Hammerhead at end of this move (vertical climb at adjusted min speed ± 0.5)</label>');
     $("mvExtra").innerHTML = ex.join(""); $("mvExtra").hidden = !ex.length;
     // lignes : refaites seulement si leur nombre ou leurs actions changent (sinon la saisie en cours garde le curseur)
     const sig = mv.lines.map(L => (L.act || "fly") + (L.rate || "")).join("|") + (isVertEnd(R) ? "v" : "");
@@ -102,7 +105,7 @@
       tr2.querySelectorAll("input[data-k]").forEach(inp => { if (document.activeElement !== inp) inp.value = L[inp.dataset.k] || 0; });
       tr2.querySelector("[data-txt]").innerHTML = x ? esc(x.note) + x.errs.map(e => '<span class="neg"><br>' + esc(e) + "</span>").join("") : "";
     });
-    const autoMove = !!(R.stall || R.spin || R.comp);
+    const autoMove = !!(R.stall || R.spin || R.comp || R.hh);
     $("mvNoLines").hidden = mv.lines.length > 0 || autoMove;
     // décrochage / vrille / piqué dangereux / compressibilité : jets au percentile, mouvement joué par la page
     const btn = (id, t) => '<button type="button" data-ooc="' + id + '">' + t + "</button>";
@@ -114,11 +117,13 @@
     if (R.ddNeed && !mv.dd) oo.push('<p class="warnline">Start speed above the adjusted safe dive speed: % dice' + esc(M(R.ddMods || [])) + " (≥ 95: destroyed, 4.7).</p>" + btn("dd", "Dangerous dive (%)"));
     if (R.compNeed && !mv.comp) oo.push('<p class="warnline">' + (R.compNeed === "recover" ? "Compressibility: recovery, % dice" : "Transonic above the max level speed: compressibility, % dice") + esc(M(R.compMods || [])) +
       (R.compNeed === "recover" ? " (≤ 50: recovered, 4.7)" : " (≥ 60: loss of control, 4.7)") + ".</p>" + btn("comp", "Compressibility (%)"));
+    if (R.oocNeed === "hammerhead" && !mv.hhRoll) oo.push('<p class="warnline">Hammerhead: choose power and a bank angle, then % dice' + esc(M(stallMods(p, mv, cs, false))) +
+      " (≤ 60: success — reverse facing, vertical dive, speed to adjusted min; > 60: failure — speed −0.5, stall / spin procedure, 7.0).</p>" + btn("hh", "Hammerhead check (%)"));
     $("mvOoc").innerHTML = oo.join("");
     $("mvLinesWrap").hidden = autoMove;
     $("mvAuto").hidden = !autoMove;
-    $("mvAuto").innerHTML = autoMove ? '<p class="note">' + (R.spin ? "Spin move: no FPs, the page turns and drops the aircraft (4.5.2)." : esc(R.transTxt || "") +
-      " — the page flies the move: max diving VFPs first, then HFPs; no turns, rolls or maneuvers.") + "</p>" + '<pre class="lines">' + esc(R.lines.map(x => x.note).join("\n")) + "</pre>" : "";
+    $("mvAuto").innerHTML = autoMove ? '<p class="note">' + (R.spin ? "Spin move: no FPs, the page turns and drops the aircraft (4.5.2)." : R.hh ? esc(R.transTxt || "") :
+      esc(R.transTxt || "") + " — the page flies the move: max diving VFPs first, then HFPs; no turns, rolls or maneuvers.") + "</p>" + '<pre class="lines">' + esc(R.lines.map(x => x.note).join("\n")) + "</pre>" : "";
     // messages, accel / decel
     $("mvMsgs").innerHTML = R.errs.map(e => '<p class="warnline">' + esc(e) + "</p>").join("") + R.warns.map(e => '<p class="note warn">' + esc(e) + "</p>").join("") +
       R.notes.map(e => '<p class="note">' + esc(e) + "</p>").join("");
@@ -137,7 +142,11 @@
   $("mvPitch").addEventListener("change", e => { planOf(selected).trans = e.target.value; mvChanged(); });
   $("mvOc").addEventListener("change", e => { planOf(selected).oc = +e.target.value; mvChanged(); });
   $("mvEndM").addEventListener("change", e => { const mv = planOf(selected); mv.freeH = e.target.value === "fh"; mv.end = mv.freeH ? "" : e.target.value; mvChanged(); });
-  $("mvExtra").addEventListener("change", e => { const k = e.target.dataset.x; if (!k) return; planOf(selected)[k] = k === "brakes" ? +e.target.value : e.target.value; mvChanged(); });
+  $("mvExtra").addEventListener("change", e => {
+    const k = e.target.dataset.x; if (!k) return;
+    planOf(selected)[k] = e.target.type === "checkbox" ? e.target.checked : (k === "brakes" || k === "hhBank" ? +e.target.value : e.target.value);
+    mvChanged();
+  });
   $("mvLines").addEventListener("input", e => {
     const tr = e.target.closest("tr[data-i]"), k = e.target.dataset.k; if (!tr || !k || e.target.tagName !== "INPUT") return;
     planOf(selected).lines[+tr.dataset.i][k] = Math.max(0, Math.round(+e.target.value || 0)); mvChanged();
@@ -169,7 +178,7 @@
     mv.lines.push({ h: Math.max(0, h), v: Math.max(0, v), act: "fly" }); mvChanged();
   });
   // « Clear » garde les jets déjà faits (décrochage, vrille, piqué dangereux, compressibilité)
-  $("mvClear").addEventListener("click", () => { const o = planOf(selected); selected.mv = Object.assign(defaultPlan(selected), { ooc: o.ooc, dd: o.dd, comp: o.comp, power: o.power, rec: o.rec }); mvChanged(); });
+  $("mvClear").addEventListener("click", () => { const o = planOf(selected); selected.mv = Object.assign(defaultPlan(selected), { ooc: o.ooc, dd: o.dd, comp: o.comp, power: o.power, rec: o.rec, hhRoll: o.hhRoll, hhBank: o.hhBank }); mvChanged(); });
   $("mvOoc").addEventListener("click", e => {
     const k = e.target.dataset.ooc, p = selected, mv = planOf(p), cs = parseCarry(p.mcarry); if (!k) return;
     const spinRolls = o => Object.assign(o, { fac: dieRoll(10, "spin facing changes (4.5.2)", p), fall: dieRoll(10, "spin altitude loss D5 (4.5.2)", p) });
@@ -190,13 +199,17 @@
       const R = lastR || simulate(p), d = dieRoll(100, cs.comp ? "compressibility recovery (4.7)" : "compressibility (4.7)", p), mod = modsSum(R.compMods || []);
       mv.comp = { d, mod, yes: cs.comp ? d + mod > 50 : d + mod >= 60 };
     }
+    if (k === "hh" && !mv.hhRoll) {
+      const d = dieRoll(100, "hammerhead (7.0)", p), mod = modsSum(stallMods(p, mv, cs, false));
+      mv.hhRoll = { d, mod, success: d + mod <= 60, bank: +(mv.hhBank === undefined ? 0 : mv.hhBank) };
+    }
     mvChanged();
   });
 
   // ---- fin du tour de l'avion : position, vitesse, reports ; contrôles d'overstress et de black / red out ; Log et trace ; Undo ----
-  const UNDO_KEYS = ["c", "r", "hex2", "head", "alt", "speed", "half", "acc", "pitch", "bank", "mcarry", "mv", "logs", "trail", "moved", "status", "crits", "mvT", "lastV", "fixOut", "form"];
+  const UNDO_KEYS = ["c", "r", "hex2", "head", "alt", "speed", "half", "acc", "pitch", "bank", "mcarry", "mv", "logs", "trail", "moved", "status", "crits", "mvT", "lastV", "fixOut", "form", "flaps"];
   function applyMove() {
-    const p = selected, R = simulate(p); if (R.errs.length || p.moved === state.turn || p.status) return;
+    const p = selected, mv = planOf(p), R = simulate(p); if (R.errs.length || p.moved === state.turn || p.status) return;
     p.undo = JSON.stringify(UNDO_KEYS.reduce((o, k) => (o[k] = p[k] === undefined ? null : p[k], o), {}));
     let text = logText(p, R), carry = R.carry;
     // overstress (5.6) : % ≥ 95 → D10 (−2 par longeron, +2 par queue déjà touchés) ≤ 7 longeron, ≥ 8 structure de queue
@@ -236,7 +249,7 @@
     // VFPs joués (exception VFP de la transition suivante, 6.1.4) ; pas d'exception après un reversal, un décrochage, une sortie de vrille ou une correction NG
     const noExc = (R.trans && R.trans.e.rv) || R.stall || R.recovered || R.fixNeed || R.spin;
     Object.assign(p, { c: R.endPos.c, r: R.endPos.r, hex2: R.endPos.hex2, head: R.endHead, alt: R.endAlt, speed: R.end, half: R.newHalf, acc: R.rem,
-      pitch: R.endPitch, bank: R.endBank, mcarry: carry, mv: null, moved: state.turn, lastV: noExc ? null : R.vTot });
+      pitch: R.endPitch, bank: R.endBank, mcarry: carry, mv: null, moved: state.turn, lastV: noExc ? null : R.vTot, flaps: mv.flaps ? "mvr" : "" });
     if (R.destroyed) p.status = "destroyed"; else if (R.crash) p.status = "crashed";
     // ce que le combat doit savoir du mouvement : un point par FP (cap, virage en cours), rythme le plus haut, snap rolls,
     //  slip / skid, ET, NG, arc de fin, rang d'arrivée (le dernier entré dans un hex est décalé en arrière)

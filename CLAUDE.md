@@ -53,8 +53,13 @@ Lot 7 — **Lecture de fiche ADC PDF dans le navigateur, FAIT (11/12/2026)**, vo
 Lot 8 — **Assignation automatique des fiches ADC par nom (« Select ADC folder ») et page construite vide de fiches ADC
 (comme les scénarios depuis le lot 6), FAIT (11/12/2026)**, voir « Assignation automatique des fiches ADC » plus bas.
 
-Suite possible (rien de décidé) : voir les « Pas fait » de chaque lot (hammerhead, volets, zone de danger du head-on, explosions,
-gros canons, roquettes, tir défensif des autres bombardiers, livret de scénarios pour les PV).
+Lot 9 — **Hammerhead, volets de manœuvre, zone de danger du head-on, FAIT (12/12/2026)**, voir « Hammerhead, volets, zone de
+danger du head-on » plus bas. Le tir défensif des autres bombardiers (demande initiale du même jour) n'ajoutait rien : le G3M2
+Nell de Vicious Bees avait déjà ses arcs complets depuis le 5/12/2026 (voir « Scénario Vicious Bees » plus bas) — à clarifier si
+l'utilisateur pensait à un autre avion.
+
+Suite possible (rien de décidé) : voir les « Pas fait » de chaque lot (explosions, gros canons, roquettes, tir défensif des
+bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
 
 ## Documents (dans le dossier du projet, jamais modifiés)
 
@@ -503,6 +508,62 @@ gros canons, roquettes, tir défensif des autres bombardiers, livret de scénari
 - Pas fait : fusionner à la main une fiche du dossier avec une fiche quasi identique déjà dans `state.adcLib` (l'utilisateur n'a
   pas demandé ce cas, jugé rare) ; une fiche du dossier reste typée « (read from PDF) » dans les listes déroulantes, comme au
   lot 7 ; pas de verrou chiffré (contrairement à Warbirds Digital) : sans PDF à donner, le joueur n'a simplement aucune fiche.
+
+## Hammerhead, volets, zone de danger du head-on (lot 9 ; src/js/05d-manoeuvre.js, 05e-onglet-mv.js, 05g-init.js, 05p-combat.js,
+05r-emports-pv.js, 03-partie.js, 12/12/2026)
+
+- Demande de l'utilisateur, après le lot 8 : « hammerhead, volets, zone de danger du head-on, tir défensif des autres
+  bombardiers ». Les trois premiers sont de nouvelles règles FW ; le quatrième n'ajoutait rien (voir plus haut, lot 9) — resté
+  sans réponse de l'utilisateur à ma clarification, considéré clos pour l'instant.
+- **Hammerhead (7.0)** : déclarable (case « Declare Hammerhead at end of this move », onglet Maneuver) seulement si le tour finit
+  en montée verticale (VC) à la vitesse mini ajustée ± 0.5 (`R.hhOk`, calculé en fin de `simulate()` sur les champs déjà
+  finalisés `R.endPitch` / `R.end` / `R.endAlt`, et sur l'absence de gouvernail détruit, 7.0). Carry « HH » (p.mcarry, comme
+  « NG2 », « SPIN2L »…) porté au tour suivant. Au tour suivant : puissance et bank au choix (bank « au succès », menu dédié),
+  puis jet % + modificateurs du décrochage (même table que 4.5, `stallMods`) ≤ 60 = réussite (demi-tour, piqué vertical, bank
+  choisi, vitesse mini ajustée, MC = 0, vol normal ensuite — compte comme la transition du tour) ; > 60 = échec (cap et
+  attitude inchangés, vitesse mini − 0.5, procédure de décrochage / vrille pour le tour). Champ dédié `mv.hhRoll` (PAS `mv.ooc`,
+  déjà utilisé par le décrochage / la vrille) : un échec enchaîne sur le mécanisme de décrochage EXISTANT sans aucune
+  modification de son code, puisque `mv.ooc` reste intact pour lui (vérifié par test direct, succès ET échec, voir plus bas).
+  Interdits pendant le tour de déclaration (7.0) : tir aux armes fixes, tir défensif (non traité, l'avion n'est pas tireur
+  principal visé) et largage de bombes (`shotOf` dans 05p-combat.js, `jettWhy` dans 05r-emports-pv.js). Initiative (8.1) : un
+  Hammerhead en cours de résolution est classe « U » (`isOoc`, 05g-init.js), comme décrochage / vrille / compressibilité.
+- **Volets de manœuvre (5.8.1)** : réduisent de 0.5 la vitesse mini des virages (rateMin, PAS la vitesse mini de palier) — mais
+  SEULEMENT à partir du tour qui suit leur sortie (« the benefits... are not received on the turn of transit »), et jamais en
+  vol NG (6.5, exclu explicitement de `rateMin`). + 1 decel tant qu'ils sont sortis OU qu'ils rentrent ce tour (5.8.1, résumé des
+  Play Aids). Détection par le texte de la fiche (`hasFlaps`, pas de champ structuré dans les fiches FW) : avion ayant « flap »
+  dans ses notes, sauf exclusion explicite (« only have up or landing setting », Gladiator Mk.II — testé, n'a pas le bénéfice).
+  Persisté sur l'avion (`p.flaps`: "" ou "mvr", 03-partie.js, 05e `applyMove`) pour que le bénéfice du tour suivant dépende bien
+  de l'état réel en fin de tour précédent. Pas fait : survitesse des volets (dégâts si au-delà de la limite ADC ou de la vitesse
+  maxi de palier) — jugé disproportionné pour l'usage de l'utilisateur, à signaler si besoin plus tard.
+- **Zone de danger du head-on (10.3)** : un tir frontal déclenché DANS le CRR (Collision Risk Range, déjà calculé, `S.crr` /
+  `S.inside` / `S.detNeed`) active une zone de danger entre les deux avions, QUE LE TIR PARTE OU NON (`state.dz`, créée dans
+  `fire()` juste après le jet de détermination). Si l'un des deux entre ensuite dans 1 hex / ± 300 ft de l'autre (contrôlé à
+  chaque fin de tour, `endChecks()`, pendant le tour de déclaration ou le suivant), un contrôle de collision (3.3) est ajouté
+  à la liste de l'onglet Combat, avec des modificateurs propres à la règle 10.3 en plus des modificateurs génériques déjà
+  codés (taille, pilote, avant / arrière, plus lent) : « CRR range » selon le nombre de hexes dans le CRR à la déclaration
+  (0 / +5 / +10 / +20 / +30), − 5 par avion en virage (bank ≠ LV / IV, approximation : la règle ne distingue pas le sens),
+  − 5 par avion n'ayant pas tiré aux armes fixes sur l'autre CE TOUR, et la qualité du pilote qui a DÉCLARÉ le tir frontal
+  (`dz.pq` / `dz.hero`, mémorisée à la création, séparée du modificateur générique de l'avion contrôlé). Une zone ne donne
+  droit qu'à UNE tentative de contrôle (retirée de `state.dz` dès qu'elle est contrôlée, collision ou non, dans `doCheck()` —
+  PAS dans `endChecks()`, appelée à chaque rendu de l'onglet : la retirer dès qu'elle apparaît dans la liste l'aurait fait
+  disparaître avant que le joueur ait pu cliquer) ; sinon elle expire simplement au tour suivant sans avoir servi.
+  **Simplification délibérée** : la règle dit que la zone disparaît aussi dès que les deux avions ont dépassé leurs lignes
+  3:00 / 9:00 respectives — pas réimplémenté (géométrie jugée trop complexe pour le bénéfice), remplacé par l'expiration au
+  tour suivant ci-dessus. `state.dz` persisté (cleanGame / gameData, 03-partie.js) comme `state.shots` / `state.checks`.
+- Vérifié (12/12/2026, navigateur réel, par appel direct des fonctions exposées `window.__twd.simulate / shotOf / fire /
+  endChecks / doCheck`, un avion F4U-1D avec sa vraie fiche injectée) : volets — pas de bénéfice le tour de sortie (TT min
+  resté à 3.0 à 2.5 kt), bénéfice dès le tour suivant si redéclarés (TT min descendu à 2.5, testé en comparant un virage à
+  2.5 kt accepté avec le bénéfice et refusé sans), + 1 decel affiché correctement, persistance `p.flaps` après Apply ; un bug
+  trouvé et corrigé en le testant (`applyMove()` utilisait une variable `mv` jamais déclarée → ReferenceError, le tour ne
+  s'appliquait jamais : corrigé en ajoutant `const mv = planOf(p)`). Hammerhead — avion en attente (`oocNeed: "hammerhead"`,
+  erreur si on tente de voler), succès (demi-tour, piqué vertical, vitesse mini), échec (vitesse mini − 0.5, enchaîne sur
+  `oocNeed: "stall"` sans aucune modification du mécanisme de décrochage existant). Zone de danger — tir frontal dans le CRR
+  (3 hexes dedans, seuil 70) créant la zone, PAS de candidat de collision tant que la portée réelle reste > 1 hex, candidat
+  apparu dès que les deux avions sont ramenés à 1 hex d'écart (même après plusieurs appels de `endChecks()`, la zone n'est pas
+  perdue avant d'être contrôlée), modificateurs CRR range / virage / tir non rendu / qualité du pilote déclarant tous vérifiés
+  séparément (0 et +10 pour le CRR range selon les hexes dedans, − 5 par avion en virage, − 5 par avion n'ayant pas tiré,
+  − 10 pour un pilote vétéran + héros), zone retirée après un seul contrôle (collision ou pas). `window.__twdErrors` vide dans
+  tous les cas, aucune nouvelle erreur console après le correctif d'`applyMove()`.
 
 ## Étiquettes des avions en 3D (barre caméra, 11/12/2026)
 

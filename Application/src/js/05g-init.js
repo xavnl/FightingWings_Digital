@@ -27,7 +27,7 @@
   const enemies = (p, q) => p.side !== q.side;
   const minSpeedOf = p => perfVal(p, bandOf(p.alt), "min");
   // hors de contrôle (classe U, 8.1) : en vrille, décroché, en compressibilité
-  const isOoc = p => { const cs = parseCarry(p.mcarry); return !!cs.spin || !!cs.comp || (minSpeedOf(p) !== null && p.speed < minSpeedOf(p)); };
+  const isOoc = p => { const cs = parseCarry(p.mcarry); return !!cs.spin || !!cs.comp || !!cs.hh || (minSpeedOf(p) !== null && p.speed < minSpeedOf(p)); };
   const isSpinning = p => !!parseCarry(p.mcarry).spin;
   // classe d'agilité de la fiche (8.1) : « LD » = L (bombardier en piqué), « MF » = M (chasseur), « SH » = H
   const cardCls = p => ((adcOf(p) && adcOf(p).cls) || "F").toUpperCase();
