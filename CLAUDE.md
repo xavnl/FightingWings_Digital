@@ -752,6 +752,24 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
   partie Vicious Bees en cours) ; fiche Hawk 75A-3 du bac à sable non committée nulle part (seulement dans le `localStorage`
   de ce port, hors du dépôt). `window.__twdErrors` vide dans tous les cas testés.
 
+## Roulis étalé sur plusieurs lignes, texte collé (lot 13 ; src/js/05t-check-move.js, 05d, 05e, 12/12/2026)
+
+- Convention d'écriture de l'utilisateur : une manœuvre de plusieurs FPs tient sur UNE ligne, FPs groupés (« 1H/1V BTL 2/2 L30 to
+  N », pas « 1H BTL 1/2 » puis « 1V BTL 2/2 … »). À suivre pour tout mouvement écrit pour lui ou pour un autre joueur.
+- « x/y » compte depuis le DÉBUT de la manœuvre : `cmActions(rest, lineFPs, ctx)` retire ce qui est déjà joué (ctx = roulis et
+  virage en cours, suivis ligne à ligne par `cmNextCtx`, au départ le report du tour précédent, p.mcarry). Avant, « RL 1/3 » puis
+  « RL 3/3 to IL » sur des lignes de virage étaient additionnés (14 FPs au lieu de 6). Un roulis qui commence sans finir prend les
+  derniers FPs de la ligne ; les HFPs / VFPs déclarés sont répartis entre les actions ; « BTL turn 1/2 » (Log de la page) est lu.
+  Un roulis partiel ne change plus le bank suivi par `splitRollSteps` (L.part, retiré avant le moteur).
+- Vérifié : 63 mouvements réels (Moves.txt, Oscars over Darwin, tour 1 de Vicious Bees, Training Game) relus avant / après :
+  62 identiques, 1 mieux lu (VFP sur la bonne ligne) ; Hurricane #3 tour 2 en 4 écritures, aller-retour par le Log compris.
+- Virage + roulis plus court que lui = UNE ligne du tableau et du Log : `L.rn` sur une ligne « Roll » avec rythme (FPs du roulis :
+  > 0 les derniers de la ligne, < 0 les premiers, 0 = tous) ; `simulate()` la joue en deux parties (`parts`) et réunit le texte.
+  Onglet Maneuver : menus « facing » (L.tfac) et « roll: last FP… » (L.rn) sur ces lignes. Vérifié : même trajet qu'en deux lignes,
+  aller-retour par le Log, changement à la main dans le tableau.
+- Pas fait : roulis plus long que le virage écrit sur la même ligne (encore deux lignes du tableau) ; roulis cumulé sur des lignes
+  précédentes qui ne le mentionnent pas (voir lot 11).
+
 ## Étiquettes des avions en 3D (barre caméra, 11/12/2026)
 
 - Menu « Labels: on / translucent / off » (src/body.html, src/js/04-scene.js `labelMode`, src/js/06-souris-camera.js),

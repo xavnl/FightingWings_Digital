@@ -609,7 +609,19 @@
       if (pos.hex2 && !parallelAt(pos, head)) pos = shiftToSide(pos, old, sideOf(dir));
       lastFace = dir;
     }
+    // 5.2, virage ET roulis sur une même ligne (« 1H/1V RL 1/3 BTL 2/2 L30 to N », une manœuvre = une ligne) quand le roulis prend
+    //  moins de FPs que le virage : L.rn = FPs du roulis, > 0 les derniers de la ligne, < 0 les premiers ; la ligne est jouée en
+    //  deux parties, réunies ensuite en une seule ligne du tableau et du Log
+    const parts = [];
     mv.lines.forEach((L, i) => {
+      const h = Math.max(0, Math.round(+L.h || 0)), v = Math.max(0, Math.round(+L.v || 0)), k = Math.abs(Math.round(+L.rn || 0)), n = h + v;
+      if (!/^roll[LR]$/.test(L.act || "") || !L.rate || !k || k >= n) { parts.push([L, i, ""]); return; }
+      const n1 = L.rn > 0 ? n - k : k, h1 = Math.min(h, n1), A = { h: h1, v: n1 - h1 }, B = { h: h - h1, v: v - (n1 - h1) };
+      const R1 = { act: L.act, rate: L.rate }, T1 = { act: "turn", rate: L.rate };
+      if (L.rn > 0) parts.push([Object.assign(A, T1, { fac: 0 }), i, ""], [Object.assign(B, R1, { tfac: L.tfac || 0 }), i, "end"]);
+      else parts.push([Object.assign(A, R1), i, ""], [Object.assign(B, T1, { fac: L.tfac || 0 }), i, "start"]);
+    });
+    parts.forEach(([L, i, join]) => {
       const h = Math.max(0, Math.round(+L.h || 0)), v = Math.max(0, Math.round(+L.v || 0)), n = h + v, act = L.act || "fly";
       const out = { h, v, act, txt: "", errs: [] };
       const lerr = t => { out.errs.push(t); err("line " + (i + 1) + ": " + t); };
@@ -710,8 +722,8 @@
           const E = chartEntry(chartS, turn.rate), req = E ? (E.deg ? 1 : E.req[turn.second && E.req.length > 1 ? 1 : 0]) : null;
           // un virage ET un roulis écrits sur la même ligne d'un texte collé (« HT 3/3 L30 to SSW RR 3/3 to LB ») : pas de ligne
           //  « Turn » à part pour porter le facing (le roulis a déjà pris tous les FPs disponibles) — exécuté ici à la place,
-          //  dès que le virage est terminé (L.tfac, posé par la fusion du texte collé, 05t-check-move.js ; jamais par l'onglet
-          //  Maneuver, qui garde une ligne « Turn » séparée pour ça, lot 11)
+          //  dès que le virage est terminé (L.tfac, posé par la fusion du texte collé, 05t-check-move.js, ou choisi dans l'onglet
+          //  Maneuver)
           const tfac = Math.max(0, Math.round(+L.tfac || 0));
           if (tfac && E && req !== null && turn.prog >= req) {
             const maxFac = E.deg ? E.deg / 30 : 1, dr2 = decelRate(turn.rate, s), dd2 = turnDecel(p, dr2) * k2, key2 = turn.rate.toLowerCase();
@@ -841,7 +853,12 @@
       if (["slipL", "slipR", "skid", "skidturn", "exec"].includes(act)) R.slipKind = act.startsWith("slip") || (act === "exec" && !/^XSk/.test(txt)) ? (R.slipKind === "skid" ? "skid" : "slip") : "skid";
       R.lastFaceDir = lastFace && lastFace !== "N" ? lastFace : "";
       out.txt = txt; out.pos = { c: pos.c, r: pos.r, hex2: pos.hex2 }; out.head = head; out.alt = alt;
-      out.note = (zero ? "" : (h && v ? h + "H/" + v + "V" : h ? h + "H" : v + "V") + (txt ? " " : "")) + txt + " (" + pName(pos) + ")";
+      if (join) {                                                // 2e partie : réunie à la ligne commencée (roulis écrit d'abord)
+        const o = R.lines.pop();
+        out.h += o.h; out.v += o.v; out.act = mv.lines[i].act; out.errs = o.errs.concat(out.errs);
+        out.txt = txt = join === "end" ? txt : o.txt.replace(/, (?:EZ|TT|HT|BT|ET)[LR] turn .*$/, "") + (txt ? ", " + txt : "");
+      }
+      out.note = (zero ? "" : (out.h && out.v ? out.h + "H/" + out.v + "V" : out.h ? out.h + "H" : out.v + "V") + (txt ? " " : "")) + txt + " (" + pName(pos) + ")";
       R.lines.push(out);
     });
     // ---- H. contrôles de fin : FPs, VFPs du code, ordre en deux parties, reversal ----
@@ -923,7 +940,7 @@
     const ncs = { turn: null, roll: null, slip: null, notes: cs.notes.slice(), idle: false, ng: 0, dd: 0, comp: comp, gloc: cs.gloc ? cs.gloc - 1 : 0 };
     if (turn && (turn.prog || turn.paid)) {
       const E = chartEntry(chartS, turn.rate), req = E ? (E.deg ? 1 : E.req[turn.second && E.req.length > 1 ? 1 : 0]) : 99;
-      if (turn.carried && turn.prog >= req && !mv.lines.some(L => L.act === "turn" || L.act === "ngturn")) warn("carried turn met its FP requirement: it must face or be abandoned this move (5.2)");
+      if (turn.carried && turn.prog >= req && !parts.some(([L]) => L.act === "turn" || L.act === "ngturn")) warn("carried turn met its FP requirement: it must face or be abandoned this move (5.2)");
       if (turn.prog) ncs.turn = { fps: turn.prog, ng: turn.ng, rate: turn.rate, dir: turn.dir, second: turn.second };
     }
     if (roll) ncs.roll = { fps: roll.fps, dir: roll.dir, snap: roll.snap };

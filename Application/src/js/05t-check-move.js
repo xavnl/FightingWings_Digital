@@ -49,7 +49,9 @@
   }
   // une ligne peut tenir plusieurs actions à la suite (« RR 2/2 to IR EZ 3/3 R30 to W ») : on les retrouve une à une, chacune
   //  avec son propre total de FPs (le 2e nombre de « x/y », ou le 1er si l'action n'est pas finie sur cette ligne)
-  function cmActions(rest, lineFPs) {
+  //  ctx = { roll: { dir, n }, turn: { rate, n } } : roulis et virage laissés en cours par les lignes d'avant (ou reportés du tour
+  //  précédent). « x/y » compte depuis le DÉBUT de la manœuvre : « RL 1/3 » puis « RL 3/3 to IL » = 1 FP, puis 2 (pas 3).
+  function cmActions(rest, lineFPs, ctx) {
     const out = []; let s = (rest || "").trim(), guard = 0;
     while (s && guard++ < 20) {
       let m;
@@ -60,14 +62,14 @@
         const code = m[1].toUpperCase(), side = m[2].toUpperCase(), facing = !!m[3], n1 = +m[4], n2 = +m[5];
         out.push({ act: code === "SS" ? (side === "L" ? "slipL" : "slipR") : (facing ? "skidturn" : "skid"), need: n1 === n2 ? n2 : n1 });
       } else if ((m = /^(?:undo\s+R[LR]\s+\d+\s*FPs?,\s*)?(S)?R([LR])\s+(\d+)\/(\d+)(?:\s+to\s+(\S+))?(?:,\s*VR\s*[LR]\s*(\d+)\s+to\s+\S+)?(?:,\s*bank\s+back\s+to\s+\S+)?/i.exec(s))) {
-        const n1 = +m[3], n2 = +m[4], a = { act: (m[1] ? "snap" : "roll") + m[2].toUpperCase(), need: n1 === n2 ? n2 : n1 };
+        const n1 = +m[3], n2 = +m[4], a = { act: (m[1] ? "snap" : "roll") + m[2].toUpperCase(), need: n1, n1, n2 };
         if (m[5] !== undefined && parseBank(m[5]) !== undefined) a.toBank = parseBank(m[5]);
         if (m[6]) a.fac = Math.round(+m[6] / 30);
         if (/bank\s+back/i.test(m[0])) a.keep = "back";
         out.push(a);
-      } else if ((m = new RegExp("^(NG\\s+)?" + CM_RATE_RX + "([LR])?\\s+(\\d+)/(\\d+)(?:\\s+([LR])\\s*(\\d+)\\s+to\\s+\\S+)?", "i").exec(s))) {
+      } else if ((m = new RegExp("^(NG\\s+)?" + CM_RATE_RX + "([LR])?\\s+(?:turn\\s+)?(\\d+)/(\\d+)(?:\\s+([LR])\\s*(\\d+)\\s+to\\s+\\S+)?", "i").exec(s))) {
         const n1 = +m[4], n2 = +m[5];
-        out.push({ act: m[1] ? "ngturn" : "turn", rate: m[2].toUpperCase(), need: n1 === n2 ? n2 : n1, fac: m[7] ? Math.round(+m[7] / 30) : 0 });
+        out.push({ act: m[1] ? "ngturn" : "turn", rate: m[2].toUpperCase(), need: n1, n1, n2, fac: m[7] ? Math.round(+m[7] / 30) : 0 });
       } else break;
       s = s.slice(m[0].length).trim();
     }
@@ -75,8 +77,8 @@
     //  QUEL ORDRE — « RR 2/2 to IR EZ 3/3 R30 to W » (Moves.txt tour 3, roulis puis virage) ou « HT 3/3 L30 to SSW RR 3/3
     //  to LB » (Oscars over Darwin, virage puis roulis) — ces FPs sont les MÊMES, pas deux blocs séparés qui s'additionnent.
     //  Le roulis porte toujours le rythme du virage (seul un roulis change le bank, 05d-manoeuvre.js) :
-    //   - le virage a besoin de PLUS de FPs que le roulis : le roulis prend tout son besoin propre, le reste devient une
-    //     ligne de virage ordinaire (avec le facing, s'il y en a un) — déjà fait depuis le premier exemple ;
+    //   - le virage a besoin de PLUS de FPs que le roulis : une seule ligne quand même, L.rn dit quels FPs sont aussi du
+    //     roulis (une manœuvre = une ligne, convention de l'utilisateur, 12/12/2026) ;
     //   - le virage a besoin d'AUTANT ou MOINS : pas de ligne à part pour porter un éventuel facing (plus de FPs
     //     disponibles) — le roulis l'exécute lui-même (L.tfac, 05d-manoeuvre.js), puis continue seul, sans rythme, s'il
     //     lui reste des FPs à jouer pour finir son propre changement de bank (2e exemple : virage fini avant le roulis).
@@ -86,25 +88,38 @@
     //  roulis en réclame 3 au total) — retrouver quelles lignes précédentes seraient concernées n'est pas fait (trop
     //  risqué à deviner sans un vrai cas qui échoue à corriger) : pas de fusion dans ce cas, gardé tel quel (deux actions
     //  séparées, comme avant), à corriger à la main dans le tableau si besoin.
+    //  Roulis étalé sur plusieurs lignes (12/12/2026, « 1H/1V RL 1/3 BTL 2/2 L30 to N » puis « 1H/1V RL 3/3 to IL BTL 2/2 L30
+    //  to NNW ») : on retire d'abord ce qui a déjà été joué (ctx). Un roulis qui COMMENCE ici sans finir occupe les DERNIERS
+    //  FPs de la ligne (sinon il serait abandonné, 5.1), un roulis en cours les premiers ; pareil pour un virage qui commence.
+    const oldRoll = a => ctx && ctx.roll && /^roll/.test(a.act) && a.act.slice(-1) === ctx.roll.dir && ctx.roll.n < a.n1 ? ctx.roll.n : 0;
+    const oldTurn = a => ctx && ctx.turn && a.act === "turn" && a.rate === ctx.turn.rate && ctx.turn.n < a.n1 ? ctx.turn.n : 0;
     const acts = [], merged = [];
     for (let i = 0; i < out.length; i++) {
       const a = out[i], b = out[i + 1];
       const rollFirst = b && /^roll[LR]$/.test(a.act) && b.act === "turn", turnFirst = b && a.act === "turn" && /^roll[LR]$/.test(b.act);
       const roll = rollFirst ? a : turnFirst ? b : null, turn = rollFirst ? b : turnFirst ? a : null;
-      if (roll && lineFPs !== undefined && Math.max(roll.need, turn.need) !== lineFPs) { acts.push(a); continue; }
+      // FPs de CETTE ligne : le compte écrit moins ce qui est déjà joué, si cela retombe sur les FPs déclarés ; sinon le compte écrit
+      let nr = roll ? roll.need - oldRoll(roll) : 0, nt = roll ? turn.need - oldTurn(turn) : 0;
+      if (roll && lineFPs !== undefined && Math.max(nr, nt) !== lineFPs) { nr = roll.need; nt = turn.need; }
+      if (roll && lineFPs !== undefined && Math.max(nr, nt) !== lineFPs) { acts.push(a); continue; }
       if (roll) {
-        if (turn.need > roll.need) {
-          acts.push(Object.assign({}, roll, { rate: turn.rate }));
-          acts.push(Object.assign({}, turn, { need: turn.need - roll.need }));
-        } else {
-          const row1 = Object.assign({}, roll, { rate: turn.rate, need: turn.need, tfac: turn.fac || 0 });
-          if (roll.need > turn.need) { delete row1.keep; acts.push(row1); acts.push({ act: roll.act, need: roll.need - turn.need, keep: roll.keep }); }
-          else acts.push(row1);
-        }
-        merged.push(Math.min(roll.need, turn.need)); i++;
+        const rollOpen = roll.n1 < roll.n2, turnOpen = turn.n1 < turn.n2;
+        if (nt > nr) {
+          // une seule ligne du tableau (L.rn, 05d) : le roulis qui commence ici prend les derniers FPs du virage, sinon les premiers
+          acts.push(Object.assign({}, roll, { rate: turn.rate, need: nt, tfac: turn.fac || 0, rn: rollOpen && nr === roll.n1 ? nr : -nr }));
+        } else if (nr > nt) {
+          const bare = { act: roll.act, need: nr - nt }, rated = { act: roll.act, rate: turn.rate, need: nt, tfac: turn.fac || 0 };
+          const pair = turnOpen && nt === turn.n1 ? [bare, rated] : [rated, bare];
+          pair[0].part = true; if (rollOpen) pair[1].part = true;
+          if (roll.toBank !== undefined) pair[1].toBank = roll.toBank;
+          if (roll.keep) pair[1].keep = roll.keep;
+          acts.push(...pair);
+        } else acts.push(Object.assign({}, roll, { rate: turn.rate, need: nt, tfac: turn.fac || 0 }));
+        merged.push(Math.min(nr, nt)); i++;
       } else acts.push(a);
     }
-    return { acts, leftover: s, merged };
+    acts.forEach(a => { if (/^(roll|snap)/.test(a.act) && a.n1 < a.n2) a.part = true; });     // roulis pas fini : le bank ne change pas encore
+    return { acts, leftover: s, merged, written: out };
   }
   // ---- écritures plus libres des joueurs (tour 1 de Vicious Bees, 12/12/2026) : ramenées à l'écriture ci-dessus quand la
   //  lecture stricte ne comprend pas la ligne. « 3H,1V (4/4 TTL) Face N », « 3H HT(3/3) 30L to NE in 2238 »,
@@ -146,21 +161,21 @@
   // un roulis fini avant la fin des FPs de la ligne (« 3H 1V BR2/2 to IR ») : le reste des FPs est du vol droit
   function cmSplitRoll(r, needs) {
     const L = r.Ls[0], need = needs[0];
-    if (r.Ls.length !== 1 || !/^(roll|snap)/.test(L.act) || !need || need.n1 !== need.n2 || L.h + L.v <= need.n2) return r;
+    if (r.Ls.length !== 1 || L.rn || !/^(roll|snap)/.test(L.act) || !need || need.n1 !== need.n2 || L.h + L.v <= need.n2) return r;
     const h = Math.min(L.h, need.n2), v = need.n2 - h;
     r.Ls = [Object.assign({}, L, { h, v }), { h: L.h - h, v: L.v - v, act: "fly" }];
     return r;
   }
-  function cmLine(raw) {
-    const a = cmLineStrict(raw); if (!a || a.understood) return a;
-    const t = cmLoose(raw), b = cmLineStrict(t);
+  function cmLine(raw, ctx) {
+    const a = cmLineStrict(raw, ctx); if (!a || a.understood) return a;
+    const t = cmLoose(raw), b = cmLineStrict(t, ctx);
     if (!b || (!b.understood && b.Ls.every(L => L.act === "fly"))) return a;
     const f = /(\d+)\/(\d+)/.exec(t);
     return cmSplitRoll(b, f ? [{ n1: +f[1], n2: +f[2] }] : []);
   }
   // une ligne de manœuvre (préfixe « nH », « nV » ou « nH/mV » retiré, position finale entre parenthèses retirée) →
   //  { Ls: [{h, v, act, rate, fac, keep}, …], understood, split, extra }
-  function cmLineStrict(raw) {
+  function cmLineStrict(raw, ctx) {
     const t0 = cmStripPos(raw);
     if (!t0) return null;
     let m, h = 0, v = 0, rest = t0;
@@ -169,11 +184,15 @@
     else if ((m = /^(\d+)\s*V\b\s*(.*)$/i.exec(t0))) { v = +m[1]; rest = m[2]; }
     rest = rest.trim();
     if (!rest) return { Ls: [{ h, v, act: "fly" }], understood: true };
-    const { acts, leftover, merged } = cmActions(rest, h + v);
+    const { acts, leftover, merged, written } = cmActions(rest, h + v, ctx);
     if (!acts.length) return { Ls: [{ h, v, act: "fly" }], understood: false };
-    const build = a => { const L = { act: a.act }; if (a.rate) L.rate = a.rate; if (a.fac !== undefined) L.fac = a.fac; if (a.tfac) L.tfac = a.tfac; if (a.keep) L.keep = a.keep; if (a.toBank !== undefined) L.toBank = a.toBank; return L; };
-    const Ls = acts.length === 1 ? [Object.assign({ h, v }, build(acts[0]))] : acts.map(a => Object.assign({ h: a.need || 0, v: 0 }, build(a)));
-    return { Ls, understood: !leftover, split: acts.length > 1, merged: merged && merged.length ? merged : null, extra: leftover };
+    const build = a => { const L = { act: a.act }; if (a.rate) L.rate = a.rate; if (a.fac !== undefined) L.fac = a.fac; if (a.tfac) L.tfac = a.tfac; if (a.keep) L.keep = a.keep; if (a.toBank !== undefined) L.toBank = a.toBank; if (a.part) L.part = true; if (a.rn) L.rn = a.rn; return L; };
+    // plusieurs actions : les HFPs et VFPs déclarés sont répartis dans l'ordre (HFPs d'abord) quand le total retombe juste
+    const exact = acts.reduce((t, a) => t + (a.need || 0), 0) === h + v; let hl = h;
+    const Ls = acts.length === 1 ? [Object.assign({ h, v }, build(acts[0]))] : acts.map(a => {
+      const n = a.need || 0, x = exact ? Math.min(hl, n) : n; hl -= x; return Object.assign({ h: x, v: n - x }, build(a));
+    });
+    return { written, Ls, understood: !leftover, split: acts.length > 1, merged: merged && merged.length ? merged : null, extra: leftover };
   }
   // 5.1 : un roulis écrit en une seule ligne compacte mais franchissant plusieurs crans de bank (« RR 2/2 to IR » depuis IL,
   //  2 crans par IV ; Training Game de l'utilisateur, 12/12/2026) — le moteur (05d-manoeuvre.js) ne fait avancer le bank que
@@ -182,12 +201,14 @@
   //  laissé tel quel, l'erreur habituelle du moteur le signalera). bank suivi cran par cran à travers les lignes non coupées
   //  aussi (roulis sans « to », déjà comptés comme un seul cran avant ce correctif) pour rester cohérent d'une ligne à l'autre.
   function splitRollSteps(lines, startBank) {
-    if (startBank === undefined) return;
+    if (startBank === undefined) { lines.forEach(L => { delete L.part; }); return; }
     let bank = startBank;
     for (let i = 0; i < lines.length; i++) {
       const L = lines[i];
       if (!/^(roll|snap)[LR]$/.test(L.act)) continue;
       const dir = L.act.endsWith("L") ? -1 : 1;
+      if (L.rn && L.toBank !== undefined) { bank = L.toBank; delete L.toBank; delete L.part; continue; }   // ligne virage + roulis : un seul cran
+      if (L.part) { delete L.part; delete L.toBank; continue; }            // roulis pas encore fini sur cette ligne : bank inchangé
       if (L.toBank !== undefined && !L.v) {
         let steps = 0, b = bank;
         do { b = norm6(b + dir); steps++; } while (b !== L.toBank && steps < 6);
@@ -201,11 +222,20 @@
       } else bank = norm6(bank + dir);
     }
   }
+  // roulis et virage encore en cours après une ligne (ctx de cmActions) ; une ligne sans roulis (sans virage) les abandonne, mais un
+  //  roulis seul continue de compter pour le virage en cours (5.2)
+  function cmNextCtx(ctx, r) {
+    const W = r.written || [], n = r.Ls.reduce((t, L) => t + (L.h || 0) + (L.v || 0), 0);
+    const a = W.filter(x => /^roll/.test(x.act)).pop(), b = W.filter(x => x.act === "turn").pop();
+    return { roll: a && a.n1 < a.n2 ? { dir: a.act.slice(-1), n: a.n1 } : null,
+      turn: b ? (b.n1 < b.n2 ? { rate: b.rate, n: b.n1 } : null) : a && ctx.turn ? { rate: ctx.turn.rate, n: ctx.turn.n + n } : null };
+  }
   // tout le texte collé (en-tête, lignes de position et formule tolérées et ignorées) → { power, trans, lines, declaredEnd, notes, unread }
   const CM_MAN = /^\d{1,2}\s*[HV](?![A-Za-z])/i;                       // ligne de manœuvre : « nH », « nV », « nH/mV », « nHmV »
-  function parseCheckMove(text, startBank) {
+  function parseCheckMove(text, startBank, carry) {
     const out = { lines: [], notes: [], unread: [], declaredEnd: null, oc: 0 };
-    let hv = null;
+    const cs = parseCarry(carry || "");
+    let hv = null, ctx = { roll: cs.roll && !cs.roll.snap ? { dir: cs.roll.dir, n: cs.roll.fps } : null, turn: cs.turn && !cs.turn.ng ? { rate: cs.turn.rate, n: cs.turn.fps } : null };
     String(text || "").split(/\r?\n/).map(l => l.trim()).forEach((line, i) => {
       if (!line || /^TURN\s*\d+$/i.test(line)) return;
       const man = CM_MAN.test(line);
@@ -232,8 +262,9 @@
       // une ligne de manœuvre commence toujours par « nH », « nV » ou « nH/mV », ou (0 FP) par REV / TIF : tout le reste
       //  (formule, « Excess speed decel… », « X speed Y carry », notes de fin de tour…) est ignoré sans le signaler
       if (!man && !/^(REV|TIF)\b/i.test(line)) return;
-      const r = cmLine(line);
+      const r = cmLine(line, ctx);
       if (!r) return;
+      ctx = cmNextCtx(ctx, r);
       out.lines.push(...r.Ls);
       if (r.merged) out.notes.push("line " + (i + 1) + ": roll + turn share the same " + r.merged.join("+") + " FP(s) (5.2) — « " + line + " »");
       else if (r.split) out.notes.push("line " + (i + 1) + ": read as " + r.Ls.length + " actions, FPs taken from each action's own total — « " + line + " »");
@@ -256,7 +287,7 @@
   function runCheckMove() {
     const REP = readReport($("cmText").value);
     if (REP.recs.length > 1) { showReport(REP); return; }
-    const p = selected, X = parseCheckMove($("cmText").value, p.bank), mv = planOf(p);
+    const p = selected, X = parseCheckMove($("cmText").value, p.bank, p.mcarry), mv = planOf(p);
     if (!X.lines.length) { $("cmMsg").innerHTML = '<p class="neg">No maneuver line found (e.g. « 2H TT 2/2 R30 to NNW », « 3H », « 1H RR 2/2 to IR »).</p>'; return; }
     if (X.power !== undefined) mv.power = X.power === null ? mv.power : X.power;
     if (X.trans !== undefined) mv.trans = X.trans;
@@ -318,7 +349,7 @@
       if (cur && !cur.closed) { cur.raw.push(line); cur.body.push(line); }
     });
     recs.forEach(rc => {
-      const X = parseCheckMove(rc.body.join("\n"), rc.p.bank);
+      const X = parseCheckMove(rc.body.join("\n"), rc.p.bank, rc.p.mcarry);
       rc.moves = X.lines.length ? X : null;
       rc.unread = X.unread.map(t => t.replace(/^line \d+: /, ""));
       rc.notes = X.notes.map(t => t.replace(/^line \d+: /, ""));
