@@ -380,10 +380,10 @@
       if (!sideHeadingOk(end)) { bad.push(callsign(p) + ": on a hex side the counter must be parallel to the side (2.7)"); return; }
       const keep = { load: d.load || p.load, hand: d.hand, owner: d.owner };
       if (P.done) { applyParsed(p, Object.assign({}, d, keep)); n++; return; }
-      const R = P.R, from = { c: p.c, r: p.r, hex2: p.hex2, alt: p.alt }, to = { c: d.c, r: d.r, hex2: d.hex2, alt: d.alt };
+      const R = P.R, from = { c: p.c, r: p.r, hex2: p.hex2, alt: p.alt, head: p.head, b: p.bank }, to = { c: d.c, r: d.r, hex2: d.hex2, alt: d.alt, head: d.head, b: d.bank };
       const undo = JSON.stringify(UNDO_KEYS.reduce((o, k) => (o[k] = p[k] === undefined ? null : p[k], o), {}));
       if (P.samePath) R.track[R.track.length - 1].alt = d.alt;             // altitude de fin du rapport
-      const pts = P.samePath ? R.track.map(q => ({ c: q.c, r: q.r, hex2: q.hex2, alt: q.alt })) : [from, to];
+      const pts = P.samePath ? R.track.map(q => ({ c: q.c, r: q.r, hex2: q.hex2, alt: q.alt, head: q.head, b: q.b })) : [from, to];
       const text = ["TURN" + pad2(state.turn)].concat(rc.copied ? ["Moved as " + callsign(rc.copied)] : rc.raw, rc.remarks.map(t => "<<<" + t + ">>>"),
         lineOf(Object.assign({}, p, d, { load: keep.load }))).join("\n");
       applyParsed(p, Object.assign({}, d, keep));

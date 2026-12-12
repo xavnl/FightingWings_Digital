@@ -343,7 +343,7 @@
     let pos = { c: p.c, r: p.r, hex2: p.hex2 ? { c: p.hex2.c, r: p.hex2.r } : null }, head = p.head, alt = p.alt;
     Object.assign(R, { s: 0, fps: 0, newHalf: false, power: 0, pmax: powerMax(p, band, p.speed), pemer: null, maxL: perfVal(p, band, "max"), minS: perfVal(p, band, "min"),
       vLo: 0, vHi: 0, hTot: 0, vTot: 0, oc: 0, mc: 0, A: 0, D: 0, net: 0, dSpeed: 0, rem: 0, end: 0, spin: true, transTxt: "Spin" });
-    R.track.push({ c: pos.c, r: pos.r, hex2: pos.hex2, alt, head });
+    R.track.push({ c: pos.c, r: pos.r, hex2: pos.hex2, alt, head, b: p.bank });
     const keep = () => Object.assign(R, { endPos: pos, endHead: head, endAlt: alt, endPitch: p.pitch, endBank: p.bank, vChange: 0, carry: carryText(cs), powerTxt: "-" });
     R.oocNeed = cs.spin ? "recover" : "stall";
     if (!ooc || ooc.kind !== "spin") { R.errs.push(cs.spin ? "spinning: roll for spin recovery before moving (4.5.2)" : "roll the stall / spin check before moving (4.5)"); return keep(); }
@@ -352,7 +352,7 @@
     head = ((head + side * ooc.fac) % 12 + 12) % 12;
     if (pos.hex2 && !parallelAt(pos, head)) pos = shiftToSide(pos, old, side);
     alt -= fall;
-    R.track.push({ c: pos.c, r: pos.r, hex2: pos.hex2, alt, head });
+    R.track.push({ c: pos.c, r: pos.r, hex2: pos.hex2, alt, head, b: p.bank });
     const ncs = { spin: { n, dir }, notes: cs.notes.slice(), gloc: cs.gloc ? cs.gloc - 1 : 0 };
     Object.assign(R, { endPos: pos, endHead: head, endAlt: alt, endPitch: -3, endBank: side, vChange: -fall, carry: carryText(ncs), powerTxt: "-", transTxt: "Spin, turn " + n + " of spin" });
     if (!cs.spin) R.notes.push("Stall: spin check % " + ooc.d + modTxt(ooc.mod) + " = " + (ooc.d + ooc.mod) + " ≥ 60: spin (4.5); direction D10 " + ooc.dirRoll + " = " + (dir === "L" ? "left (odd)" : "right (even)"));
@@ -415,7 +415,7 @@
         endPos: { c: p.c, r: p.r, hex2: p.hex2 }, endHead: p.head, endAlt: p.alt, endPitch: p.pitch, endBank: p.bank,
         vChange: 0, carry: p.mcarry, powerTxt: "-", transTxt: "Hammerhead: select power and bank, then roll for success (7.0)",
         hh: true, sPos: attOf(p.pitch, p.bank), sInv: isInv(p.bank) });
-      R.track.push({ c: p.c, r: p.r, hex2: p.hex2, alt: p.alt, head: p.head });
+      R.track.push({ c: p.c, r: p.r, hex2: p.hex2, alt: p.alt, head: p.head, b: p.bank });
       R.oocNeed = "hammerhead";
       err("hammerhead: select power and bank, then roll for success before moving (7.0)");
       return R;
@@ -552,8 +552,8 @@
     if (sSt && !(stall && s < 1)) mc *= Math.sign(p.pitch);
     R.mc = mc * 100;
     let pos = { c: p.c, r: p.r, hex2: p.hex2 ? { c: p.hex2.c, r: p.hex2.r } : null }, head = p.head, bank = p.bank, alt = p.alt;
-    R.track.push({ c: pos.c, r: pos.r, hex2: pos.hex2, alt, head });
-    if (mc) { alt += mc * 100; R.track.push({ c: pos.c, r: pos.r, hex2: pos.hex2, alt, head }); }
+    R.track.push({ c: pos.c, r: pos.r, hex2: pos.hex2, alt, head, b: bank });
+    if (mc) { alt += mc * 100; R.track.push({ c: pos.c, r: pos.r, hex2: pos.hex2, alt, head, b: bank }); }
 
     // ---- G. les lignes du mouvement ----
     let roll = cs.roll ? Object.assign({}, cs.roll, { carried: true, h: 0, v: 0 }) : null;
@@ -621,11 +621,11 @@
       for (let k = 0; k < h; k++) {
         const nx = stepFrom(pos, scr(head));
         if (!nx) { lerr("off the map"); break; }
-        pos = nx; seq.push("H"); R.track.push({ c: pos.c, r: pos.r, hex2: pos.hex2, alt, head, fp: true, trn: turning });
+        pos = nx; seq.push("H"); R.track.push({ c: pos.c, r: pos.r, hex2: pos.hex2, alt, head, fp: true, trn: turning, b: bank });
       }
       if (v) {
         if (!vDir) lerr("VFPs are not allowed in level flight without a transition (3.6)");
-        for (let k = 0; k < v; k++) { alt += vDir * 300; seq.push("V"); R.track.push({ c: pos.c, r: pos.r, hex2: pos.hex2, alt, head, fp: true, trn: turning }); }
+        for (let k = 0; k < v; k++) { alt += vDir * 300; seq.push("V"); R.track.push({ c: pos.c, r: pos.r, hex2: pos.hex2, alt, head, fp: true, trn: turning, b: bank }); }
       }
       const before = used;
       used += n; hTot += h; vTot += v;
@@ -805,7 +805,7 @@
           const back = R.track[R.track.length - 2], from = { c: back.c, r: back.r, hex2: back.hex2 };
           const nx = slipStep(from, scr(head), sideOf(slip.side));
           if (!nx) lerr("off the map");
-          else { pos = nx; R.track[R.track.length - 1] = { c: pos.c, r: pos.r, hex2: pos.hex2, alt, head, fp: true, trn: "" }; }
+          else { pos = nx; R.track[R.track.length - 1] = { c: pos.c, r: pos.r, hex2: pos.hex2, alt, head, fp: true, trn: "", b: bank }; }
           txt = "X" + SLIP_PBEM[slip.kind] + slip.side;
           if (slip.kind === "skidturn") { if (+L.fac !== 0) { face(1, bankDir()); txt += " 30" + bankDir() + " to " + HEADINGS[head]; } else txt += " 0" + slip.side; }
           slip = null;
@@ -836,7 +836,7 @@
       // bank pendant le tour : vol inversé tout le tour (3.6), même côté pour le facing gratuit (6.6)
       if (!isInv(bank)) everUpright = true; else anyInv = true;
       if (bank === 0 || bank === 3 || Math.sign(bank) !== startSide) sameSide = 0;
-      if (lastFace) { const t = R.track[R.track.length - 1]; Object.assign(t, { c: pos.c, r: pos.r, hex2: pos.hex2, head, trn: lastFace === "N" ? "" : lastFace }); }
+      if (lastFace) { const t = R.track[R.track.length - 1]; Object.assign(t, { c: pos.c, r: pos.r, hex2: pos.hex2, head, trn: lastFace === "N" ? "" : lastFace, b: bank }); }
       if (act === "snapL" || act === "snapR") R.snaps++;
       if (["slipL", "slipR", "skid", "skidturn", "exec"].includes(act)) R.slipKind = act.startsWith("slip") || (act === "exec" && !/^XSk/.test(txt)) ? (R.slipKind === "skid" ? "skid" : "slip") : "skid";
       R.lastFaceDir = lastFace && lastFace !== "N" ? lastFace : "";
@@ -869,7 +869,7 @@
       }
       R.notes.push("After " + R.fixNeed + ": " + R.fixTxt);
       alt += fixFt;
-      if (fixFt) R.track.push({ c: pos.c, r: pos.r, hex2: pos.hex2, alt, head });
+      if (fixFt) R.track.push({ c: pos.c, r: pos.r, hex2: pos.hex2, alt, head, b: bank });
     }
     const endPitch = ATT_PITCH[endPos2];
     // OC permis par l'attitude de fin (Standard Altitude Change Table) ; « no OC+ », « Max OC– » des codes FATT
@@ -890,7 +890,7 @@
     const endM = mv.end || "";
     if (pureV && mv.freeH) {
       if (s < 3) err("free HFP in pure vertical flight: speed 3.0 or more (6.2)");
-      else { const nx = stepFrom(pos, scr(head)); if (nx) { pos = nx; R.track.push({ c: pos.c, r: pos.r, hex2: pos.hex2, alt, head }); R.endTxt = "Free HFP (pure vertical, 6.2)"; } }
+      else { const nx = stepFrom(pos, scr(head)); if (nx) { pos = nx; R.track.push({ c: pos.c, r: pos.r, hex2: pos.hex2, alt, head, b: bank }); R.endTxt = "Free HFP (pure vertical, 6.2)"; } }
     } else if (mv.freeH) err("free HFP: only in pure vertical flight (all FPs as VFPs, 6.2)");
     if (/^or/.test(endM)) {
       const deg = +endM.slice(2), banked = bank !== 0 && bank !== 3;
@@ -903,9 +903,10 @@
       const dir = banked ? ((trans && !pull) ? (bankDir() === "L" ? "R" : "L") : bankDir()) : "R";
       face(deg / 30, dir); bank = flipBank(bank);
       R.endTxt = (R.endTxt ? R.endTxt + ", " : "") + "Optional reverse " + deg + (banked ? dir : "") + " to " + HEADINGS[head] + ", bank " + BANKS[bank];
-      R.track.push({ c: pos.c, r: pos.r, hex2: pos.hex2, alt, head });
+      R.track.push({ c: pos.c, r: pos.r, hex2: pos.hex2, alt, head, b: bank });
     }
-    if (oc) R.track.push({ c: pos.c, r: pos.r, hex2: pos.hex2, alt, head });
+    if (oc) R.track.push({ c: pos.c, r: pos.r, hex2: pos.hex2, alt, head, b: bank });
+    if (R.track.length) R.track[R.track.length - 1].b = bank;   // le dernier point du tour reflète toujours le bank final (ruban, 04-scene.js)
     const vChange = alt - p.alt - oc - mc * 100 - fixFt;
     if (alt <= 0) { R.crash = true; warn("altitude 0.0 or below: the aircraft crashes"); R.notes.push("Altitude 0.0 or below: crashed"); }
     if (pureV && mv.lines.some(L => L.act === "turn" || L.act === "ngturn")) err("pure vertical flight: no turning, only vertical rolls (5.3)");

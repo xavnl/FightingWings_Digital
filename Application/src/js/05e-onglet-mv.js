@@ -249,7 +249,7 @@
     if (R.fixViol) { p.fixOut = state.turn + 1; if (wingmenOf(p).length) p.form = "flexible"; text += "\nFixed formation limits exceeded (" + R.fixViol.join(", ") + "): out of formation (8.5.1)"; }
     if (R.oilStarve) { p.crits = (p.crits || []).concat("Power loss"); text += "\nOil starvation: one step power loss critical hit (3.6)"; }
     p.logs = (p.logs || []).filter(x => x.turn !== state.turn).concat({ turn: state.turn, text });
-    p.trail = (p.trail || []).filter(e => e.turn !== state.turn && e.turn > state.turn - 3).concat({ turn: state.turn, pts: R.track.map(q => ({ c: q.c, r: q.r, hex2: q.hex2, alt: q.alt })) });
+    p.trail = (p.trail || []).filter(e => e.turn !== state.turn && e.turn > state.turn - 3).concat({ turn: state.turn, pts: R.track.map(q => ({ c: q.c, r: q.r, hex2: q.hex2, alt: q.alt, head: q.head, b: q.b })) });
     // VFPs joués (exception VFP de la transition suivante, 6.1.4) ; pas d'exception après un reversal, un décrochage, une sortie de vrille ou une correction NG
     const noExc = (R.trans && R.trans.e.rv) || R.stall || R.recovered || R.fixNeed || R.spin;
     Object.assign(p, { c: R.endPos.c, r: R.endPos.r, hex2: R.endPos.hex2, head: R.endHead, alt: R.endAlt, speed: R.end, half: R.newHalf, acc: R.rem,

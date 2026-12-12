@@ -192,8 +192,9 @@
     const outline = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(ow, oh, ol)), new THREE.LineBasicMaterial({ color: 0xc98316 }));
     if (tex) outline.rotation.y = Math.PI / 4;
     body.add(outline);
-    // trait avion → hex (pas un tube épais : juste un repère visuel, comme Warbirds Digital)
-    const rod = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 1, 0)]),
+    // trait avion → hex : « rod » (tube épais) ou « stem » (simple trait, comme Warbirds Digital) selon le réglage Stems
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1, 8), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.55 }));
+    const stem = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 1, 0)]),
       new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: 0.45 }));
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.72, 0.9, 6, 1), new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide }));
     ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02;
@@ -204,8 +205,8 @@
     track.rotation.x = -Math.PI / 2; track.position.set(1.15, 0.025, 0);
     const trackPivot = new THREE.Group(); trackPivot.add(track);
     const label = textSprite(p.name, { w: 400, scale: 3 });
-    root.add(rod, ring, barPivot, trackPivot, label);
-    p.obj = { root, body, rod, ring, barPivot, trackPivot, outline, label, model };
+    root.add(rod, stem, ring, barPivot, trackPivot, label);
+    p.obj = { root, body, rod, stem, ring, barPivot, trackPivot, outline, label, model };
   }
   function destroyPlane(p) {
     world.remove(p.obj.root);
@@ -215,16 +216,22 @@
   const planeXZ = p => posPoint(p);
   const PITCH_DEG = [-80, -55, -25, 0, 25, 55, 80];      // angle montré en 3D pour chaque pitch (le vertical reste lisible)
   const BANK_DEG = { "-2": -135, "-1": -40, "0": 0, "1": 40, "2": 135, "3": 180 };   // FW 5.1 : LB / RB, IL / IR, IV (sur le dos)
+  // trait avion → hex et fin de trace (barre caméra « Stems », comme Warbirds Digital, gardé dans ce navigateur) :
+  //  « on » = tube épais, « thin » = simple trait, « off » = rien
+  const STEMS_KEY = "fwd-stems";
+  let stemMode = "thin"; try { const v = localStorage.getItem(STEMS_KEY); if (["on", "thin", "off"].includes(v)) stemMode = v; } catch (e) {}
+  function setStemMode(v) { stemMode = v; try { localStorage.setItem(STEMS_KEY, v); } catch (e) {} state.planes.forEach(updatePlane); drawTrails(); }
   function updatePlane(p) {
     requestCounter(p.ctr); requestBox(p.adc);
     if (p.obj.model !== modelOf(p)) { destroyPlane(p); buildPlane(p); }   // fiche, pion ou modèle changé, ou image arrivée
-    const { root, body, rod, ring, barPivot, trackPivot, outline, label } = p.obj;
+    const { root, body, rod, stem, ring, barPivot, trackPivot, outline, label } = p.obj;
     root.visible = !p.status;                                                  // détruit / écrasé : retiré de la carte
     const pos = planeXZ(p), y = planeY(p), s = screenHead(p);
     root.position.set(pos.x, 0, pos.z);
     body.rotation.set(rad(PITCH_DEG[p.pitch + 3]), -rad(s), -rad(BANK_DEG[norm6(p.bank)]), "YXZ");   // cap, puis pitch, puis bank (droite = aile droite en bas)
     body.position.y = y;
-    rod.scale.y = Math.max(y, 0.01);
+    rod.scale.y = y; rod.position.y = y / 2; rod.visible = stemMode === "on";
+    stem.scale.y = Math.max(y, 0.01); stem.visible = stemMode === "thin";
     ring.visible = !p.hex2; barPivot.visible = !!p.hex2;
     if (p.hex2) barPivot.rotation.y = -rad(dirBetween(p, p.hex2));            // trait le long du côté d'hex
     trackPivot.visible = Math.abs(p.pitch) !== 3; trackPivot.rotation.y = rad(90 - s);
@@ -251,24 +258,91 @@
     trackGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([end, new THREE.Vector3(end.x, 0.03, end.z)]), new THREE.LineDashedMaterial({ color: col, dashSize: 0.2, gapSize: 0.2 })));
     trackGroup.children[trackGroup.children.length - 1].computeLineDistances();
   }
-  // ---- traces des derniers tours joués (p.trail, « Apply end of turn ») : tube dans l'air, plus pâle quand le tour est ancien ----
-  // Réglage « Trails » de la barre caméra (comme Warbirds Digital, gardé dans ce navigateur) : 0 = off, 1 à 3 tours, « s3 » =
-  //  3 tours de l'avion sélectionné seulement (p.trail n'en garde de toute façon jamais plus de 3, 05e-onglet-mv.js/05t-check-move.js).
+  // ---- traces des derniers tours joués (p.trail, « Apply end of turn ») : ruban dans l'air, incliné selon le bank (comme
+  //  Warbirds Digital), plus pâle quand le tour est ancien. Réglage « Trails » de la barre caméra (gardé dans ce navigateur) :
+  //  0 = off, 1 à 3 tours, « s3 » = 3 tours de l'avion sélectionné seulement (p.trail n'en garde de toute façon jamais plus de
+  //  3, 05e-onglet-mv.js/05t-check-move.js). Bank de chaque point : « b » (ajouté par 05d-manoeuvre.js), interpolé entre les
+  //  points connus (trailFill) ; pas de pitch par point (moteur FW : attitude calculée seulement en fin de tour) — la pente du
+  //  ruban fait foi à la place, comme le fait déjà Warbirds quand son propre pitch par point manque.
   const TRAILS_KEY = "fwd-trails";
   let trailMode = "3"; try { const v = localStorage.getItem(TRAILS_KEY); if (["0", "1", "2", "3", "s3"].includes(v)) trailMode = v; } catch (e) {}
   const trailGroup = new THREE.Group(); world.add(trailGroup);
+  const RIB_W = 0.25, RIB_SUB = 8, bankDeg = b => BANK_DEG[norm6(b)] || 0;
+  function trailFill(e, get, circ) {                                   // valeur de chaque point, interpolée entre les points connus
+    const n = e.pts.length, out = new Array(n).fill(null), known = [];
+    e.pts.forEach((q, i) => { const v = get(q); if (v !== null) { out[i] = v; known.push(i); } });
+    if (!known.length) return null;
+    for (let i = 0; i < n; i++) {
+      if (out[i] !== null) continue;
+      const a = known.filter(k => k < i).pop(), b = known.find(k => k > i);
+      if (a === undefined) out[i] = out[b]; else if (b === undefined) out[i] = out[a];
+      else { let d = out[b] - out[a]; if (circ) { if (d > 180) d -= 360; if (d < -180) d += 360; } out[i] = out[a] + d * (i - a) / (b - a); }
+    }
+    return out;
+  }
+  // Géométrie d'une trace : points (sans doublons), courbe lissée, bank / altitude / cap de chaque point
+  function trailGeo(e) {
+    const banks = trailFill(e, q => Number.isInteger(q.b) ? bankDeg(q.b) : null, true) || e.pts.map(() => 0);
+    const G = { P: [], B: [], A: [], H: [] };
+    e.pts.forEach((q, i) => {                                           // points confondus (FP vertical sans changement d'altitude) : un seul
+      const P = posPoint(q), v = new THREE.Vector3(P.x, altY(q.alt), P.z), h = Number.isInteger(q.head) ? q.head : null, n = G.P.length;
+      if (n && v.distanceTo(G.P[n - 1]) < 1e-6) { G.B[n - 1] = banks[i]; if (h !== null) G.H[n - 1] = h; return; }
+      G.P.push(v); G.B.push(banks[i]); G.A.push(q.alt); G.H.push(h);
+    });
+    G.curve = G.P.length >= 2 ? new THREE.CatmullRomCurve3(G.P, false, "centripetal") : null;
+    return G;
+  }
+  // Position et attitude sur la trace à la fraction t du tour (0 = départ, 1 = arrivée ; un FP = une part égale du tour)
+  const RIB_UP = new THREE.Vector3(0, 1, 0);
+  function trailPose(G, t) {
+    const n = G.P.length;
+    if (!G.curve) return { pos: G.P[0].clone(), f: null, bank: G.B[0], h: G.H[0] };
+    t = clamp(t, 0, 1);
+    const u = t * (n - 1), i0 = Math.min(Math.floor(u), n - 2), w = u - i0;
+    let db = G.B[i0 + 1] - G.B[i0]; if (db > 180) db -= 360; if (db < -180) db += 360;
+    const f = G.curve.getTangent(t).normalize();
+    const h = G.H[w < 0.5 ? i0 : i0 + 1] !== null ? G.H[w < 0.5 ? i0 : i0 + 1] : G.H.find(x => x !== null);
+    return { pos: G.curve.getPoint(t), f, bank: G.B[i0] + db * w, h };
+  }
+  function ribbon(G, col, op) {
+    if (!G.curve) return;
+    const N = (G.P.length - 1) * RIB_SUB, ts = []; for (let i = 0; i <= N; i++) ts.push(i / N);
+    const pos = [], left = [], rightE = []; let prevR = null;
+    ts.forEach(t => {
+      const Q = trailPose(G, t), c = Q.pos, f = Q.f, bk = rad(Q.bank);
+      let r = new THREE.Vector3().crossVectors(f, RIB_UP);
+      if (r.length() < 0.25) {                                          // montée / piqué à la verticale : côté d'après le cap
+        if (Q.h !== null && Q.h !== undefined) { const m = mapVec(norm360(state.scen.north + 30 * Q.h)); r = new THREE.Vector3(m.x, 0, m.z).cross(RIB_UP); }
+        else if (prevR) r = prevR.clone();
+      }
+      r.normalize(); prevR = r.clone();
+      const nn = new THREE.Vector3().crossVectors(r, f).normalize();
+      const side = r.multiplyScalar(Math.cos(bk)).addScaledVector(nn, -Math.sin(bk)).multiplyScalar(RIB_W);   // aile droite en bas si bank à droite
+      const a = c.clone().sub(side), b = c.clone().add(side);
+      pos.push(a.x, a.y, a.z, b.x, b.y, b.z); left.push(a); rightE.push(b);
+    });
+    const idx = [];
+    for (let i = 0; i < ts.length - 1; i++) { const k = 2 * i; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
+    const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op * 0.5, side: THREE.DoubleSide, depthWrite: false }));
+    mesh.renderOrder = 2; trailGroup.add(mesh);
+    [left, rightE].forEach(E => trailGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(E),
+      new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: op }))));
+  }
   function drawTrails() {
     clearGroup(trailGroup);
     const n = trailMode === "s3" ? 3 : +trailMode; if (!n) return;
     state.planes.filter(p => trailMode !== "s3" || p === selected).forEach(p => {
       const col = new THREE.Color(SIDES[p.side].color);
       (p.trail || []).filter(e => e.turn > state.turn - n - 1).slice(-n).forEach(e => {
-        const age = state.turn - e.turn, op = [0.95, 0.95, 0.6, 0.35][age] || 0.3;
-        const pts = e.pts.map(q => { const P = posPoint(q); return new THREE.Vector3(P.x, altY(q.alt), P.z); });
-        const path = new THREE.CurvePath();
-        for (let k = 1; k < pts.length; k++) if (pts[k].distanceTo(pts[k - 1]) > 1e-6) path.add(new THREE.LineCurve3(pts[k - 1], pts[k]));
-        if (path.curves.length) trailGroup.add(new THREE.Mesh(new THREE.TubeGeometry(path, Math.max(8, path.curves.length * 6), 0.045, 6, false),
-          new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op })));
+        const age = state.turn - e.turn, op = [0.95, 0.65, 0.4][age] || 0.4, G = trailGeo(e);
+        if (!G.curve) return;
+        ribbon(G, col, op);
+        if (stemMode === "off") return;
+        (stemMode === "on" ? [G.P[0], G.P[G.P.length - 1]] : [G.P[G.P.length - 1]]).forEach(v => {
+          trailGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([v, new THREE.Vector3(v.x, 0.02, v.z)]),
+            new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: op * (stemMode === "on" ? 0.45 : 0.2) })));
+        });
       });
     });
   }

@@ -174,6 +174,8 @@
   $("camTop").onclick = leaveLevel(() => { const c = groupCenter(); goTo(camOff(c, 0.01, 0, 90), new THREE.Vector3(c.x, 0, c.z)); });
   $("camTrails").value = trailMode;
   $("camTrails").onchange = e => setTrailMode(e.target.value);
+  $("camStems").value = stemMode;
+  $("camStems").onchange = e => setStemMode(e.target.value);
   $("camModel").value = modelMode;
   $("camModel").onchange = e => { modelMode = e.target.value; try { localStorage.setItem("fwd-model", modelMode); } catch (err) {} refresh(); };
   $("camLabel").value = labelMode;
