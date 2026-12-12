@@ -649,7 +649,7 @@
           else if (ng) lerr("positive-G turns are not allowed with an NG transition (6.5)");
           else if (L.rate === "ET" && p.pq === "Recruit") lerr("recruits may not use the ET rate (13.1)");
           else if (!legalRate(L.rate, false)) lerr(L.rate + " rate not allowed at speed " + fmt1(s) + " in band " + band + (L.rate === "EZ" ? "" : " (minimum " + (rateMin(p, band, L.rate, false) === null ? "–" : fmt1(rateMin(p, band, L.rate, false))) + ", 5.2)"));
-          else turn = { rate: L.rate, dir, ng: false, prog: 0, paid: false, second: false };
+          else turn = { rate: L.rate, dir: bankDir(), ng: false, prog: 0, paid: false, second: false };
         }
         if (turn && !(sameSideRoll && !snap && !turn.ng && turn.dir === bankDir())) abandonTurn(target === 0 || target === 3 ? "rolling toward " + BANKS[target] : "rolled");
         else if (turn) {
@@ -703,7 +703,10 @@
             roll = null;
           }
         }
-        if (turn && turn.dir === dir && sameSideRoll && !snap) {    // virage déclenché ou continué par ce roulis (5.2)
+        if (turn && sameSideRoll && !snap) {    // virage déclenché ou continué par ce roulis (5.2) ; turn n'a survécu à
+          // l'abandon ci-dessus que si turn.dir === bankDir() — vrai aussi bien en "entrant" (LB→IL) qu'en "sortant"
+          // (IL→LB) d'un même côté, alors que le roulis LUI-MÊME change de lettre (RL puis RR) entre les deux (5.1) : ne
+          // plus comparer à `dir` (lettre de CE roulis), sans rapport avec le sens du virage en cours (bankDir()).
           const E = chartEntry(chartS, turn.rate), req = E ? (E.deg ? 1 : E.req[turn.second && E.req.length > 1 ? 1 : 0]) : null;
           // un virage ET un roulis écrits sur la même ligne d'un texte collé (« HT 3/3 L30 to SSW RR 3/3 to LB ») : pas de ligne
           //  « Turn » à part pour porter le facing (le roulis a déjà pris tous les FPs disponibles) — exécuté ici à la place,
