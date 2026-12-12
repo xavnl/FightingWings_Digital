@@ -128,14 +128,22 @@ COUNTER_ID = {"a6m3": "a6m3bvillet", "d3a2-val": "d3a2coral1942top", "hurricane-
 # SIMPLIFICATION DÉLIBÉRÉE (comme pour les autres couleurs de ce fichier) : une bande pleine largeur/hauteur à la bonne
 # position le long du fuselage, pas la forme exacte du chevron (qui n'a de sens que vu de dessus) — pas de vraie vue
 # de dessous sur la fiche pour savoir si la marque existe aussi sous l'avion ; demande explicite malgré tout.
-# id -> (couleur, [(fraction de début, fraction de fin), …] le long du fuselage, 0 = nez, 1 = queue). Plusieurs
-# fractions (12/12/2026, correctif : l'A6M2 n'a qu'UNE bande mesurée qui fusionnait les 2 vraies bandes du pion,
-# rendu reproché par l'utilisateur, « ne font plus qu'une ») pour garder l'écart entre deux marques séparées.
+# id -> (couleur, [(fraction de début, fraction de fin), …] le long du fuselage, 0 = nez, 1 = queue [,
+# ranges_dessous]). Plusieurs fractions (12/12/2026, correctif : l'A6M2 n'a qu'UNE bande mesurée qui fusionnait
+# les 2 vraies bandes du pion, rendu reproché par l'utilisateur, « ne font plus qu'une ») pour garder l'écart
+# entre deux marques séparées. 4e élément optionnel (toujours 12/12/2026, 2e correctif, « le dessous est
+# bizarre, une bande décalée ») : la vue de dessous (topU) et la vue de profil (prof) de la fiche ADC n'ont PAS
+# les mêmes proportions longueur nez→queue (empennage sensiblement plus long, en proportion, sur le dessin du
+# dessus que sur celui de profil) ; une même fraction mesurée sur le pion (qui ressemble au profil) tombe donc
+# plus avant sur le dessous que prévu (bande 2 tombant dans l'évasement de l'empennage plutôt que dans le
+# fuselage arrière droit) — fractions recalculées À PART pour le dessous, à la même position RELATIVE dans
+# le fuselage arrière (entre le bord de fuite de l'aile et le début de l'empennage) que sur le profil.
 STRIPE_ID = {"a6m3": ((213, 148, 69), [(0.63, 0.75)]),
              # A6M2 Zero (a6m2ak1941t, 12/12/2026, même demande que l'A6M3 ci-dessus) : deux bandes rouges rapprochées
              # juste derrière la verrière, mesurées séparément (couleur (127, 60, 55), hors cocardes des ailes) à
              # 65,5-69 % et 72,4-75,9 % de la longueur du fuselage, avec l'écart réel entre les deux conservé.
-             "a6m2-zero": ((127, 60, 55), [(0.655, 0.690), (0.724, 0.759)])}
+             "a6m2-zero": ((127, 60, 55), [(0.655, 0.690), (0.724, 0.759)],
+                           [(0.555, 0.596), (0.635, 0.676)])}
 
 
 def stripe_band(view, color, axis, frac0, frac1):
@@ -425,10 +433,12 @@ def box(pdf, country, bid="", name=""):
     if stripe:
         # fraction le long du fuselage (0 = nez, 1 = queue) : « droite » est le profil MIROIR (nez à droite) et
         # « dessous » est topU RETOURNÉ (flip, nez en bas) — fractions inversées (1 - f) dans ces deux vues.
-        col, ranges = stripe
+        col, ranges = stripe[0], stripe[1]
+        ranges_dessous = stripe[2] if len(stripe) > 2 else ranges
         for f0, f1 in ranges:
             gauche_v = stripe_band(gauche_v, col, "x", f0, f1)
             droite_v = stripe_band(droite_v, col, "x", 1 - f1, 1 - f0)
+        for f0, f1 in ranges_dessous:
             dessous_v = stripe_band(dessous_v, col, "y", 1 - f1, 1 - f0)
     return {
         "warn": warn, "dims": [L, S, H], "under": "#%02x%02x%02x" % under,
