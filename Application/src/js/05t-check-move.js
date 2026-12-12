@@ -70,7 +70,22 @@
       } else break;
       s = s.slice(m[0].length).trim();
     }
-    return { acts: out, leftover: s };
+    // 5.2 : un roulis (RR/RL, pas un snap) directement suivi d'un virage sur la même ligne (« RR 2/2 to IR EZ 3/3 R30 to W »,
+    //  Moves.txt tour 3 : la ligne ne déclare que 2H/1V = 3 FPs au total, pas 2+3 = 5) — ces FPs sont les MÊMES, pas deux blocs
+    //  séparés qui s'additionnent (lot 11) : le roulis porte le rythme du virage, et, si le virage demande plus de FPs que le
+    //  roulis n'en a besoin, le reste devient une ligne de virage ordinaire (avec son facing, s'il y en a un). Si le virage a
+    //  besoin d'autant ou moins de FPs que le roulis (pas de reste pour porter un éventuel facing), on ne fusionne pas : gardé
+    //  tel quel (deux actions, comme avant), par prudence.
+    const acts = [], merged = [];
+    for (let i = 0; i < out.length; i++) {
+      const a = out[i], b = out[i + 1];
+      if (b && /^roll[LR]$/.test(a.act) && b.act === "turn" && b.need > a.need) {
+        acts.push(Object.assign({}, a, { rate: b.rate }));
+        acts.push(Object.assign({}, b, { need: b.need - a.need }));
+        merged.push(a.need); i++;
+      } else acts.push(a);
+    }
+    return { acts, leftover: s, merged };
   }
   // ---- écritures plus libres des joueurs (tour 1 de Vicious Bees, 12/12/2026) : ramenées à l'écriture ci-dessus quand la
   //  lecture stricte ne comprend pas la ligne. « 3H,1V (4/4 TTL) Face N », « 3H HT(3/3) 30L to NE in 2238 »,
@@ -135,11 +150,11 @@
     else if ((m = /^(\d+)\s*V\b\s*(.*)$/i.exec(t0))) { v = +m[1]; rest = m[2]; }
     rest = rest.trim();
     if (!rest) return { Ls: [{ h, v, act: "fly" }], understood: true };
-    const { acts, leftover } = cmActions(rest);
+    const { acts, leftover, merged } = cmActions(rest);
     if (!acts.length) return { Ls: [{ h, v, act: "fly" }], understood: false };
     const build = a => { const L = { act: a.act }; if (a.rate) L.rate = a.rate; if (a.fac !== undefined) L.fac = a.fac; if (a.keep) L.keep = a.keep; return L; };
     const Ls = acts.length === 1 ? [Object.assign({ h, v }, build(acts[0]))] : acts.map(a => Object.assign({ h: a.need || 0, v: 0 }, build(a)));
-    return { Ls, understood: !leftover, split: acts.length > 1, extra: leftover };
+    return { Ls, understood: !leftover, split: acts.length > 1, merged: merged && merged.length ? merged : null, extra: leftover };
   }
   // tout le texte collé (en-tête, lignes de position et formule tolérées et ignorées) → { power, trans, lines, declaredEnd, notes, unread }
   const CM_MAN = /^\d{1,2}\s*[HV](?![A-Za-z])/i;                       // ligne de manœuvre : « nH », « nV », « nH/mV », « nHmV »
@@ -174,7 +189,8 @@
       const r = cmLine(line);
       if (!r) return;
       out.lines.push(...r.Ls);
-      if (r.split) out.notes.push("line " + (i + 1) + ": read as " + r.Ls.length + " actions, FPs taken from each action's own total — « " + line + " »");
+      if (r.merged) out.notes.push("line " + (i + 1) + ": roll + turn share the same " + r.merged.join("+") + " FP(s) (5.2), the rest is a plain continuing turn — « " + line + " »");
+      else if (r.split) out.notes.push("line " + (i + 1) + ": read as " + r.Ls.length + " actions, FPs taken from each action's own total — « " + line + " »");
       if (!r.understood) {
         const why = r.extra ? "trailing text not understood and ignored (« " + r.extra + " »)" : "not understood, kept as plain flying (" + r.Ls[0].h + "H" + (r.Ls[0].v ? "/" + r.Ls[0].v + "V" : "") + ")";
         out.unread.push("line " + (i + 1) + ": " + why + " — « " + line + " »");

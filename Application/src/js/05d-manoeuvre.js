@@ -642,8 +642,24 @@
       if (rolling) {
         const dir = act.endsWith("L") ? "L" : "R", snap = act.startsWith("snap"), target = norm6(bank + sideOf(dir));
         const sameSideRoll = target !== 0 && target !== 3 && Math.sign(target) === Math.sign(bank) && bank !== 3;
+        // 5.2 : roulis entre LB et IL (ou RB et IR) : ces FPs peuvent AUSSI déclencher un nouveau virage dans le sens du
+        //  bank (pas seulement continuer un virage déjà en cours) ; rythme choisi sur la ligne elle-même (L.rate)
+        if (!turn && sameSideRoll && !snap && L.rate) {
+          if (pureV) lerr("pure vertical flight: no turning, only vertical rolls (5.3)");
+          else if (ng) lerr("positive-G turns are not allowed with an NG transition (6.5)");
+          else if (L.rate === "ET" && p.pq === "Recruit") lerr("recruits may not use the ET rate (13.1)");
+          else if (!legalRate(L.rate, false)) lerr(L.rate + " rate not allowed at speed " + fmt1(s) + " in band " + band + (L.rate === "EZ" ? "" : " (minimum " + (rateMin(p, band, L.rate, false) === null ? "–" : fmt1(rateMin(p, band, L.rate, false))) + ", 5.2)"));
+          else turn = { rate: L.rate, dir, ng: false, prog: 0, paid: false, second: false };
+        }
         if (turn && !(sameSideRoll && !snap && !turn.ng && turn.dir === bankDir())) abandonTurn(target === 0 || target === 3 ? "rolling toward " + BANKS[target] : "rolled");
-        else if (turn) turn.prog += n;                            // 5.2 : roulis entre LB et IL (ou RB et IR) compté pour le virage
+        else if (turn) {
+          if (!turn.paid) {                                        // virage déclenché par ce roulis : payer son decel maintenant
+            const dr = decelRate(turn.rate, s), dd = turnDecel(p, dr) * k2, key = turn.rate.toLowerCase();
+            addD(dd, key, turn.rate + " turn, 30°, started by rolling" + (dr !== turn.rate ? " (" + dr + " decel at speed " + fmt1(s) + ", 5.5.1)" : "") + " (4.2, 5.2)");
+            turn.paid = true; turnTot.pos += dd; posTurns++; R.rateMax = Math.max(R.rateMax, RATES.indexOf(turn.rate));
+          }
+          turn.prog += n;                                          // 5.2 : roulis entre LB et IL (ou RB et IR) compté pour le virage
+        }
         if (roll && roll.dir !== dir) { if (roll.snap) lerr("a snap roll to the " + (roll.dir === "L" ? "left" : "right") + " is in progress: it may not be abandoned (7.0)"); else dropRoll(", rolling back"); }
         // roulis en sens inverse d'un roulis abandonné : ses premiers FPs le défont
         let nr = n, undoTxt = "";
@@ -686,6 +702,10 @@
             }
             roll = null;
           }
+        }
+        if (turn && turn.dir === dir && sameSideRoll && !snap) {    // virage déclenché ou continué par ce roulis (5.2)
+          const E = chartEntry(chartS, turn.rate), req = E ? (E.deg ? 1 : E.req[turn.second && E.req.length > 1 ? 1 : 0]) : null;
+          txt += (txt ? ", " : "") + turn.rate + dir + " turn " + Math.min(turn.prog, Math.max(req || 0, turn.prog)) + "/" + (req === null ? "?" : req);
         }
       } else if (act === "turn" || act === "ngturn") {
         const isNG = act === "ngturn", rate = L.rate || "EZ", fac = Math.max(0, Math.round(+L.fac || 0));

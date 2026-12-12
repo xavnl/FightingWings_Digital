@@ -61,6 +61,8 @@ l'utilisateur pensait à un autre avion.
 Lot 10 — **Tir défensif des bombardiers en règle Tiger Wings simplifiée (option, décochée par défaut) et infobulles cliquables
 de l'onglet Scenario, FAIT (12/12/2026)**, voir « Tir défensif Tiger Wings (option) et infobulles » plus bas.
 
+Lot 11 — **Roulis + virage simultané (règle 5.2), FAIT (12/12/2026)**, voir « Roulis + virage simultané » plus bas.
+
 Suite possible (rien de décidé) : voir les « Pas fait » de chaque lot (explosions, gros canons, roquettes, tir défensif des
 bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
 
@@ -342,8 +344,11 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
 - Plusieurs avions dans le texte → `readReport` / `showReport` / `applyReport` : la DERNIÈRE position écrite d'un avion fait foi (le
   récapitulatif corrige les fautes de frappe), le moteur rejoue le mouvement pour le trajet et `mvT` ; un écart est montré, jamais
   bloquant ; un avion déjà bougé est seulement corrigé ; refusé si le numéro de tour diffère. Pas de jets d'overstress / GLOC.
-- Vérifié avec le fichier du tour 1 : 19 avions sur 21 identiques au moteur. Pas fait : roulis LB ↔ IL joué EN MÊME TEMPS qu'un
-  nouveau virage (5.2, permis ; Zero #6), que le tableau de l'onglet Maneuver ne sait pas saisir.
+- Vérifié avec le fichier du tour 1 : 19 avions sur 21 identiques au moteur. Pas fait : un roulis LB ↔ IL joué EN MÊME TEMPS
+  qu'un nouveau virage (5.2, Zero #6) se lit maintenant dans le tableau de l'onglet Maneuver (lot 11), mais PAS encore ici si le
+  joueur l'écrit comme deux codes à la suite dans son texte collé (« RR 2/2 to IR TTR 1/2 ») : `cmActions` les lit comme deux
+  actions séparées et additionne leurs FPs (4 au lieu de 2 réellement joués) au lieu de les fusionner sur une seule ligne —
+  reste une ligne à corriger à la main dans le tableau si un joueur écrit son mouvement ainsi.
 
 ## Lecture de scénario PDF (lot 6 ; src/lire/scenario-reader.js, src/js/05u-scenario-pdf.js, onglet Scenario, 12/12/2026,
 étendu au format « Set Up: » de Jolly Rogers / Vicious Bees le 11/12/2026)
@@ -652,6 +657,69 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
   fusion automatique si une fiche TW abstraite existait (TW n'a pas de vraies fiches dans cette appli) ; test du bouton PBEM
   « Declare defensive fire » en mode TW fait seulement par appel direct des fonctions (le bouton est masqué hors multijoueur),
   jugé suffisant car il appelle exactement `defOfTW`/`defFireTW`, déjà vérifiées de bout en bout.
+- Option appliquée au scénario Vicious Bees (12/12/2026, demande de l'utilisateur, coché par lui-même dans l'onglet
+  Scenario de sa propre partie) : `Vicious Bees.json` garde `opts.twDefFire = true`. Les autres scénarios (Jolly
+  Rogers, et tout futur scénario) restent à la règle FW complète (10.5), par défaut (`opts.twDefFire` absent ou
+  false) — demande explicite de l'utilisateur de ne pas généraliser l'option.
+
+## Roulis + virage simultané (lot 11 ; src/js/05d-manoeuvre.js, 05e-onglet-mv.js, 12/12/2026)
+
+- Demande de l'utilisateur (« Ajouter la règle bank + turn qui n'est pas encore présente ») : règle 5.2, « Rolling While
+  Turning » — en roulant entre LB et IL, ou entre RB et IR, les FPs dépensés pour le roulis peuvent AUSSI compter pour un
+  virage dans le sens du bank. Le moteur savait déjà faire compter un roulis pour un virage DÉJÀ DÉCLARÉ (ligne « Turn »
+  jouée avant le roulis, ou virage reporté du tour précédent, p.mcarry) ; il manquait le cas où le roulis est la toute
+  première action du virage (pas de virage en cours) — exactement le trou relevé dans « Mouvements collés » (Zero #6,
+  Vicious Bees tour 1).
+- `simulate()` (bloc `rolling`) : si aucun virage n'est en cours, que le roulis est entre LB/IL ou RB/IR (`sameSideRoll`,
+  pas un snap roll), et que la ligne choisit un rythme (`L.rate`), ces FPs démarrent un nouveau virage dans le sens du
+  roulis — mêmes contrôles qu'une ligne « Turn » normale (vol pur vertical, transition NG, ET interdit aux recrues, rythme
+  légal à la vitesse et à la bande), même paiement de decel (une fois), `R.rateMax` et `posTurns` mis à jour pareil (pour
+  les effets NG inversés, 3.6). Le reste (continuer ce virage sur une ligne « Turn » séparée ensuite, le reporter au tour
+  suivant via `p.mcarry`, l'abandonner en roulant vers LV/IV ou IV) réutilise tel quel le mécanisme déjà en place. Un
+  rappel du progrès (« TTR turn 3/4 ») est ajouté au texte de la ligne — avec le mot « turn » exprès, pour ne pas
+  ressembler au format d'une vraie ligne « Turn » (« TTR 3/4 ») et éviter qu'un texte collé relisant ce rappel le prenne
+  pour une deuxième action (voir plus haut, « Mouvements collés »).
+- Onglet Maneuver (05e) : les lignes « Roll left » / « Roll right » (pas les snap rolls) ont maintenant, comme « Turn »,
+  un menu déroulant à côté (« no turn » ou un rythme) ; il est ignoré sans erreur si le bank du moment ne permet pas de
+  virage dans ce sens (roulis depuis LV, par exemple) — le moteur s'en charge, rien à vérifier côté affichage.
+- Vérifié (12/12/2026, navigateur réel, par appel direct de `window.__twd.simulate` sur une fiche de test complète,
+  Hurricane Mk.IA (Trop.) rééditée pour la bande ML) : un roulis RB → IR de 3 FPs démarre bien un virage TT (decel payé une
+  fois, `TTR turn 3/4`, pas d'erreur) ; enchaîné sur une ligne « Turn » séparée, le virage continue et exécute le facing
+  (EZR, 2 puis 3/3, facing NNE) ; un snap roll avec un rythme choisi ne déclenche RIEN (aucun decel de virage ajouté) ;
+  un rythme trop rapide pour la vitesse de départ (BT à 2.0) est refusé avec le même message qu'une ligne « Turn » normale.
+  Testé aussi dans l'onglet Maneuver réel (undo puis replanification d'un G3M2 de la partie Vicious Bees en cours) : le
+  menu « + EZ turn » apparaît bien à côté de « Roll right », n'ajoute aucune erreur quand le bank ne permet pas de virage
+  (LV) ; l'avion a été remis exactement dans son état d'origine après coup (`p.acc` corrigé à la main, fiche de test
+  retirée de `state.adcLib`) pour ne pas abîmer la partie en cours. `window.__twdErrors` vide dans tous les cas.
+- **Roulis + virage dans le texte collé (toujours lot 11, 12/12/2026)** : demande de l'utilisateur après coup (« Peux-tu
+  inclure un bank+turn dans la même ligne ? C'est assez courant ») — le point « Pas fait » ci-dessus (pas trouvé assez
+  important pour être fait d'emblée). Vérifié que c'est bien courant : `Documents originaux/Exemples de mouvement/Moves.txt`
+  (tour 3 du Zero #02, écriture réelle d'un joueur) contient exactement ce cas, « 2H/1V RR 2/2 to IR EZ 3/3 R30 to W » — la
+  ligne ne déclare que 2H/1V = 3 FPs au total, alors que la lecture d'avant (`cmActions`) aurait additionné le roulis (2) et
+  le virage (3) séparément = 5, soit 2 FPs de trop (les FPs du roulis et les 2 premiers FPs du virage sont LES MÊMES, 5.2,
+  pas deux blocs qui s'additionnent — exactement ce que lot 11 vient d'ajouter au moteur).
+  `cmActions` (05t-check-move.js) fusionne maintenant un roulis (RR/RL, pas un snap) directement suivi d'un virage : le
+  roulis porte le rythme du virage (comme l'onglet Maneuver), et si le virage demande plus de FPs que le roulis n'en a
+  besoin, le reste devient une ligne de virage ordinaire (avec son facing). Résultat pour l'exemple ci-dessus : ligne 1 =
+  roulis RR 2 FPs (rythme EZ, termine à IR) ; ligne 2 = virage EZ ordinaire, 1 FP (3 − 2), facing R30 vers W — total 3 FPs,
+  conforme à « 2H/1V ». Une note dédiée du Check move signale la fusion (« roll + turn share the same N FP(s) (5.2)… »).
+  **Pas fusionné** (gardé tel quel, comme avant) : un VIRAGE suivi d'un roulis (ordre inverse). Un autre exemple réel trouvé
+  dans le même fichier, « 1V BT 1/1 L30 to SW RL 3/3 to IL », a une ligne ne déclarant qu'1 FP mais un roulis qui réclame
+  3 FPs cumulés — ce n'est PAS un partage de FPs sur cette seule ligne (impossible, 3 > 1) mais un roulis qui s'accumule
+  SILENCIEUSEMENT sur PLUSIEURS lignes précédentes (non noté à chaque fois par ce joueur), un style d'écriture bien plus
+  libre que le cas « roulis puis virage » ci-dessus : fusionner ce cas sans se tromper demanderait de suivre un roulis en
+  arrière-plan sur TOUT le mouvement, pas seulement la ligne — jugé trop risqué à deviner sans un vrai cas qui échoue
+  à corriger ; reste à faire à la main dans le tableau si un joueur écrit son mouvement ainsi.
+- Vérifié (12/12/2026) : par appel direct (`cmActions`/`parseCheckMove` temporairement exposés sur `window.__twd`, retirés
+  ensuite) sur une page neuve (serveur de test privé, port 8824, **pas** la partie Vicious Bees en cours partagée avec
+  l'autre session) — fusion correcte (2 FPs partagés + 1 FP de reste) ; rejoué en entier par `simulate()` sur une fiche de
+  test (A6M3), avec un pitch de palier (LVL, pour ne pas fausser le calcul par la règle 5.5 « steep/vertical : Turn Chart
+  à vitesse −1.0 », repéré en testant d'abord avec un pitch STC) : roulis RB → IR exécuté, virage EZ 2/3 puis 3/3,
+  facing +30° exécuté, aucune erreur nouvelle. Puis testé dans l'onglet Maneuver RÉEL (page neuve, même serveur de test,
+  A6M3 #1 par défaut, sans fiche ADC assignée) : le texte exact de Moves.txt collé dans « Moved on paper instead? » →
+  Check move affiche bien la nouvelle note de fusion ; les messages « Not legal » restants viennent seulement de l'absence
+  de fiche ADC et d'un bank/pitch de départ différents de ceux du vrai Zero (pas de la fusion elle-même). `window.__twdErrors`
+  vide. Partie Vicious Bees en cours non touchée cette fois (serveur et port séparés).
 
 ## Étiquettes des avions en 3D (barre caméra, 11/12/2026)
 

@@ -18,10 +18,13 @@
   function lineRow(L, i, R) {
     const fo = facOpts(L, R), vr = /^(roll|snap)/.test(L.act || "") && isVertEnd(R);
     const rates = L.act === "ngturn" ? RATES.slice(0, 4) : RATES;
+    const rollTurn = L.act === "rollL" || L.act === "rollR";    // 5.2 : ces FPs de roulis peuvent aussi démarrer / continuer un virage
     return '<tr data-i="' + i + '"><td>' + (i + 1) + '</td><td><input data-k="h" type="number" min="0" step="1" value="' + (L.h || 0) + '"></td>' +
       '<td><input data-k="v" type="number" min="0" step="1" value="' + (L.v || 0) + '"></td>' +
       '<td><select data-k="act">' + ACTS.map(([v, t]) => opt(v, t, L.act || "fly")).join("") + "</select>" +
-      (L.act === "turn" || L.act === "ngturn" ? ' <select data-k="rate">' + rates.map(r => opt(r, (L.act === "ngturn" ? "NG " : "") + r, L.rate || "EZ")).join("") + "</select>" : "") + "</td>" +
+      (L.act === "turn" || L.act === "ngturn" ? ' <select data-k="rate">' + rates.map(r => opt(r, (L.act === "ngturn" ? "NG " : "") + r, L.rate || "EZ")).join("") + "</select>" :
+       rollTurn ? ' <select data-k="rate" title="Rolling between LB/IL or RB/IR: these FPs may also start or continue a turn in the direction of the bank (5.2)">' +
+         opt("", "no turn", L.rate || "") + RATES.map(r => opt(r, "+ " + r + " turn", L.rate || "")).join("") + "</select>" : "") + "</td>" +
       "<td>" + (fo ? '<select data-k="fac">' + fo.map(([v, t]) => opt(v, t, L.fac === undefined ? fo[0][0] : L.fac)).join("") + "</select>" : "") +
       (vr ? ' <select data-k="keep">' + opt("", "keep new bank", L.keep || "") + opt("back", "back to old bank", L.keep || "") + "</select>" : "") + "</td>" +
       '<td class="mvtxt" data-txt></td><td><button type="button" class="mini" data-del="' + i + '" title="Remove this line">✕</button></td></tr>';
@@ -158,6 +161,7 @@
     if (k === "act") {
       delete L.fac; delete L.keep;
       if ((L.act === "turn" || L.act === "ngturn") && !L.rate) L.rate = "EZ";
+      else if (!["turn", "ngturn", "rollL", "rollR"].includes(L.act)) delete L.rate;   // garde le rythme en passant rollL ↔ rollR (5.2)
       if (L.act === "ngturn" && L.rate === "ET") L.rate = "BT";
       if (L.act === "turn" || L.act === "ngturn") L.fac = 1;
       if (L.act === "rv") { L.h = 0; L.v = 0; L.fac = selected.bank && selected.bank !== 3 ? 5 : 6; }
