@@ -128,12 +128,14 @@ COUNTER_ID = {"a6m3": "a6m3bvillet", "d3a2-val": "d3a2coral1942top", "hurricane-
 # SIMPLIFICATION DÉLIBÉRÉE (comme pour les autres couleurs de ce fichier) : une bande pleine largeur/hauteur à la bonne
 # position le long du fuselage, pas la forme exacte du chevron (qui n'a de sens que vu de dessus) — pas de vraie vue
 # de dessous sur la fiche pour savoir si la marque existe aussi sous l'avion ; demande explicite malgré tout.
-# id -> (couleur, fraction de début, fraction de fin) le long du fuselage (0 = nez, 1 = queue).
-STRIPE_ID = {"a6m3": ((213, 148, 69), 0.63, 0.75),
+# id -> (couleur, [(fraction de début, fraction de fin), …] le long du fuselage, 0 = nez, 1 = queue). Plusieurs
+# fractions (12/12/2026, correctif : l'A6M2 n'a qu'UNE bande mesurée qui fusionnait les 2 vraies bandes du pion,
+# rendu reproché par l'utilisateur, « ne font plus qu'une ») pour garder l'écart entre deux marques séparées.
+STRIPE_ID = {"a6m3": ((213, 148, 69), [(0.63, 0.75)]),
              # A6M2 Zero (a6m2ak1941t, 12/12/2026, même demande que l'A6M3 ci-dessus) : deux bandes rouges rapprochées
-             # juste derrière la verrière, mesurées (couleur (127, 60, 55), hors cocardes des ailes) entre 66 % et 76 %
-             # de la longueur du fuselage — fusionnées en une seule bande (même simplification que l'A6M3).
-             "a6m2-zero": ((127, 60, 55), 0.655, 0.76)}
+             # juste derrière la verrière, mesurées séparément (couleur (127, 60, 55), hors cocardes des ailes) à
+             # 65,5-69 % et 72,4-75,9 % de la longueur du fuselage, avec l'écart réel entre les deux conservé.
+             "a6m2-zero": ((127, 60, 55), [(0.655, 0.690), (0.724, 0.759)])}
 
 
 def stripe_band(view, color, axis, frac0, frac1):
@@ -423,10 +425,11 @@ def box(pdf, country, bid="", name=""):
     if stripe:
         # fraction le long du fuselage (0 = nez, 1 = queue) : « droite » est le profil MIROIR (nez à droite) et
         # « dessous » est topU RETOURNÉ (flip, nez en bas) — fractions inversées (1 - f) dans ces deux vues.
-        col, f0, f1 = stripe
-        gauche_v = stripe_band(gauche_v, col, "x", f0, f1)
-        droite_v = stripe_band(droite_v, col, "x", 1 - f1, 1 - f0)
-        dessous_v = stripe_band(dessous_v, col, "y", 1 - f1, 1 - f0)
+        col, ranges = stripe
+        for f0, f1 in ranges:
+            gauche_v = stripe_band(gauche_v, col, "x", f0, f1)
+            droite_v = stripe_band(droite_v, col, "x", 1 - f1, 1 - f0)
+            dessous_v = stripe_band(dessous_v, col, "y", 1 - f1, 1 - f0)
     return {
         "warn": warn, "dims": [L, S, H], "under": "#%02x%02x%02x" % under,
         "faces": {
