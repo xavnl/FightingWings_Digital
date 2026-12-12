@@ -201,7 +201,10 @@
       if (b2 !== undefined && (q = /^([+-]?\d*\.?\d+)(?:[\s,]+(.*))?$/.exec(t))) { accP = q[1]; if (q[2] && !/^[0.\s-]*$/.test(q[2])) mcs.push(q[2].trim()); return " "; }
       mcs.push(t); return " ";
     });
-    const toks = rest.split(/[\s,]+/).filter(Boolean);
+    // report de virage / roulis écrit « BT L1/2 » (rythme, côté, fait/total ; Training Game de l'utilisateur, 12/12/2026) au
+    //  lieu de la forme courte « 1BTL » : ramené à la forme courte avant la lecture jeton par jeton (comme SS/SK/ST, parseCarry)
+    const rest2b = rest.replace(/\b(N?(?:EZ|TT|HT|BT|ET)|S[SKT])\s+([LR])\s*(\d+)\s*\/\s*\d+\b/gi, "$3$1$2");
+    const toks = rest2b.split(/[\s,]+/).filter(Boolean);
     const d = { c: a.c, r: a.r, hex2: b ? { c: b.c, r: b.r } : null, head };
     if (own) d.owner = own;
     if (hand) d.hand = hand;

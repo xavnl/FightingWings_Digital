@@ -705,7 +705,28 @@
         }
         if (turn && turn.dir === dir && sameSideRoll && !snap) {    // virage déclenché ou continué par ce roulis (5.2)
           const E = chartEntry(chartS, turn.rate), req = E ? (E.deg ? 1 : E.req[turn.second && E.req.length > 1 ? 1 : 0]) : null;
-          txt += (txt ? ", " : "") + turn.rate + dir + " turn " + Math.min(turn.prog, Math.max(req || 0, turn.prog)) + "/" + (req === null ? "?" : req);
+          // un virage ET un roulis écrits sur la même ligne d'un texte collé (« HT 3/3 L30 to SSW RR 3/3 to LB ») : pas de ligne
+          //  « Turn » à part pour porter le facing (le roulis a déjà pris tous les FPs disponibles) — exécuté ici à la place,
+          //  dès que le virage est terminé (L.tfac, posé par la fusion du texte collé, 05t-check-move.js ; jamais par l'onglet
+          //  Maneuver, qui garde une ligne « Turn » séparée pour ça, lot 11)
+          const tfac = Math.max(0, Math.round(+L.tfac || 0));
+          if (tfac && E && req !== null && turn.prog >= req) {
+            const maxFac = E.deg ? E.deg / 30 : 1, dr2 = decelRate(turn.rate, s), dd2 = turnDecel(p, dr2) * k2, key2 = turn.rate.toLowerCase();
+            if (tfac > maxFac) lerr(E.deg ? "at most " + E.deg + "° per FP at this rate and speed (5.2)" : "one 30° facing per " + req + " FP" + (req > 1 ? "s" : "") + ": put the next one on another line (5.2)");
+            else {
+              for (let k = 1; k < tfac; k++) { addD(dd2, key2, turn.rate + " turn, extra 30° (4.2)"); turnTot.pos += dd2; }
+              if (isInv(bank)) invPosFac += tfac;
+              face(tfac, dir);
+              R.gUse.push({ rate: turn.rate, ng: false, n: tfac });
+              if (turn.rate === "ET") R.etFac += tfac;
+              txt += (txt ? ", " : "") + turn.rate + dir + " " + req + "/" + req + " " + dir + (30 * tfac) + " to " + HEADINGS[head];
+              turn = { rate: turn.rate, dir, ng: false, prog: 0, paid: false, second: E.req && E.req.length > 1 };
+              maneuvers++;
+            }
+          } else {
+            txt += (txt ? ", " : "") + turn.rate + dir + " turn " + Math.min(turn.prog, Math.max(req || 0, turn.prog)) + "/" + (req === null ? "?" : req) +
+              (tfac ? " — turn in progress, facing after " + (req === null ? "?" : req) + " FP" + (req > 1 ? "s" : "") + " (carried if the move ends, 5.2)" : "");
+          }
         }
       } else if (act === "turn" || act === "ngturn") {
         const isNG = act === "ngturn", rate = L.rate || "EZ", fac = Math.max(0, Math.round(+L.fac || 0));
