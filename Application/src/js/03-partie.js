@@ -111,9 +111,6 @@
     out.mp = g.mp && typeof g.mp === "object" ? g.mp : null;                         // multijoueur (05h-mp.js)
     out.seq = Math.round(+g.seq || 0);                                                // ordre d'arrivée des mouvements (7.1.5)
     out.adcLib = adcLib;
-    // règles optionnelles (Scenario tab) : twDefFire = tir défensif des bombardiers en règle Tiger Wings simplifiée (14.3)
-    //  au lieu de la règle Fighting Wings complète (10.5) ; décochée par défaut (05p-combat.js, 05q-onglet-combat.js)
-    out.opts = { twDefFire: !!(g.opts && g.opts.twDefFire) };
     return out.planes.length ? out : null;
   }
   let state = null;
@@ -122,7 +119,7 @@
   if (!state) state = cleanGame(clone(window.TWD_START || DEFAULT));
   setBoard(state.scen.board);
   let selected = state.planes.find(p => p.id === state.sel) || state.planes[0];
-  const gameData = () => ({ v: 1, turn: state.turn, scen: state.scen, sel: selected.id, dice: state.dice || [], init: state.init || null, boost: state.boost || {}, nextTails: state.nextTails || null, shots: state.shots || [], checks: state.checks || [], dz: state.dz || [], seq: state.seq || 0, mp: state.mp || null, adcLib: state.adcLib || [], opts: state.opts || { twDefFire: false },
+  const gameData = () => ({ v: 1, turn: state.turn, scen: state.scen, sel: selected.id, dice: state.dice || [], init: state.init || null, boost: state.boost || {}, nextTails: state.nextTails || null, shots: state.shots || [], checks: state.checks || [], dz: state.dz || [], seq: state.seq || 0, mp: state.mp || null, adcLib: state.adcLib || [],
     planes: state.planes.map(p => { const q = Object.assign({}, p); delete q.obj; return q; }) });
   function save() { try { localStorage.setItem(GAME_KEY, JSON.stringify(gameData())); } catch (e) {} }
 

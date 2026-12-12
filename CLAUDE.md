@@ -58,8 +58,9 @@ danger du head-on » plus bas. Le tir défensif des autres bombardiers (demande 
 Nell de Vicious Bees avait déjà ses arcs complets depuis le 5/12/2026 (voir « Scénario Vicious Bees » plus bas) — à clarifier si
 l'utilisateur pensait à un autre avion.
 
-Lot 10 — **Tir défensif des bombardiers en règle Tiger Wings simplifiée (option, décochée par défaut) et infobulles cliquables
-de l'onglet Scenario, FAIT (12/12/2026)**, voir « Tir défensif Tiger Wings (option) et infobulles » plus bas.
+Lot 10 — **Infobulles cliquables de l'onglet Scenario, FAIT (12/12/2026)** ; l'option de tir défensif « Tiger Wings
+simplifiée » faite le même jour a été RETIRÉE le jour même (fausse distinction : la règle FW 10.5 est la seule applicable,
+voir « Tir défensif Tiger Wings » plus bas).
 
 Lot 11 — **Roulis + virage simultané (règle 5.2), FAIT (12/12/2026)**, voir « Roulis + virage simultané » plus bas.
 
@@ -590,77 +591,30 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
   − 10 pour un pilote vétéran + héros), zone retirée après un seul contrôle (collision ou pas). `window.__twdErrors` vide dans
   tous les cas, aucune nouvelle erreur console après le correctif d'`applyMove()`.
 
-## Tir défensif Tiger Wings (option) et infobulles (lot 10 ; src/js/05p-combat.js, 05q-onglet-combat.js, 05h-mp.js,
-05-panneau.js, 03-partie.js, src/body.html, src/style.css, 12/12/2026)
+## Tir défensif Tiger Wings (lot 10, FAIT puis RETIRÉ le 12/12/2026 ; infobulles conservées)
 
-- Demande de l'utilisateur : des parties commencent à mélanger les règles Fighting Wings et Tiger Wings ; il a demandé la règle
-  de tir défensif des bombardiers de Tiger Wings (14.3) comme option décochée par défaut, et au passage (pour aérer la page
-  Scenario) de mettre tout le texte explicatif des paragraphes derrière une infobulle cliquable, en plus gros et en noir.
-  Pendant le travail, l'utilisateur a collé les commentaires de conception de l'auteur du jeu expliquant POURQUOI la règle FW
-  (10.5) est volontairement plus précise que celle de TW/Warbirds : les mitrailleurs tirent et suivent en continu tout le tour
-  (tir défensif résolu avant les armes fixes), −10 contre un tireur qui a fait un tir suivi sur eux, et surtout les joueurs ont
-  une vue « ruche » de toute la carte que les vrais mitrailleurs n'ont pas (responsables d'abord de leur avion, puis de leur
-  formation, rarement de tout le ciel, munitions limitées) — d'où les règles FW de feu combiné par formation et de restriction
-  de portée (10.5, p. 26) que la règle TW simplifiée n'a pas. Confirme que la règle FW déjà en place est le modèle complet et
-  que celle demandée ici est l'alternative volontairement plus simple, pour les parties mixtes.
-- **Option** (`state.opts.twDefFire`, bool, décochée par défaut ; `cleanGame`/`gameData` dans 03-partie.js) : case « Tiger Wings
-  bomber defensive fire » dans une nouvelle section « Optional rules » de l'onglet Scenario, placée juste après le paragraphe
-  Map (demande explicite de l'utilisateur). `renderDefFire()` (05q-onglet-combat.js) devient un aiguilleur : si l'option est
-  cochée, titre et libellé de la section Defensive fire changent dynamiquement (« Tiger Wings 14.3, simplified… », « Bombers
-  firing » au lieu de « Gunners ») et `renderDefFireTW()` s'affiche à la place de l'ancienne fonction FW (renommée
-  `renderDefFireFW()`, inchangée).
-- **Règle TW 14.3 lue** (`Documents originaux\Régles, aides\Tiger Wings Rules Final Draft Jun-2026 after edit.pdf`,
-  `pdftotext -layout`) : prime shooter (le bombardier le plus proche ; égalité = plus basse note de critique, puis le premier
-  de la liste) — tous les modificateurs du tir viennent de lui ; interdits : pitch steep/vertical sauf classe F, L ou D ;
-  rythme > HT interdit à TOUT LE MONDE sans exception de classe (contrairement à FW) ; déflexion ignorée ; résolu avec un seul
-  jet de % contre les odds du prime shooter + modificateurs (−5 par hex sous sa portée maxi ; les autres bombardiers cochés ne
-  font QUE décaler les odds d'une colonne vers la droite par tranche de deux, 3 décalages maxi, au lieu d'additionner leur
-  facteur d'attaque) ; note de critique et AF du prime shooter = meilleurs parmi SES PROPRES armes défensives utilisables
-  (14.3.5, indépendamment l'une de l'autre) ; dégâts/critiques/rechargement/enrayage « per Module 7.0 » = le moteur générique
-  déjà partagé avec la règle FW, pas redéfini.
-- **Choix d'implémentation** : l'application n'a pas les données abstraites de BBIC de TW (odds et note de critique globales
-  par fiche) — seulement les fiches ADC FW (facteurs d'attaque par arme et par portée `gunAF`, arcs `DEF_ARCS`). La règle TW
-  réutilise donc telle quelle la physique d'arc / portée / limite verticale du moteur FW (`DEF_ARCS`, `defGunOn`) pour savoir
-  SI une arme peut porter sur la cible, mais applique la RÉSOLUTION propre à TW (prime shooter unique, décalage de colonne,
-  déflexion ignorée — déjà le cas dans `defOf` FW, donc rien à changer là —, restriction de classe au pitch, rythme > HT
-  interdit à tous). Nouvelles fonctions dans 05p-combat.js, à côté de (et sans toucher) `defOf`/`defFire`/`DEF_ARCS`/`defGunOn`
-  /`defFireWhy` FW : `defFireWhyTW` (interdits 14.3.2), `gunMaxRange` (portée maxi listée d'une arme, pour le modificateur de
-  portée), `defBestGunTW` (meilleure arme défensive utilisable d'un bombardier donné sur la cible), `defOfTW` (prime shooter,
-  décalage, odds, modificateurs, texte), `defTextTW`, `defFireTW` (jet, dégâts, munitions, enrayage, rechargement, critiques —
-  réutilise `applyHits`/`rollLH`/`hitsAt` du moteur commun). UI (05q-onglet-combat.js) : `defCandidatesTW` (n'importe quel
-  bombardier du même camp ayant une arme défensive, PAS seulement les coéquipiers de formation comme en FW),
-  `renderDefFireTW()` (case à cocher par bombardier, aperçu, chance de toucher), boutons Declare/Fire aiguillés sur `o.selTW`
-  (liste d'ids simple) au lieu de `o.sel` (« id:gun » FW). PBEM (05h-mp.js, `resolveDeclared`) : `p.defDecl.tw` aiguille vers
-  `defOfTW`/`defFireTW` au lieu de `defGunners`/`defOf`/`defFire`.
-- **Infobulles cliquables** (`<details class="infobox"><summary>ⓘ What is this?</summary>…</details>`, repris du motif déjà
-  utilisé une fois dans la page ; aucun JS nouveau, comportement natif du navigateur) : appliquées aux paragraphes
-  explicatifs de « Select ADC folder », « Open scenario (PDF) », « Formations (8.5) » et « Map », plus la nouvelle section
-  « Optional rules ». CSS (style.css) : `.infobox summary` (résumé cliquable, orange, sans puce), `.infobox > .note` (texte
-  une fois ouvert : 15px au lieu de 12px, noir `var(--ink)` au lieu de gris `var(--muted)`) — ne touche PAS `.note` ailleurs
-  dans la page.
-- Vérifié (12/12/2026, navigateur réel, build/dist/flight-table.html, config « dist ») : moteur (`window.__twd.defOfTW` /
-  `defFireTW`) sur 3 avions construits (Nell #1 proche, Nell #2 loin, cible F4U-1D), fiches ADC complètes injectées via
-  localStorage (`fwd-game-v1:<dossier>`) — prime shooter correct (le plus proche), décalage de colonne (+1 pour 1 bombardier
-  en plus), modificateur de portée (−5 par hex sous la maxi), interdiction pitch steep/vertical sauf classe F/L/D (testé sur
-  un D3A2 en vertical : autorisé), interdiction rythme > HT sans exception de classe, meilleure arme/note de critique parmi
-  plusieurs armes utilisables (14.3.5), résolution complète (jet, hits, critique, munitions) — tout conforme au calcul à la
-  main. **UI RÉELLE** (pas seulement les fonctions du moteur) : partie de test chargée via localStorage, onglet Combat ouvert
-  par un vrai clic, case à cocher « Bombers firing » affichée avec Nell #1/#2, aperçu et chance de toucher mis à jour en direct
-  en cochant le 2e bombardier (72,5 % → 85,5 %, « 1 extra bomber also firing: +1 column »), clic réel sur « Defensive fire (%) »
-  → tir résolu (3 hits, critique carburant, fuite mineure), le Nell qui vient de tirer redevient indisponible (« no defensive
-  gun can bear on the target », arme déjà utilisée ce tour) ; option décochée en direct → titre et libellé reviennent à
-  « (10.5...) » / « Gunners » sans erreur. `window.__twdErrors` vide dans tous les cas. Un bug a été trouvé et corrigé en route :
-  les fiches ADC de test envoyées trop allégées (sans `power`/`prot`) faisaient planter `window.__twd` dès le chargement de la
-  page (TypeError avant même que `window.__twd` existe) — sans rapport avec le code livré, uniquement un défaut de mes données
-  de test ; corrigé en utilisant des fiches complètes.
-- Pas fait : pas de bouton de choix de côté pour l'arme à main en mode TW (reste celui de FW, `p.hhSide`, partagé) ; pas de
-  fusion automatique si une fiche TW abstraite existait (TW n'a pas de vraies fiches dans cette appli) ; test du bouton PBEM
-  « Declare defensive fire » en mode TW fait seulement par appel direct des fonctions (le bouton est masqué hors multijoueur),
-  jugé suffisant car il appelle exactement `defOfTW`/`defFireTW`, déjà vérifiées de bout en bout.
-- Option appliquée au scénario Vicious Bees (12/12/2026, demande de l'utilisateur, coché par lui-même dans l'onglet
-  Scenario de sa propre partie) : `Vicious Bees.json` garde `opts.twDefFire = true`. Les autres scénarios (Jolly
-  Rogers, et tout futur scénario) restent à la règle FW complète (10.5), par défaut (`opts.twDefFire` absent ou
-  false) — demande explicite de l'utilisateur de ne pas généraliser l'option.
+- Demande initiale de l'utilisateur (12/12/2026) : des parties commencent à mélanger les règles Fighting Wings et Tiger Wings ;
+  il a demandé la règle de tir défensif des bombardiers de Tiger Wings (14.3) comme option décochée par défaut (case « Tiger
+  Wings bomber defensive fire » dans une section « Optional rules » de l'onglet Scenario, aiguillant `renderDefFire()` entre
+  deux moteurs, `defOf`/`defFire` FW et de nouvelles fonctions `defOfTW`/`defFireTW` dans 05p-combat.js, plus le branchement
+  PBEM dans 05h-mp.js) — entièrement fait et vérifié (navigateur réel, moteur et UI, chiffrages comparés aux deux règles sur
+  le scénario Vicious Bees).
+- **Retiré le même jour** : l'utilisateur a réalisé que la règle de tir défensif des bombardiers de Tiger Wings EST celle de
+  Fighting Wings (10.5) — ce n'est pas une règle distincte/simplifiée, contrairement à ce qu'il pensait en la demandant. La
+  règle FW 10.5 reste donc la SEULE règle de tir défensif de l'appli, de nouveau sans option (comme avant le lot 10) : section
+  « Optional rules » retirée de `src/body.html` ; `state.opts.twDefFire`, `renderDefFireTW()`/`defCandidatesTW` (05q-onglet-
+  combat.js), `defFireWhyTW`/`gunMaxRange`/`defBestGunTW`/`defOfTW`/`defTextTW`/`defFireTW` (05p-combat.js), le branchement
+  `p.defDecl.tw` (05h-mp.js) et la case `opts` de `cleanGame`/`gameData` (03-partie.js) supprimés ; `window.__twd` ne les
+  expose plus. `Vicious Bees.json` garde encore `opts.twDefFire: true` sur le disque (champ mort, plus lu par rien) — pas
+  touché : l'utilisateur avait déjà coché/décoché cette case lui-même dans sa propre partie, ce n'est pas à moi de rééditer
+  son fichier de sauvegarde pour un simple réglage qu'il gère depuis la page (voir [[feedback-ui-toggles-user-does-it]]).
+- **Conservées** : les infobulles cliquables (`<details class="infobox">`, CSS `.infobox`) ajoutées au même lot pour « Select
+  ADC folder », « Open scenario (PDF) », « Formations (8.5) » et « Map » — demande séparée (aérer l'onglet Scenario), toujours
+  valable, non concernée par ce retrait.
+- Vérifié (12/12/2026, navigateur réel, build/dist/flight-table.html, config « dist », partie Vicious Bees réelle rechargée
+  depuis `localStorage`) : section « Optional rules » bien absente, onglet Combat → Defensive fire affiche à nouveau
+  uniquement « (10.5; resolved before the fixed gun attacks) » / « Gunners » (plus de bascule), tir défensif FW normal
+  (combinaison par formation, restriction de portée) fonctionne comme avant le lot 10 ; `window.__twdErrors` vide.
 
 ## Roulis + virage simultané (lot 11 ; src/js/05d-manoeuvre.js, 05e-onglet-mv.js, 12/12/2026)
 
@@ -703,13 +657,15 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
   besoin, le reste devient une ligne de virage ordinaire (avec son facing). Résultat pour l'exemple ci-dessus : ligne 1 =
   roulis RR 2 FPs (rythme EZ, termine à IR) ; ligne 2 = virage EZ ordinaire, 1 FP (3 − 2), facing R30 vers W — total 3 FPs,
   conforme à « 2H/1V ». Une note dédiée du Check move signale la fusion (« roll + turn share the same N FP(s) (5.2)… »).
-  **Pas fusionné** (gardé tel quel, comme avant) : un VIRAGE suivi d'un roulis (ordre inverse). Un autre exemple réel trouvé
-  dans le même fichier, « 1V BT 1/1 L30 to SW RL 3/3 to IL », a une ligne ne déclarant qu'1 FP mais un roulis qui réclame
-  3 FPs cumulés — ce n'est PAS un partage de FPs sur cette seule ligne (impossible, 3 > 1) mais un roulis qui s'accumule
-  SILENCIEUSEMENT sur PLUSIEURS lignes précédentes (non noté à chaque fois par ce joueur), un style d'écriture bien plus
-  libre que le cas « roulis puis virage » ci-dessus : fusionner ce cas sans se tromper demanderait de suivre un roulis en
-  arrière-plan sur TOUT le mouvement, pas seulement la ligne — jugé trop risqué à deviner sans un vrai cas qui échoue
-  à corriger ; reste à faire à la main dans le tableau si un joueur écrit son mouvement ainsi.
+  **Pas fusionné à ce stade** (gardé tel quel, comme avant ; complété juste après, voir « Virage + roulis, ordre inverse »
+  plus bas) : un VIRAGE suivi d'un roulis (ordre inverse). Un autre exemple réel trouvé dans le même fichier, « 1V BT 1/1
+  L30 to SW RL 3/3 to IL », a une ligne ne déclarant qu'1 FP mais un roulis qui réclame 3 FPs cumulés — ce n'est PAS un
+  partage de FPs sur cette seule ligne (impossible, 3 > 1) mais un roulis qui s'accumule SILENCIEUSEMENT sur PLUSIEURS
+  lignes précédentes (non noté à chaque fois par ce joueur), un style d'écriture bien plus libre que le cas « roulis puis
+  virage » ci-dessus : fusionner CE cas précis (cumul sur plusieurs lignes) sans se tromper demanderait de suivre un
+  roulis en arrière-plan sur TOUT le mouvement, pas seulement la ligne — jugé trop risqué à deviner sans un vrai cas qui
+  échoue à corriger ; reste à faire à la main dans le tableau si un joueur écrit son mouvement ainsi (toujours vrai : un
+  garde-fou, ajouté juste après, fait retomber automatiquement sur ce comportement plutôt que de fusionner à tort).
 - Vérifié (12/12/2026) : par appel direct (`cmActions`/`parseCheckMove` temporairement exposés sur `window.__twd`, retirés
   ensuite) sur une page neuve (serveur de test privé, port 8824, **pas** la partie Vicious Bees en cours partagée avec
   l'autre session) — fusion correcte (2 FPs partagés + 1 FP de reste) ; rejoué en entier par `simulate()` sur une fiche de
@@ -720,6 +676,41 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
   Check move affiche bien la nouvelle note de fusion ; les messages « Not legal » restants viennent seulement de l'absence
   de fiche ADC et d'un bank/pitch de départ différents de ceux du vrai Zero (pas de la fusion elle-même). `window.__twdErrors`
   vide. Partie Vicious Bees en cours non touchée cette fois (serveur et port séparés).
+- **Virage + roulis, ordre inverse (toujours lot 11, 12/12/2026)** : demande de l'utilisateur après coup (« Autre règle
+  manquante à ajouter ? Oui le virage + roll »), avec deux exemples réels tirés par lui de ses propres fichiers de
+  mouvements : « 1V BT 1/1 L30 to SW RL 3/3 to IL » (virage 1 FP < roulis 3 FP) et « 3H HT 3/3 L30 to SSW RR 3/3 to LB »
+  (virage 3 FP = roulis 3 FP, confirmé verbatim dans `FW Oscars over Darwin.txt` ligne 56). `cmActions` fusionne
+  maintenant les DEUX ordres (roulis puis virage, ou virage puis roulis) et les trois cas de besoin : virage > roulis
+  (déjà fait, inchangé) ; virage ≤ roulis — plus de ligne « Turn » à part pour porter un facing éventuel (le roulis a
+  déjà tous les FPs disponibles) : nouveau champ `L.tfac` (moteur, 05d-manoeuvre.js, distinct de `L.fac` réservé au
+  facing des roulis verticaux) qui fait exécuter le facing du virage PAR LA LIGNE DE ROULIS elle-même, dès que son
+  virage est terminé, avec les mêmes mécanismes qu'une vraie ligne « Turn » (decel par 30° supplémentaire, bascule
+  `invPosFac`/`ngUprightFac`, remise à zéro du virage pour un éventuel cycle de 30° suivant) ; si le roulis a encore des
+  FPs à jouer après (virage fini avant le roulis, 1er exemple), une 2e ligne de roulis NUE (sans rythme) les prend.
+  **Garde-fou** : la fusion n'a lieu que si le TOTAL de FPs qu'elle réclame (le plus grand des deux besoins) retombe
+  exactement sur les FPs DÉCLARÉS de cette ligne (« nH »/« mV » de tête) — sinon, pas de fusion (comportement d'avant,
+  deux actions séparées) : c'est exactement ce qui distingue les deux exemples de l'utilisateur. Le 2e (3 FP = 3 FP)
+  retombe juste et se fusionne. Le 1er, lu SEUL sur sa ligne, voudrait aussi fusionner (1 FP + 2 FP de reste = 3), mais
+  dans son VRAI mouvement à 4 lignes cette ligne ne déclare que 1 FP (« 1V ») — le roulis puise en réalité sur des FPs de
+  lignes PRÉCÉDENTES (non notées comme roulis par ce joueur), un cas déjà identifié ci-dessus comme trop risqué à deviner
+  sans suivre un roulis en arrière-plan sur tout le mouvement : le garde-fou fait retomber automatiquement sur l'ancien
+  comportement (pas de fusion, à corriger à la main) plutôt que de fabriquer 2 FPs qui n'existent pas sur cette ligne.
+  **Bug du moteur trouvé et corrigé en testant le 2e exemple (RR de IL vers LB, un roulis qui « sort » d'un bank
+  inversé plutôt que d'y « entrer »)** : le virage déclenché par un roulis (lot 11, gate `!turn && sameSideRoll...`)
+  mémorisait `turn.dir` = la LETTRE du roulis (« R » ou « L », sens de rotation du cercle des 6 bank) au lieu du
+  CÔTÉ du virage (`bankDir()`, gauche/droite) — les deux coïncident pour un roulis qui approfondit le bank (LB → IL,
+  RB → IR, déjà testé en lot 11) mais PAS pour un roulis qui en ressort (IL → LB, IR → RB : lettre opposée, même virage
+  en cours) — un virage à gauche en cours était abandonné par erreur dès qu'un roulis « sortant » apparaissait. Corrigé
+  (`turn = {..., dir: bankDir(), ...}` à la création) ; la vérification de continuité un peu plus bas comparait aussi
+  `turn.dir === dir` (la lettre de CE roulis précis) au lieu de se fier au contrôle d'abandon juste au-dessus (qui
+  garantit déjà `turn.dir === bankDir()`) — simplifié en retirant cette comparaison redondante et fausse.
+  Vérifié (12/12/2026, navigateur réel, par `simulate()` direct sur une fiche de test et par le Check move réel de
+  l'onglet Maneuver, serveur de test privé, port 8825, **pas** la partie Vicious Bees en cours) : les deux exemples
+  réels fusionnent/ne fusionnent pas exactement comme prévu (note « roll + turn share the same N FP(s) » pour le 2e,
+  note « read as 2 actions » pour le 1er) ; `simulate()` sur le 2e exemple (IL → LB) exécute le bank ET le facing de
+  30° sans erreur (bug du `turn.dir` ci-dessus corrigé après l'avoir trouvé exactement sur ce test) ; re-testé aussi le
+  sens RB → IR (régression) et le cas roulis-puis-virage déjà committé (`a162e4e`) : inchangés. `window.__twdErrors`
+  vide dans tous les cas, y compris après le retrait final de l'export de débogage temporaire.
 
 ## Test du Check move sur un vrai journal PBEM, Curtiss Hawk 75A-3 (lot 12 ; src/js/05t-check-move.js, 03-partie.js, 12/12/2026)
 

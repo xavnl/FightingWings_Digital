@@ -77,9 +77,7 @@
     $("scNorth").value = String(S.north);
     $("scBoard").value = S.board;
     $("scBoardNote").textContent = mapState[S.board] === "missing" ? "image not found: grid only (python tools/extract_vassal.py, then tools/build.py)" : "41 × 54 hexes, 1001 to 5054";
-    $("optTwDef").checked = !!(state.opts || {}).twDefFire;
   }
-  $("optTwDef").addEventListener("change", e => { state.opts = Object.assign({}, state.opts, { twDefFire: e.target.checked }); save(); refresh(); });
   $("scNorth").innerHTML = NORTH_OPTIONS.map(o => '<option value="' + o.a + '">' + o.label + "</option>").join("");
   $("scBoard").innerHTML = Object.keys(BOARDS).map(k => '<option value="' + k + '">' + BOARDS[k].label + "</option>").join("");
 

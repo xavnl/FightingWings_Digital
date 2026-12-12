@@ -225,4 +225,4 @@
   showTab(currentTab);
   refresh(); loop();
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { buildCompass(); refresh(); });
-  window.__twd = { state, hexName, parseHex, hexDist, rangeHex, parseLine, lineOf, bandOf, ADC_LIB, COUNTERS, simulate, logText, endLineOf, parseCarry, cleanGame, shotOf, fire, deflection, oddsOf, inHArc, endChecks, mpOf, ordersData, importOrders, resolveDeclared, initOf, orderOf, tailCheck, formationCheck, blindTo, isUnsighted, relBearing, defOf, defFire, defOfTW, defFireTW, critCount, baseLH, hitsAt, hitChance, doCheck, __cmActions: typeof cmActions !== "undefined" ? cmActions : null, __parseCheckMove: typeof parseCheckMove !== "undefined" ? parseCheckMove : null };
+  window.__twd = { state, hexName, parseHex, hexDist, rangeHex, parseLine, lineOf, bandOf, ADC_LIB, COUNTERS, simulate, logText, endLineOf, parseCarry, cleanGame, shotOf, fire, deflection, oddsOf, inHArc, endChecks, mpOf, ordersData, importOrders, resolveDeclared, initOf, orderOf, tailCheck, formationCheck, blindTo, isUnsighted, relBearing, defOf, defFire, critCount, baseLH, hitsAt, hitChance, doCheck };

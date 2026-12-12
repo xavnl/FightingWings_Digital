@@ -88,13 +88,6 @@
     // 8.3 : tir défensif d'abord, puis tirs air-air, puis largages
     declaredDef().sort((a, b) => ord.indexOf(a) - ord.indexOf(b)).forEach(p => {
       const d = p.defDecl, tg = state.planes.find(q => q.id === d.tgt);
-      if (d.tw) {                                                            // règle Tiger Wings simplifiée (option, 14.3)
-        const ids = d.ids || [], S = tg ? defOfTW(tg, ids) : { errs: ["no target"] };
-        p.defDecl = null;
-        if (!ids.length || S.errs.length) { msgs.push(callsign(p) + ": no defensive fire (" + (S.errs[0] || "no gun can fire") + ")"); return; }
-        defFireTW(tg, ids); msgs.push(callsign(p) + ": defensive fire at " + callsign(tg) + " (Tiger Wings 14.3)");
-        return;
-      }
       const G = tg ? defGunners(p).filter(x => (d.sel || {})[x.p.id + ":" + x.g.id] && defGunOn(x.p, x.g, tg).ok && !defFireWhy(x.p).length) : [];
       const S = defOf(tg, G); p.defDecl = null;
       if (!G.length || S.errs.length) { msgs.push(callsign(p) + ": no defensive fire (" + (S.errs[0] || "no gun can fire") + ")"); return; }
