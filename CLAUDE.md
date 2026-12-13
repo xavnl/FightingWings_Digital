@@ -1290,6 +1290,37 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
 - Pas fait : les autres simplifications déjà actées pour la zone de danger du tir fixe (lot 9 : expiration au tour
   suivant plutôt que les lignes 3:00/9:00 exactes) s'appliquent pareil ici, sans changement.
 
+## Aperçu du tir aux armes fixes dans l'onglet Log, sans jet de dé (lot 24 ; src/js/05l-log.js, 13/12/2026)
+
+- Demande de l'utilisateur, avec un exemple chiffré de ce que les arbitres écrivent à la main (Range, FP, Initial/
+  Final Defl, Defence, Initial/Final odds, Modifiers, Final shot) : d'abord compris comme « changer le format du
+  calcul de combat », corrigé en cours de route par l'utilisateur (« Stop. La page combat génère le log correctement,
+  simplement le rajouter au log de la page LOG ») — le détail déjà calculé par `shotOf`/`shotText` (05p-combat.js,
+  identique en substance à l'exemple de l'utilisateur : portée, déflexion initiale/finale, attaque, modificateurs,
+  colonne finale) était déjà correct et déjà écrit dans `p.logs` (onglet Log, section « Previous turns ») UNE FOIS
+  le tir réellement résolu (bouton Fire) — vérifié par un test en navigateur réel avant de répondre. Ce qui manquait
+  (confirmé par l'utilisateur, « Ajoute juste le texte sans le jet de dé pour le moment ») : ce même détail n'était
+  visible NULLE PART avant la résolution du tir — pendant qu'un tir est en préparation dans l'onglet Combat (cible et
+  armes choisies, mais bouton Fire pas encore cliqué), l'onglet Log ne montrait toujours que le mouvement du tour,
+  jamais le tir prévu.
+- `renderLog()` : si l'avion sélectionné a un tir aux armes fixes EN PRÉPARATION dans l'onglet Combat (`cbOpt[p.id]`,
+  objet non gardé de 05q-onglet-combat.js, une cible choisie) et n'a PAS ENCORE tiré ses armes fixes ce tour-ci
+  (`isFixedShot`, comme le reste du code qui détecte un tir déjà résolu), `shotOf`/`shotText` sont recalculés (mêmes
+  fonctions, mêmes modificateurs que `$("cbPreview")` de l'onglet Combat — AUCUN changement au moteur de calcul lui-
+  même, exactement ce que l'utilisateur a demandé de ne pas toucher) et ajoutés, préfixés « Planned shot (not yet
+  rolled): », dans la section « This turn » de l'onglet Log, à côté du texte de mouvement déjà présent. Dès que le
+  tir est réellement résolu (Fire), cet aperçu disparaît de « This turn » (la garde `isFixedShot` bascule) et le texte
+  complet, jet de dé compris, apparaît à sa place normale dans « Previous turns » (p.logs, inchangé depuis toujours).
+  Pas de jet de dé dans l'aperçu : il n'y en a pas encore eu, exactement comme demandé.
+- Vérifié (13/12/2026, navigateur réel, serveur de test port 8825, jamais la partie Vicious Bees en cours) : avion de
+  test avec cible choisie dans l'onglet Combat (sans cliquer Fire) → onglet Log, section « This turn », montre bien
+  « Planned shot (not yet rolled): » suivi du détail complet (Range, Initial/Final Deflection, Attack, Mods, Final),
+  sans aucun jet ; après avoir cliqué Fire, l'aperçu disparaît de « This turn » et le texte complet (avec le jet, les
+  munitions, les critiques) apparaît dans « Previous turns », comme avant ce lot. `window.__twdErrors` vide dans les
+  deux cas.
+- Pas fait (hors de la demande explicite, « pour le moment ») : pas d'aperçu équivalent pour le tir défensif (dfOpt,
+  pas demandé) ; pas de jet de dé ajouté à cet aperçu (demande explicite de l'utilisateur de s'en passer pour l'instant).
+
 ## Partage d'une partie (tools/share.py, 5/12/2026, comme Warbirds Digital)
 
 - `python tools/share.py "scenarios/Vicious Bees/Vicious Bees.json"` (depuis Application\, lance build.py) → `build/partage/<nom du JSON>/` :
