@@ -60,7 +60,7 @@
     if (k === "dive") return v + D.diveAdd;
     if (k === "min") {                                           // 16.3.1 : volets en réglage atterrissage, −0.5 vitesse mini ajustée
       const r = v + D.minAdd;
-      if (p.flaps !== "land") return r;
+      if (p.flaps !== "land" || flapsJammed(p)) return r;
       const floor = flapMinFloor(p);
       return floor === null ? r - 0.5 : Math.max(floor, r - 0.5);
     }
@@ -122,7 +122,10 @@
   const flapLv = f => f === "land" ? 2 : f === "mvr" ? 1 : 0;
   const flapTarget = p => hasFlaps(p) ? (p.mv && p.mv.flaps) || "" : "";
   const flapEffLv = p => Math.min(flapLv(p.flaps || ""), flapLv(flapTarget(p)));
-  const flapsBenefit = p => flapEffLv(p) >= 1;                            // −0.5 vitesse mini de virage (5.8.1 ; mvr OU land)
+  //  volets endommagés par survitesse (16.3.1, dégâts « Flaps jammed », posés plus bas dans simulate() ou par un critique de
+  //  combat, 05p-combat.js) : coincés tels quels, PLUS AUCUN bénéfice (virage ni palier), mais le decel normal reste dû
+  const flapsJammed = p => count(p, "Flaps jammed") > 0;
+  const flapsBenefit = p => flapEffLv(p) >= 1 && !flapsJammed(p);        // −0.5 vitesse mini de virage (5.8.1 ; mvr OU land)
   const gearTarget = p => hasGear(p) ? (p.mv && p.mv.gear) || "" : "";
   const gearActive = p => !!(p.gear === "down" || gearTarget(p) === "down");   // sorti OU en transit (16.3.1)
   // plancher propre à une fiche (texte libre, ex. Gladiator Mk.II : « landing setting cannot reduce minimum speed to < 1.0 »)
@@ -570,14 +573,31 @@
     if (flapTarget(p) !== (p.flaps || "") && gearTarget(p) !== (p.gear || "")) err("only flaps or gear may transit in the same turn, not both (16.3.1)");
     if (hasFlaps(p)) {
       const oldF = p.flaps || "", newF = flapTarget(p);
+      if (flapsJammed(p) && newF !== oldF) err("flaps are jammed: stuck in the current setting (16.3.1)");
       let fd = 0, why = "";
       if (oldF === "land") { fd = 1 + fvt(s, 2); why = "landing flaps staying in, or transiting out of, the landing setting: 1 + 1/2 start speed in decel (16.3.1)"; }
       else if (newF === "land") { fd = 1; why = "flaps transiting to the landing setting: 1 decel (16.3.1)"; }
       else if (oldF === "mvr" || newF === "mvr") { fd = 1; why = "wing flaps, maneuver setting: in, transiting to, or out of (5.8.1, 16.3.1)"; }
       if (fd && p.gifted) { R.notes.push("Gifted pilot: flap decel waived (16.3.1)"); fd = 0; }
       if (fd) addD(fd * k2, "fl", why);
+      // ---- survitesse (16.3.1) : volets endommagés si la vitesse de DÉPART dépasse la vitesse mini LISTÉE (non ajustée)
+      //  + 2.0 (réglage atterrissage) ou + 3.0 (réglage manœuvre / combat) ; une seule fois (pas de cumul, jam in place).
+      //  Comme R.oilStarve (3.6) : simulate() ne pose qu'un drapeau de résultat, posé en vrai (p.crits) seulement à
+      //  l'Apply (05e-onglet-mv.js) — simulate() tourne aussi en aperçu, avant toute décision du joueur.
+      if (!flapsJammed(p)) {
+        const rawMin = perfRaw(p, band, "min"), over = oldF === "land" || newF === "land" ? 2 : oldF === "mvr" || newF === "mvr" ? 3 : null;
+        if (rawMin !== null && over !== null && s > rawMin + over) { R.flapsOverspeed = over; R.notes.push("Speed " + fmt1(s) + " > listed min. +" + fmt1(over) + ": flaps damaged, jam in place, no more benefit, normal decel still applies (16.3.1)"); }
+      }
     }
-    if (gearActive(p)) { const gd = fvt(s, 2); if (gd) addD(gd * k2, "gr", "landing gear down or in transit: 1/2 start speed in decel (16.3.1)"); }
+    if (gearActive(p)) {
+      const gd = fvt(s, 2); if (gd) addD(gd * k2, "gr", "landing gear down or in transit: 1/2 start speed in decel (16.3.1)");
+      // ---- survitesse (16.3.1) : train endommagé si la vitesse de départ dépasse la vitesse mini listée + 3.0 (landing
+      //  incident, pas modélisé) ; même principe que R.flapsOverspeed ci-dessus, posé en vrai seulement à l'Apply.
+      if (!count(p, "Landing gear damaged")) {
+        const rawMin = perfRaw(p, band, "min");
+        if (rawMin !== null && s > rawMin + 3) { R.gearOverspeed = true; R.notes.push("Speed " + fmt1(s) + " > listed min. +3.0: landing gear damaged (landing incident, 16.3.1)"); }
+      }
+    }
 
     // ---- F. vol standard pur vertical (6.2) et MC (6.1.3) : changement imposé par l'attitude de DÉPART, appliqué au début ----
     const planV = mv.lines.reduce((t, L) => t + Math.max(0, Math.round(+L.v || 0)), 0), planH = mv.lines.reduce((t, L) => t + Math.max(0, Math.round(+L.h || 0)), 0);

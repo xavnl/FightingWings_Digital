@@ -1439,6 +1439,55 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
   bogue déjà repéré en marge du lot 19 (seuil D10 du disabling de pilote) — toujours pas touché, sans rapport avec cette
   demande.
 
+## Dégâts de survitesse des volets et du train (lot 26 ; src/js/05d-manoeuvre.js, 05e-onglet-mv.js, 13/12/2026)
+
+- Demande de l'utilisateur : le point « pas fait » laissé de côté au lot 20 (16.3.1, texte exact `rules.txt` ~l.7685-7692) :
+  « Non-combat flaps in landing / maneuver setting are damaged if A/C speed exceeds listed min. +2.0 / listed min. +3.0,
+  respectively. […] Damaged flaps jam in place, offer no benefits, but incur normal decel. […] Gear down or in transit
+  […] Gear damaged if speed exceeds listed min. +3.0. Damaged gear = landing incident. » « Listed min. » = la vitesse
+  mini LISTÉE de la fiche (`perfRaw`, non ajustée par les dégâts, la charge ou le bénéfice des volets), pas la vitesse
+  mini AJUSTÉE utilisée partout ailleurs dans le moteur — distinction explicite du texte de règle.
+- Contrôlé à chaque tour où les volets sont dans (ou transitent vers/depuis) le réglage manœuvre ou atterrissage, et où
+  le train est sorti ou en transit (mêmes conditions que le decel de configuration déjà codé, lot 20) : si la vitesse de
+  DÉPART dépasse `perfRaw(p, band, "min")` + 2.0 (volets en réglage atterrissage) ou + 3.0 (volets en réglage manœuvre ;
+  train, même seuil +3.0), un dégât est posé — une seule fois, pas de cumul (« jam in place » = un état, pas un compteur).
+  Comme `R.oilStarve` (lot 2, oil starvation 3.6) : `simulate()` ne pose qu'un DRAPEAU DE RÉSULTAT (`R.flapsOverspeed` /
+  `R.gearOverspeed`), jamais `p.crits` directement — `simulate()` tourne aussi en simple aperçu, avant toute décision du
+  joueur ; la mutation réelle (`p.crits.concat(...)`) n'a lieu qu'à l'Apply (`applyMove()`, 05e-onglet-mv.js), exactement
+  au même endroit et sur le même principe que `R.oilStarve`.
+- Réutilise les noms de critique DÉJÀ TIRÉS par les tables de critiques du combat (05p-combat.js, depuis le lot 4) :
+  « Flaps jammed » et « Landing gear damaged » — jusqu'ici posés par un coup au but mais JAMAIS consommés par le moteur
+  de vol (`dmgOf()`), trou relevé dès le lot 20 (« l'effet des critiques […] jamais consommés par dmgOf() »). En
+  réutilisant ces mêmes noms pour la survitesse, un seul `count(p, "Flaps jammed")` sert pour les DEUX causes (critique de
+  combat ou survitesse) et ce lot referme du même coup ce trou-là, pas seulement celui demandé. `flapsJammed(p)` (nouvelle
+  fonction, 05d-manoeuvre.js) : volets coincés (`count(p, "Flaps jammed") > 0`), consommé par `flapsBenefit()` (plus de
+  bénéfice de vitesse mini de virage, 5.8.1) ET par `perfVal(p, band, "min")` (plus de −0.5 vitesse mini de PALIER du
+  réglage atterrissage) — « offer no benefits » couvre donc les deux bénéfices existants des volets, pas un seul ; le
+  decel de configuration (lignes `addD` déjà codées au lot 20) reste inchangé, non filtré par `flapsJammed` : « incur
+  normal decel » — l'avion garde le poids mort de volets coincés sortis. Volets coincés : toute tentative de DÉCLARER un
+  changement de réglage est refusée (« flaps are jammed: stuck in the current setting »), rester dans le même réglage ne
+  déclenche aucune erreur — lecture littérale de « jam in place ». Train endommagé (« Gear damaged = landing incident ») :
+  seulement enregistré (critique + note) sans comportement supplémentaire, aucune séquence d'atterrissage n'étant
+  modélisée dans ce projet (pas de « jam in place » explicite pour le train dans le texte de la règle, contrairement aux
+  volets — pas étendu par analogie).
+- Simplification délibérée, documentée plutôt que devinée : la nuance « Combat-flaps in combat setting = No damage if
+  speed ≤ max level, or per ADC notes » (le texte appelle le réglage manœuvre « combat setting », cf. « Specify landing,
+  maneuver (combat) or up setting ») n'est pas implémentée — seuil unique +3.0 pour le réglage manœuvre, sans l'exemption
+  « tant que la vitesse ne dépasse pas la vitesse maxi de palier » ni la clause « or per ADC notes » (aucune fiche de ce
+  projet n'a une telle note). Si cette exemption devait un jour changer un résultat observable (`listed min + 3.0` sous
+  la vitesse maxi de palier d'un avion donné), la lecture actuelle serait légèrement plus stricte que la règle.
+- Vérifié (13/12/2026, par appel direct de `window.__twd.simulate` / `perfVal` / `flapsBenefit`, serveur de test port
+  8826, fiche synthétique « Test Flaps », volets de manœuvre, mini listée 3.0) : volets manœuvre à 6.5 (> 3.0+3.0) →
+  `R.flapsOverspeed: 3`, note correcte ; à 5.5 (≤ seuil) → rien. Volets atterrissage à 5.5 (> 3.0+2.0) → `R.flapsOverspeed:
+  2` ; à 4.5 → rien. Train sorti à 6.5 (> 3.0+3.0) → `R.gearOverspeed: true` ; à 5.5 → rien. Volets déjà « Flaps jammed » :
+  `flapsBenefit` passe à `false`, `perfVal(…, "min")` ne retranche plus 0.5 (3.0 au lieu de 2.5) ; tentative de changer de
+  réglage → erreur bloquante ; rester dans le même réglage → aucune erreur. `window.__twdErrors` vide dans tous les cas ;
+  la consommation réelle à l'Apply (`p.crits`) n'a pu être revérifiée dans l'UI réelle (un avion de test mis en place par
+  mutation directe de l'état, en contournant les actions normales du joueur, ne redéclenche pas le rendu du panneau
+  Maneuver, qui reste figé sur un instantané pris à l'ouverture de l'onglet pour ce tour — artefact de l'outillage de
+  test, sans rapport avec ce correctif) : le code de consommation est la copie exacte, ligne pour ligne, du mécanisme
+  déjà en production pour `R.oilStarve`, au même endroit du même fichier.
+
 ## Partage d'une partie (tools/share.py, 5/12/2026, comme Warbirds Digital)
 
 - `python tools/share.py "scenarios/Vicious Bees/Vicious Bees.json"` (depuis Application\, lance build.py) → `build/partage/<nom du JSON>/` :

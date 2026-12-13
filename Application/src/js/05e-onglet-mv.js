@@ -265,6 +265,8 @@
     }
     if (R.fixViol) { p.fixOut = state.turn + 1; if (wingmenOf(p).length) p.form = "flexible"; text += "\nFixed formation limits exceeded (" + R.fixViol.join(", ") + "): out of formation (8.5.1)"; }
     if (R.oilStarve) { p.crits = (p.crits || []).concat("Power loss"); text += "\nOil starvation: one step power loss critical hit (3.6)"; }
+    if (R.flapsOverspeed) { p.crits = (p.crits || []).concat("Flaps jammed"); text += "\nOverspeed: flaps damaged, jam in place, no more benefit (16.3.1)"; }
+    if (R.gearOverspeed) { p.crits = (p.crits || []).concat("Landing gear damaged"); text += "\nOverspeed: landing gear damaged (landing incident, 16.3.1)"; }
     p.logs = (p.logs || []).filter(x => x.turn !== state.turn).concat({ turn: state.turn, text });
     p.trail = (p.trail || []).filter(e => e.turn !== state.turn && e.turn > state.turn - 3).concat({ turn: state.turn, pts: R.track.map(q => ({ c: q.c, r: q.r, hex2: q.hex2, alt: q.alt, head: q.head, b: q.b })) });
     // VFPs joués (exception VFP de la transition suivante, 6.1.4) ; pas d'exception après un reversal, un décrochage, une sortie de vrille ou une correction NG
