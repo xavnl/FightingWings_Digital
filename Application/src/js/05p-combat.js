@@ -332,6 +332,8 @@
   const pilotIdxs = p => crewNames(p).map((n, i) => i).filter(i => /^(co-)?pilot$/i.test(crewNames(p)[i]));
   const flyable = (C, i) => C[i] !== "KIA" && C[i] !== "OUT";
   const activePilot = p => { const C = crewSt(p); return pilotIdxs(p).find(i => flyable(C, i)); };          // undefined : plus aucun pilote
+  //  un bombardier ou navigateur vivant (indemne), s'il y en a un, pour la prise de commande de secours (11.3)
+  const bombNavIdx = p => { const C = crewSt(p), N = crewNames(p); return N.map((n, i) => i).filter(i => /bomb|nav/i.test(N[i])).find(i => flyable(C, i)); };
   const radial = a => /radial/i.test((a && a.enginePower) || "");
   const destroysAt = (p, k) => ["M", "H"].includes(clsOf(p)) ? 3 : 2;            // deux longerons / queues : F, L ; trois : M et plus
   function shotDown(tg, sh, why, L) {
@@ -443,13 +445,29 @@
   }
   // membre d'équipage touché : au hasard parmi les vivants ; 1re blessure d'un pilote = blessé (+20…), 2e = hors de combat (D10 : ≤ 5,
   //  encore 2 × D10 tours, sinon tué) ; non-pilote blessé = hors de combat ; deux blessures tuent ; avion abattu seulement quand
-  //  PLUS AUCUN pilote (ni le pilote, ni un éventuel co-pilote) ne peut plus voler (13.1 ; pas de tour de rôle, cf. pilotIdxs)
+  //  PLUS AUCUN pilote (ni le pilote, ni un éventuel co-pilote) ne peut plus voler (13.1 ; pas de tour de rôle, cf. pilotIdxs) —
+  //  SAUF si un bombardier ou navigateur encore valide tente alors de prendre les commandes (11.3, jet unique ≤ 40, une seule
+  //  fois par avion, « bnRoll ») : succès = vole désormais comme un pilote recrue déjà blessé (pq Recruit + wia, pour de bon —
+  //  toutes les restrictions 13.1 du recrue et le +20 blessé s'appliquent alors via p.pq / p.wia, sans code séparé) ; les
+  //  qualités propres au PILOTE d'origine (as, héros, crack shot, gifted) ne s'appliquent plus à lui ; échec = abattu comme
+  //  si personne n'avait tenté. Un avion sans bombardier ni navigateur vivant, ou qui a déjà tenté et raté, est abattu direct.
   function crewHit(tg, kind, ctx, L) {
     const C = crewSt(tg), names = crewNames(tg), pilots = pilotIdxs(tg);
     const alive = C.map((s, i) => i).filter(i => C[i] !== "KIA" && !(ctx.nonPilot && pilots.includes(i)));
     if (!alive.length) { L.push("    no living crew member: no effect"); return; }
     const i = alive.length > 1 ? alive[dieRoll(alive.length, "which crew member", ctx.sh) - 1] : alive[0], who = names[i] || "crew " + (i + 1);
-    const isPilot = pilots.includes(i), downIfNoPilot = why => { if (pilots.every(j => !flyable(C, j))) shotDown(tg, ctx.sh, why, L); };
+    const isPilot = pilots.includes(i);
+    const downIfNoPilot = why => {
+      if (!pilots.every(j => !flyable(C, j))) return;
+      if (tg.bnRoll) { shotDown(tg, ctx.sh, why, L); return; }
+      const bn = bombNavIdx(tg);
+      if (bn === undefined) { shotDown(tg, ctx.sh, why, L); return; }
+      tg.bnRoll = true;
+      const d = dieRoll(100, "bombardier/navigator takes over (11.3)", ctx.sh);
+      if (d <= 40) { tg.pq = "Recruit"; tg.wia = true; tg.ace = tg.hero = tg.gifted = false; tg.crack = 0;
+        L.push("    " + (names[bn] || "crew " + (bn + 1)) + " takes over the controls: % " + pad2(d) + " ≤ 40, flies the rest of the game as a WIA recruit pilot (11.3)"); }
+      else { L.push("    no pilot left: % " + pad2(d) + " > 40, " + (names[bn] || "crew " + (bn + 1)) + " fails to take over"); shotDown(tg, ctx.sh, why, L); }
+    };
     if (kind === "KIA" || (!isPilot && C[i]) || (isPilot && C[i] === "OUT")) {
       C[i] = "KIA"; L.push("    " + who + " killed" + (kind === "WIA" ? " (second wound)" : ""));
       if (isPilot) downIfNoPilot("pilot killed");

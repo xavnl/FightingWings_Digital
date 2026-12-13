@@ -1365,6 +1365,43 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
   avant ce lot) ; le bogue DÉJÀ REPÉRÉ en marge du lot 19 (seuil D10 du disabling de pilote, « rules.txt » semble dire
   ≤6 = tué / >6 = disabled, le code fait l'inverse ≤5 = disabled / ≥6 = tué — pas touché ici, hors de cette demande).
 
+## Prise de commande par un bombardier / navigateur sans pilote (lot 24 ; src/js/05p-combat.js, 03-partie.js, 13/12/2026)
+
+- Demande de l'utilisateur, après le lot 23 : le reste de la clause finale de 11.3 laissée de côté (« prise de commande par
+  un bombardier/navigateur sans rôle pilote »). Texte exact (`rules.txt`, 11.3, « Crew Losses ») : « In A/C with no pilots
+  left, a bombardier or navigator may take-over and fly the A/C as if a WIA recruit if they make a one-time percentile
+  roll of ≤ 40. » Ne s'applique qu'une fois : « one-time » — un seul avion n'a droit qu'à UNE tentative pour toute la partie.
+- `bombNavIdx(p)` (à côté de `pilotIdxs`/`activePilot`) : premier membre d'équipage encore valide (ni KIA ni OUT) dont le
+  nom contient « bomb » ou « nav » (`crewNames`, insensible à la casse — couvre « navigator », « bomb-aimer » et
+  « bombardier-nav. » des fiches du projet, G3M2 m22 Nell et H6K4 Mavis). `crewHit()` : quand `downIfNoPilot` constate que
+  PLUS AUCUN pilote (ni le pilote, ni un éventuel co-pilote, lot 23) ne peut plus voler, au lieu d'abattre l'avion tout de
+  suite : si la tentative a déjà eu lieu cette partie (`tg.bnRoll`, déjà vrai) OU qu'aucun bombardier/navigateur valide ne
+  reste, abattu direct comme avant (aucun changement pour un avion sans ce rôle, ou qui a déjà raté sa tentative) ; sinon
+  jet % unique (`tg.bnRoll` posé à vrai dans tous les cas, succès ou échec, pour ne jamais retenter) : ≤ 40 = prise de
+  commande réussie, > 40 = échec, avion abattu comme si personne n'avait tenté.
+- « fly the A/C as if a WIA recruit » : repris littéralement en posant `p.pq = "Recruit"` et `p.wia = true`, à CE MOMENT ET
+  POUR DE BON — aucun code séparé n'était nécessaire ailleurs : toutes les restrictions 13.1 de la recrue (pas de snap roll,
+  ET, virage NG, roulis vertical, aucun tailing, rafale toujours longue, **aucune attaque si blessé** — donc le bombardier
+  aux commandes ne peut plus tirer d'armes fixes, lecture littérale de « WIA recruit pilots may not make attacks of any
+  kind », lot 18) et le +20 blessé (tir, décrochage/vrille) s'appliquent déjà partout dans le moteur via `p.pq` / `p.wia`,
+  sans savoir qui pilote réellement. Les qualités propres au PILOTE D'ORIGINE (`p.ace`, `p.hero`, `p.gifted`, `p.crack`,
+  champs de l'avion entier, pas par membre d'équipage) sont remises à zéro au moment de la prise de commande : un
+  bombardier improvisé n'est pas l'as inscrit sur la fiche. Les restrictions de tailing du recrue (8.1.1, déjà codées au
+  lot 3) et le malus d'initiative (−4, déjà codé) suivent aussi automatiquement, via `p.pq`.
+- `tg.bnRoll` persisté (`cleanGame`, 03-partie.js, comme `wia`/`severe`) pour qu'une tentative déjà faite (réussie ou
+  ratée) ne soit jamais retentée après Apply ou rechargement de la partie.
+- Vérifié (13/12/2026, navigateur réel, serveur de test port 8826 — même fonctions temporairement exposées sur
+  `window.__twd`, retirées avant la build finale) : fiche synthétique « Two pilots, bombardier-nav. (FG)… » (comme le
+  G3M2 Nell) — pilote et co-pilote déjà morts, bombardier-nav(2) valide ; dernier pilote tué (jet % forcé ≤ 40 via
+  `Math.random`) → `pq: "Recruit"`, `wia: true`, `ace`/`crack` remis à zéro, `bnRoll: true`, avion PAS abattu, texte
+  « bombardier-nav. (FG) takes over the controls: % 01 ≤ 40… » ; même mise en place avec le jet forcé > 40 → avion abattu
+  (« no pilot left: % 100 > 40… fails to take over »), `pq` inchangé ; tentative déjà faite (`bnRoll` déjà vrai) → abattu
+  direct SANS nouveau jet, même si le jet aurait réussi ; avion à un seul pilote, fiche par défaut sans bombardier ni
+  navigateur → abattu direct comme avant ce lot (aucune régression sur le comportement du lot 23). `window.__twdErrors`
+  vide dans tous les cas.
+- Pas fait (hors de cette demande) : qualité de pilote distincte par membre d'équipage (toujours une seule `p.pq` pour tout
+  l'avion, comme déjà noté au lot 23) ; aucune autre clause de 11.3 ou de 13.1 touchée.
+
 ## Partage d'une partie (tools/share.py, 5/12/2026, comme Warbirds Digital)
 
 - `python tools/share.py "scenarios/Vicious Bees/Vicious Bees.json"` (depuis Application\, lance build.py) → `build/partage/<nom du JSON>/` :

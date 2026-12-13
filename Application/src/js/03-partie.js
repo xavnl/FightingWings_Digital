@@ -126,7 +126,7 @@
         fixOut: Math.round(+p.fixOut || 0),                             // hors de la formation fixe jusqu'à ce tour inclus (limites dépassées, 8.5.1)                                     // leader de formation (8.5) : id d'un avion du même camp
         status: ["destroyed", "crashed"].includes(p.status) ? p.status : "",   // hors jeu
         crits: Array.isArray(p.crits) ? p.crits.map(String) : [],        // coups critiques reçus (« Wing spar »… ; combat au lot 4)
-        wia: !!p.wia, severe: !!p.severe,
+        wia: !!p.wia, severe: !!p.severe, bnRoll: !!p.bnRoll,   // bnRoll : prise de commande d'un bombardier/navigateur déjà tentée (11.3)
         // combat FW (05p) : état de l'équipage ("", "WIA", "OUT", "KIA" par membre), critiques moteur / carburant déjà reçus,
         //  rechargement des armes défensives (fin au tour), armes défensives enrayées (tour de l'enrayage)
         // emports (12.0) : bombe portée (texte, "" = rien), tir défensif et largage déclarés (multijoueur)
