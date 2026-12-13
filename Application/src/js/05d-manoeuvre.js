@@ -579,11 +579,15 @@
     const chartS = (() => {                                     // 5.5 : steep / vertical tout le tour, ou pull inversé ≥ 2 pas → vitesse −1.0
       if (s < 2) return s;
       const path = []; if (trans) for (let k = 0; k <= trans.e.steps; k++) path.push(trans.dir === "pull" ? (sPos + k) % 12 : (sPos - k + 12) % 12); else path.push(sPos);
-      if (path.every(i => Math.abs(ATT_PITCH[i]) >= 2)) { R.steepBonus = "steep / vertical attitudes all turn"; return s - 1; }
-      if (pull && trans.e.steps >= 2 && sInv && (invSide(trans.endPos) || ((trans.endPos === 3 || trans.endPos === 9) && !trans.e.rv))) { R.steepBonus = "inverted pull transition with gravity"; return s - 1; }
+      if (path.every(i => Math.abs(ATT_PITCH[i]) >= 2)) { R.steepBonus = "steep / vertical attitudes all turn"; R.chartPfx = "s"; return s - 1; }
+      if (pull && trans.e.steps >= 2 && sInv && (invSide(trans.endPos) || ((trans.endPos === 3 || trans.endPos === 9) && !trans.e.rv))) { R.steepBonus = "inverted pull transition with gravity"; R.chartPfx = "g"; return s - 1; }
       return s;
     })();
     R.chartS = chartS;
+    // notation « s » / « g » (5.5, demande de l'utilisateur 13/12/2026, « notation utilisée pour que tout le monde comprenne ») :
+    //  préfixe collé devant le code de rythme (« sBT », « gTT ») partout où ce rythme de VIRAGE est écrit — signale que son
+    //  nombre de FPs requis vient de la lecture au TURN_CHART à vitesse −1.0 (chartS), pas de la vitesse réelle du tour.
+    const chartPfx = R.chartPfx || "";
     const cap = rateCap(p, band, s);
     const legalRate = (r, ngT) => {
       if (RATES.indexOf(r) + (ngT ? 1 : 0) > cap && !(r === "EZ" && !ngT)) return false;
@@ -760,12 +764,12 @@
               face(tfac, dir);
               R.gUse.push({ rate: turn.rate, ng: false, n: tfac });
               if (turn.rate === "ET") R.etFac += tfac;
-              txt += (txt ? ", " : "") + (tiffUsedThisLine ? "TIFF " : "") + turn.rate + dir + " " + req + "/" + req + " " + dir + (30 * tfac) + " to " + HEADINGS[head] + (tiffUsedThisLine ? " (6.6)" : "");
+              txt += (txt ? ", " : "") + (tiffUsedThisLine ? "TIFF " : "") + chartPfx + turn.rate + dir + " " + req + "/" + req + " " + dir + (30 * tfac) + " to " + HEADINGS[head] + (tiffUsedThisLine ? " (6.6)" : "");
               turn = { rate: turn.rate, dir, ng: false, prog: 0, paid: false, second: E.req && E.req.length > 1 };
               maneuvers++;
             }
           } else {
-            txt += (txt ? ", " : "") + turn.rate + dir + " turn " + Math.min(turn.prog, Math.max(req || 0, turn.prog)) + "/" + (req === null ? "?" : req) +
+            txt += (txt ? ", " : "") + chartPfx + turn.rate + dir + " turn " + Math.min(turn.prog, Math.max(req || 0, turn.prog)) + "/" + (req === null ? "?" : req) +
               (tfac ? " — turn in progress, facing after " + (req === null ? "?" : req) + " FP" + (req > 1 ? "s" : "") + " (carried if the move ends, 5.2)" : "");
           }
         }
@@ -812,7 +816,7 @@
           if (!turn.paid) { turnTot[isNG ? "ng" : "pos"] += chargeTurn(dd, key, dtxt + ", 30° (4.2)"); turn.paid = true; }
           turn.prog += n;
           const req = E.deg ? 1 : E.req[turn.second && E.req.length > 1 ? 1 : 0];
-          txt = (isNG ? "NG " : "") + rate + dir + " " + Math.min(turn.prog, Math.max(req, turn.prog)) + "/" + req;
+          txt = (isNG ? "NG " : "") + chartPfx + rate + dir + " " + Math.min(turn.prog, Math.max(req, turn.prog)) + "/" + req;
           if (fac) {
             const maxFac = E.deg ? E.deg / 30 : 1;
             if (turn.prog < req) txt += " — turn in progress, facing after " + req + " FP" + (req > 1 ? "s" : "") + " (carried if the move ends, 5.2)";
@@ -824,7 +828,7 @@
               face(fac, dir);
               R.gUse.push({ rate, ng: isNG, n: fac });
               if (rate === "ET") R.etFac += fac;
-              txt = (tiffUsedThisLine ? "TIFF " : "") + (isNG ? "NG " : "") + rate + dir + " " + req + "/" + req + " " + dir + (30 * fac) + " to " + HEADINGS[head] + (tiffUsedThisLine ? " (6.6)" : "");
+              txt = (tiffUsedThisLine ? "TIFF " : "") + (isNG ? "NG " : "") + chartPfx + rate + dir + " " + req + "/" + req + " " + dir + (30 * fac) + " to " + HEADINGS[head] + (tiffUsedThisLine ? " (6.6)" : "");
               turn = { rate, dir, ng: isNG, prog: 0, paid: false, second: E.req && E.req.length > 1 };
               maneuvers++;
             }

@@ -859,6 +859,36 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
   temps égaux : erreur affichée, decel facturé normalement, aucune régression sur les cas déjà vérifiés du lot 15 (simple
   ligne « Turn ») ni du lot 11 (fusion roulis + virage sans TIFF). `window.__twdErrors` vide dans tous les cas.
 
+## Notation s/g du bonus de virage (règle 5.5) (lot 16 ; src/js/05d-manoeuvre.js, 05t-check-move.js, 13/12/2026)
+
+- Demande de l'utilisateur, après l'audit du Flight Rules Summary (règles 5.5, « Turns With Gravity » et « Turns in Steep &
+  Vertical Attitudes ») : « c'est une notation utilisée pour que tout le monde comprenne ». Le moteur calculait déjà
+  correctement le bonus (`chartS`, lecture du Turn Chart à vitesse −1.0, lot 2) mais ne l'écrivait nulle part dans le texte
+  du virage, et le lecteur de mouvement collé (Check move) ne reconnaissait pas ce préfixe s'il était écrit par un joueur.
+- Préfixe collé devant le code de rythme, sans espace (« sBT », « gTT », comme l'exemple de l'utilisateur) : `R.chartPfx`
+  (« s » ou « g » selon lequel des deux cas de `chartS` s'applique, 05d-manoeuvre.js) posé au même endroit que
+  `R.steepBonus` ; une constante `chartPfx` (vide si aucun bonus) préfixe le rythme partout où le texte du virage est
+  construit — ligne « Turn » / « NG turn » normale (en cours et en facing fini) et virage déclenché ou complété par un
+  roulis (5.2, y compris la variante `L.tfac` qui ajoute juste le facing). Jamais sur le texte de la TRANSITION elle-même
+  (FATT, pas affecté par chartS).
+- Check move (05t-check-move.js, `cmActions`) : le préfixe optionnel `([sg])?` est inséré juste avant le code de rythme dans
+  la regex du virage, lu et simplement ignoré (le moteur retrouve le bonus lui-même depuis la transition et l'attitude
+  réelles de l'avion, pas depuis ce que le joueur a écrit) — pour que la ligne ne soit pas rejetée comme « non comprise ».
+- Vérifié (13/12/2026, navigateur réel, serveur de test port 8825, avion de test avec une fiche ADC minimale injectée) :
+  - Bonus « steep / vertical tout le tour » (pas de transition, pitch déjà steep type STC, bank LB) : `simulate()` direct
+    donne `chartPfx:"s"`, texte de ligne « sBTL 2/2 L30 to NNW » ; collé tel quel dans le Check move réel (onglet Maneuver,
+    après avoir complété le mouvement avec les VFPs requis par la Standard Altitude Change Table) → « No rule problem
+    found. », et la ligne réaffichée dans le tableau reste « 2H sBTL 2/2 L30 to NNW (3128) » (le préfixe est bien RECALCULÉ
+    par le moteur à l'affichage, pas simplement recopié du texte collé — `mv.lines` stocke `rate:"BT"` sans préfixe).
+  - Bonus « transition pull inversée avec gravité » (pull TT 2 pas depuis l'inversé en palier, bank IR) : `chartPfx:"g"`,
+    texte « gBTR 2/2 R30 to NNE ».
+  - Un bug de test (sans rapport avec ce lot) trouvé en testant Check move avec une fiche ADC minimale incomplète :
+    `renderAdc()` (05b-onglet-adc.js, onglet ADC) suppose plusieurs champs toujours présents (`gunTotal`, `slipFPs`,
+    `prot`, etc.) et plante sinon ; `mvChanged()` (appelé par Check move) rend aussi cet onglet même s'il n'est pas affiché,
+    donc une fiche de test incomplète fait échouer Check move silencieusement (`$("cmMsg")` jamais mis à jour). Repéré par
+    les erreurs de la console (`read_console_messages`), pas un défaut du code livré — juste une fiche de test à compléter.
+  `window.__twdErrors` vide dans tous les cas.
+
 ## Étiquettes des avions en 3D (barre caméra, 11/12/2026)
 
 - Menu « Labels: on / translucent / off » (src/body.html, src/js/04-scene.js `labelMode`, src/js/06-souris-camera.js),

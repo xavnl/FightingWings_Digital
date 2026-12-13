@@ -67,9 +67,12 @@
         if (m[6]) a.fac = Math.round(+m[6] / 30);
         if (/bank\s+back/i.test(m[0])) a.keep = "back";
         out.push(a);
-      } else if ((m = new RegExp("^(?:(TIFF?)\\s+)?(NG\\s+)?" + CM_RATE_RX + "([LR])?\\s+(?:turn\\s+)?(\\d+)/(\\d+)(?:\\s+([LR])\\s*(\\d+)\\s+to\\s+\\S+)?", "i").exec(s))) {
-        const n1 = +m[5], n2 = +m[6];
-        const a = { act: m[2] ? "ngturn" : "turn", rate: m[3].toUpperCase(), need: n1, n1, n2, fac: m[8] ? Math.round(+m[8] / 30) : 0 };
+        // préfixe « s » / « g » (5.5, collé devant le code de rythme sans espace : « sBT », « gTT ») : lu et ignoré — le moteur
+        //  retrouve le bonus lui-même (chartS, 05d-manoeuvre.js) d'après la transition et l'attitude réelles de l'avion, pas
+        //  d'après ce que le joueur a écrit ; accepté pour que la ligne ne soit pas rejetée comme « non comprise ».
+      } else if ((m = new RegExp("^(?:(TIFF?)\\s+)?(NG\\s+)?([sg])?" + CM_RATE_RX + "([LR])?\\s+(?:turn\\s+)?(\\d+)/(\\d+)(?:\\s+([LR])\\s*(\\d+)\\s+to\\s+\\S+)?", "i").exec(s))) {
+        const n1 = +m[6], n2 = +m[7];
+        const a = { act: m[2] ? "ngturn" : "turn", rate: m[4].toUpperCase(), need: n1, n1, n2, fac: m[9] ? Math.round(+m[9] / 30) : 0 };
         if (m[1]) a.tiff = true;                    // « TIFF » / « TIF » posé sur le virage lui-même (6.6), pas sur une ligne à part
         out.push(a);
       } else break;
