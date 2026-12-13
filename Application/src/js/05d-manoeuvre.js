@@ -205,10 +205,13 @@
     const x = fvt(fps, FRACS[m[1]]); return m[2] === "-" ? dn1(x) : up1(x);
   }
   const rvText = rv => "RV " + rv.when + (rv.f ? " " + rv.f : "");
+  // pilote Gifted (13.3) : HT, BT ou ET sous la vitesse mini (−0.5, avion non fenêtré — aucune fiche de ce projet n'a de
+  //  fentes, 5.8 non implémenté) ; jamais en NG (5.9) ; jamais cumulé avec les volets (max −0.5 au total, 5.8.1)
+  const giftedBenefit = rate => RATES.indexOf(rate) >= 2;
   // vitesse mini d'un rythme (4.4, 5.2) ; NG : celle du rythme au-dessus (sinon le plus haut listé + 1.0, 6.5) ; Free et EZ : toujours
   function rateMin(p, band, rate, ng) {
     if (rate === "Free" || (rate === "EZ" && !ng)) return 0;
-    if (!ng) { const v = perfVal(p, band, rate); return v === null ? null : Math.max(0, v - (flapsBenefit(p) ? 0.5 : 0)); }
+    if (!ng) { const v = perfVal(p, band, rate); return v === null ? null : Math.max(0, v - ((flapsBenefit(p) || (p.gifted && giftedBenefit(rate))) ? 0.5 : 0)); }
     const i = RATES.indexOf(rate), up = RATES[i + 1], v = up ? perfVal(p, band, up) : null;
     if (v !== null) return v;
     const hi = RATES.slice(1).reverse().map(r => perfVal(p, band, r)).find(x => x !== null);
@@ -235,6 +238,7 @@
         else if ((e.rate === "BT" || e.rate === "ET") && dmgOf(p).noBT) { o.ok = false; o.why = "critical hit « No BTs, ETs »"; }
         else if (e.rate !== "Free" && RATES.indexOf(e.rate) + (e.ng ? 1 : 0) > rateCap(p, band, s)) { o.ok = false; o.why = (e.ng ? "NG " : "") + e.rate + " rate: not allowed by the damage (elevators: TT at most; sluggish controls: one rate less)"; }
         else if (/^(M|H)/.test(cls) && !/^MF/.test(cls) && (invSide(endPos) || endPos === 3 || (endPos === 9 && !/^MD/.test(cls)))) { o.ok = false; o.why = "M and H class: no inverted or vertical attitudes (6.1.4)"; }
+        else if (/^MF/.test(cls) && (endPos === 3 || endPos === 9) && !(p.pq === "Veteran" || p.gifted)) { o.ok = false; o.why = "MF class: vertical attitudes need a veteran or gifted pilot (6.1.4, 13.3)"; }
         out.push(o);
       });
     });
@@ -309,6 +313,7 @@
     if (pw === "mil") add(multi ? 5 : 10, (multi ? "multi" : "single") + "-engine, military power");
     if (pw === "emer") add(multi ? 10 : 15, (multi ? "multi" : "single") + "-engine, emergency power");
     add({ Recruit: 10, Green: 5, Veteran: -10 }[p.pq] || 0, p.pq.toLowerCase() + " pilot");
+    if (p.gifted) add(-10, "gifted pilot");
     if (p.wia) add(20, "pilot wounded");
     if (spinning && dmgOf(p).rudder) add(30, "rudder knocked out");
     if (isSevere(p)) add(10, "severe damage");
@@ -716,7 +721,8 @@
             if (snap) {
               const cls = (a && a.cls) || "F";
               if (p.pq === "Recruit") lerr("recruits may not snap roll (13.1)");
-              if (/^(M|H)/.test(cls) && !/^MF/.test(cls)) lerr("M and H class may not snap roll (7.0)");
+              if (/^H/.test(cls)) lerr("H class may not snap roll (7.0)");
+              else if (/^M/.test(cls) && !/^MF/.test(cls) && !p.gifted) lerr("M class may not snap roll unless the pilot is gifted (7.0, 13.3)");
               if (bankNeed(p, s, dir) <= 1) lerr("snap roll: banking FPs already 1 (7.0)");
               addD(3 * k2, "sn", "snap roll (7.0)"); maneuvers++;
             }
@@ -1023,6 +1029,12 @@
     if (R.glocN) R.notes.push((R.redOut ? "Red-out" : "Black-out") + " check for each crewman at « Apply » (% ≥ 95, 5.7)");
     if (R.et) R.notes.push("ET rate used: no gun fire or stores release this turn (5.2)");
     if (ngEff && (ng || ngTurns)) R.notes.push("NG rates used: no tracking shots, long bursts or defensive fire; fixed guns +30 (5.9, 6.5)");
+    // pilote Gifted (13.3) : un virage/transition HT+ a eu besoin de la vitesse mini réduite (−0.5) pour être légal — pas en
+    //  NG (5.9), annulé si les volets y suffisaient déjà (5.8.1, jamais cumulés) ; coûte +15 au tir (10.5, universalMods) et,
+    //  simplification délibérée (comme le +1/tour forfaitaire des volets, 5.8.1), +1 decel forfaitaire pour tout le tour
+    //  plutôt que le +1 par 30° exact de la règle (rarissime en pratique, aucune fiche de ce projet n'ayant de fentes)
+    R.giftedLow = !!(p.gifted && !flapsBenefit(p) && R.gUse.some(u => !u.ng && giftedBenefit(u.rate) && perfVal(p, band, u.rate) !== null && s < perfVal(p, band, u.rate)));
+    if (R.giftedLow) { addD(1 * k2, "gl", "gifted pilot, turn rate below the adjusted minimum speed (13.3)"); R.notes.push("Gifted pilot flew a turn below the adjusted minimum speed: +15 shot modifier this turn (13.3)"); }
     // ---- M. transition : crédit de decel (6.1.4) — la moitié du pull (push) compte pour les virages positifs (NG) ----
     if (R.transDecel && (pull ? turnTot.pos : turnTot.ng)) {
       const cr = Math.min(fvt(R.transDecel, 2), pull ? turnTot.pos : turnTot.ng);

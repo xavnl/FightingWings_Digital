@@ -35,7 +35,7 @@
     $("sForm").value = selected.form || ""; $("sNoRadio").checked = !!selected.noRadio;
     $("sCrits").textContent = "hits " + (p.hits || 0) + (isSevere(p) ? " (severe)" : "") + " · " + ((p.crits || []).length ? p.crits.join(", ") : p.critW ? "" : "no critical hit") + critWTxt(p) +
       (p.wia ? " · pilot WIA" : "") + ((p.gunsOut || []).length ? " · out: " + p.gunsOut.join(", ") : "");
-    $("sStatus").textContent = p.status ? "Back in play (now " + p.status + ")" : "Remove from play (destroyed)"; $("sPq").value = p.pq; $("sAce").checked = p.ace; $("sHero").checked = p.hero; $("sCrack").value = String(p.crack);
+    $("sStatus").textContent = p.status ? "Back in play (now " + p.status + ")" : "Remove from play (destroyed)"; $("sPq").value = p.pq; $("sAce").checked = p.ace; $("sHero").checked = p.hero; $("sGifted").checked = !!p.gifted; $("sCrack").value = String(p.crack);
     if (document.activeElement !== $("sNotes")) $("sNotes").value = p.notes || "";
     $("sSide").textContent = SIDES[p.side].name; $("sSide").className = "chip " + p.side;
     if (document.activeElement !== $("sLine")) $("sLine").value = lineOf(p);
@@ -120,6 +120,7 @@
   $("sStatus").addEventListener("click", () => { selected.status = selected.status ? "" : "destroyed"; refresh(); });
   $("sAce").addEventListener("change", e => { selected.ace = e.target.checked; refresh(); });
   $("sHero").addEventListener("change", e => { selected.hero = e.target.checked; refresh(); });
+  $("sGifted").addEventListener("change", e => { selected.gifted = e.target.checked; refresh(); });
   $("sCrack").addEventListener("change", e => { selected.crack = +e.target.value; refresh(); });
   $("sNotes").addEventListener("input", e => { selected.notes = e.target.value; save(); });
   $("sSide").addEventListener("click", () => { const p = selected; p.side = p.side === "blue" ? "red" : "blue"; destroyPlane(p); buildPlane(p); refresh(); });

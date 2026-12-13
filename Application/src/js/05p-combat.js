@@ -143,6 +143,7 @@
     M(slip === "slip" ? 15 : slip === "skid" ? 30 : 0, slip);
     M(severeBefore(p) ? 15 : 0, "severely damaged");
     const mn = perfVal(p, bandOf(p.alt), "min"); M(mn !== null && p.speed < mn ? 15 : 0, "below the adjusted min speed");
+    if (mvt && mvt.giftedLow) M(15, "gifted pilot, turn below the adjusted minimum speed (13.3)");
     const snaps = ov && ov.snaps !== undefined ? +ov.snaps : mvt ? mvt.snaps : 0; M(10 * snaps, snaps + " snap roll" + (snaps > 1 ? "s" : ""));
     M({ Recruit: 30, Green: 15, Veteran: -5 }[p.pq] || 0, p.pq.toLowerCase() + " crew");
     M(p.hero ? -5 : 0, "hero"); M(p.ace ? -10 : 0, "ace"); M(p.crack ? -10 : 0, (p.crack === 2 ? "double " : "") + "crack shot");
@@ -482,7 +483,7 @@
       L.push("Head-on determination: % " + pad2(d) + modTxt(S.detMods) + " = " + r + (r <= S.detNeed ? " ≤ " + S.detNeed + ": fires" : " > " + S.detNeed + ": the pilot aborts the shot"));
       // zone de danger (10.3) : activée dès la déclaration dans le CRR, que le tir parte ou non ; une seule tentative de collision
       //  (voir endChecks), expire sinon au tour suivant si jamais déclenchée (simplification : pas la géométrie exacte des lignes 3:00/9:00)
-      state.dz = (state.dz || []).concat({ a: sh.id, b: tg.id, turn: state.turn, inside: S.inside, pq: sh.pq, hero: !!(sh.hero || sh.ace) });
+      state.dz = (state.dz || []).concat({ a: sh.id, b: tg.id, turn: state.turn, inside: S.inside, pq: sh.pq, hero: !!(sh.hero || sh.ace), gifted: !!sh.gifted });
       if (r > S.detNeed) { const rec = { turn: state.turn, sh: sh.id, tg: tg.id, text: L.join("\n"), range: S.range, tail: !!opt.tail, ts: false, aborted: true }; logShot(sh, rec); return rec; }
     }
     const R = rollLH(sh, "gun attack % vs " + callsign(tg)), fin = R.base + S.mod;
@@ -767,7 +768,7 @@
         const firedAt = (x, y) => (state.shots || []).some(s => s.turn === state.turn && s.sh === x.id && s.tg === y.id && !s.def && !s.jett && !s.aborted);
         if (!firedAt(p, t0)) M.push([-5, callsign(p) + " did not fire fixed guns at " + callsign(t0)]);
         if (!firedAt(t0, p)) M.push([-5, callsign(t0) + " did not fire fixed guns at " + callsign(p)]);
-        const ipq = { Recruit: 10, Green: 5, Veteran: -5 }[c.dz.pq] || 0; if (ipq || c.dz.hero) M.push([ipq + (c.dz.hero ? -5 : 0), "instigating pilot quality"]);
+        const ipq = { Recruit: 10, Green: 5, Veteran: -5 }[c.dz.pq] || 0; const ipqMod = ipq + (c.dz.hero ? -5 : 0) + (c.dz.gifted ? -5 : 0); if (ipqMod) M.push([ipqMod, "instigating pilot quality"]);
       }
       const m = M.reduce((t, x) => t + x[0], 0), d = dieRoll(100, "collision check", p), r = d + m;
       L.push(callsign(p) + " collision check (" + c.why + "): % " + pad2(d % 100) + (M.length ? " " + M.map(x => (x[0] > 0 ? "+" : "") + x[0] + " " + x[1]).join(", ") : "") + " = " + r + (r >= 85 ? " ≥ 85: collision" : ": no collision"));

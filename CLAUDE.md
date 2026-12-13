@@ -976,6 +976,90 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
   d'une fiche ADC de test encore incomplète pour `renderAdc()` — onglet ADC, pas de ce lot — et ont disparu une fois la
   fiche complétée).
 
+## Reprise de l'audit des règles : catégorie de pilote Gifted (13.3) (lot 19 ; src/js/05d-manoeuvre.js, 05e-onglet-mv.js,
+05t-check-move.js, 05p-combat.js, 03-partie.js, 05-panneau.js, src/body.html, 13/12/2026)
+
+- Dernier des quatre écarts restants de l'audit (demande de l'utilisateur, après les lots 17 et 18) : « la catégorie de
+  pilote Gifted ». Trait indépendant, pas un 5e niveau de `PQ` (13.2 : « Roll once upon becoming a regular or veteran » —
+  généré une fois, mais s'applique ensuite quelle que soit la qualité courante du pilote, comme ace / hero / crack shot) :
+  nouveau champ `p.gifted` (booléen, comme `p.ace` / `p.hero`), case « Gifted » dans l'onglet Aircraft (`src/body.html`,
+  `05-panneau.js`), lu/nettoyé dans `cleanGame` (03-partie.js).
+- **Champ d'application retenu** (lu dans `rules.txt`, scratch non suivi : 5.8, 5.8.1, 5.9, 6.1.4, 7.0, 10.3, 13.1-13.3, et
+  le Flight Rules Summary condensé) — seuls les effets qui s'appliquent déjà, ou peuvent s'appliquer, à une fiche RÉELLE de
+  ce projet (aucune n'a de fentes de bord d'attaque, « slats » : un seul mot « slat » trouvé dans les 19 fiches extraites,
+  hors contexte « slatted wings ») :
+  1. **Virages / transitions HT, BT ou ET sous la vitesse mini (13.3, avion non fenêtré)** : `rateMin()` (05d-manoeuvre.js)
+     réduit la vitesse mini de 0.5 pour un rythme HT+ si `p.gifted`, EXACTEMENT comme le fait déjà `flapsBenefit(p)` pour les
+     volets de manœuvre (lot 9) — même ligne, un seul `Math.max(0, v - (… ? 0.5 : 0))` : les deux ne se cumulent donc jamais
+     (toujours −0.5 au plus, 5.8.1 « will never lower... by more than 0.5 »), par construction plutôt que par un garde-fou
+     séparé. Jamais en vol NG (5.9 : « NG turns do not benefit... from... gifted pilots »), déjà exclu puisque la branche NG
+     de `rateMin` ne passe pas par ce calcul.
+  2. **+15 au tir et +1 decel forfaitaire quand ce rabais a été utilisé** : nouveau `R.giftedLow` (05d-manoeuvre.js), calculé
+     une fois en fin de `simulate()` à partir de `R.gUse` (déjà rempli pour les contrôles GLOC / overstress) : vrai si un
+     rythme HT+ non-NG a été joué à une vitesse sous la mini NON réduite mais au-dessus de la mini réduite, et que les volets
+     n'y suffisaient pas déjà seuls (`!flapsBenefit(p)` — sinon pas de +15 ni de decel, 5.8.1 : « cancel the extra turn decel
+     […] Combined use of flaps and slats negates the slats used shot mods »). **Simplification délibérée** (comme le +1/tour
+     forfaitaire des volets, lot 9, plutôt que le +1 par 30° exact de la règle) : un seul `addD` forfaitaire pour tout le
+     tour plutôt qu'un decel par 30° de facing/transition — jugé disproportionné pour un cas rarissime en pratique (aucune
+     fiche de ce projet n'a de fentes ; seul le volet « 13.3 non fenêtré » de la règle s'applique). Persisté dans `p.mvT.
+     giftedLow` (comme `ng` / `slip` / `snaps`, 05e-onglet-mv.js et 05t-check-move.js) ; lu au combat dans `universalMods`
+     (05p-combat.js) : +15 « gifted pilot, turn below the adjusted minimum speed (13.3) », À CÔTÉ du +15 déjà existant
+     « below the adjusted min speed » (celui-ci porte sur la vitesse mini de PALIER, perfVal "min", une notion différente —
+     la règle 5.8 « Minimum Level Speeds » qui le couvrirait pour un pilote vétéran/gifted ne concerne que les avions
+     FENÊTRÉS, donc non implémentée ici, voir plus bas).
+  3. **MF class : attitudes verticales réservées au vétéran ou au gifted (6.1.4)** — écart trouvé en relisant la règle de
+     près : `fattOptions()` (05d-manoeuvre.js) EXCLUAIT déjà entièrement la classe MF du contrôle M/H (inversé ET vertical
+     libres pour n'importe quel pilote), alors que la règle ne libère que l'INVERSÉ pour MF ; le VERTICAL (positions VC/3 et
+     VD/9 du cercle FATT) demande en plus un pilote vétéran ou gifted — jamais contrôlé avant ce lot (n'importe quel pilote
+     MF, même recrue, pouvait aller vertical). Nouvelle condition ajoutée, séparée de celle du M/H (ne touche pas son code).
+  4. **Snap roll, classe M (7.0)** : la règle distingue « M, H class may not snap roll » de « MF class or M class with
+     gifted pilot may snap roll » — le code groupait M et H ensemble (M et H interdits, MF toujours permis), sans l'exception
+     gifted pour M seul. Scindé : H toujours interdit, M interdit SAUF pilote gifted, MF et autres classes inchangés.
+  5. **Décrochage / vrille (4.5, stallMods)** : `Veteran or gifted (each)` dans les modificateurs du Head-On Attack Table et
+     dans ceux de décrochage/vrille (lus dans le Flight Rules Summary condensé) → `add(-10, "gifted pilot")` ajouté à CÔTÉ du
+     −10 déjà existant pour Veteran dans `stallMods()` (05d-manoeuvre.js : addition séparée, pas un remplacement — les deux
+     se cumulent si le pilote est vétéran ET gifted, « each », comme hero/ace se cumulent déjà avec Veteran dans ce même
+     calcul) ; et dans `state.dz` (zone de danger du head-on, lot 9) : `gifted: !!sh.gifted` ajouté à la création de la zone
+     (`fire()`), lu dans `doCheck()` à côté de `hero` (05p-combat.js) : −5 en plus du −5 déjà existant pour Veteran (« each »
+     aussi, contrairement à « Hero, ace or both = −05 » qui ne se cumule pas entre hero et ace).
+- **Délibérément écarté** (hors du champ retenu ci-dessus, documenté plutôt que deviné) :
+  - **Vitesse mini de PALIER réduite pour avion fenêtré (5.8, « Minimum Level Speeds »)** : réservé aux avions à fentes
+    (slats), qu'aucune fiche de ce projet ne possède ; `hasSlats()` n'a pas été créé (le seul usage existant de fentes, le
+    −15 au décrochage/vrille de `stallMods`, ligne 306, reste indépendant et inchangé).
+  - **Spin forcé délibérément (4.5, « Deliberate Spins »)** : « Regular, veteran or any gifted pilots may roll to force a
+    spin, instead of to avoid one » — une toute NOUVELLE action déclarable (pas seulement un modificateur), ouverte à
+    Regular/Veteran/Gifted ensemble, pas seulement Gifted : jugée hors du périmètre de ce lot (catégorie de pilote Gifted),
+    à proposer séparément si l'utilisateur la souhaite.
+  - **Piqué dangereux / compressibilité, mention « Gifted pilot = +05 »** : lecture du Flight Rules Summary condensé jugée
+    trop incertaine (colonnes probablement mélangées par l'extraction PDF, comme déjà vu ailleurs dans ce projet) pour être
+    implémentée sans risque de contresens.
+  - **Atterrissage (16.x), décollage / rejointe de formation (15.x), turn stall (4.6) durée réduite pour gifted** : ces
+    mécaniques elles-mêmes ne sont pas implémentées dans la page (hors séquence tactique couverte par l'appli), donc leurs
+    modificateurs liés à Gifted n'ont rien à quoi s'accrocher.
+  - **Initiative (8.1)** : la règle tactique déjà implémentée (« +1 si formation menée par vétéran, as ou héros ») ne cite
+    PAS Gifted ; les mentions de Gifted à l'initiative trouvées dans `rules.txt` (prise de terrain, rejointe de formation)
+    appartiennent à la couche campagne/missions, non implémentée.
+- Vérifié (13/12/2026, navigateur réel, serveur de test port 8825, fiches de test synthétiques déjà utilisées aux lots
+  16/18 — `test-sg3`, `test-burst` — réinjectées dans `state.adcLib`, jamais sur la partie Vicious Bees en cours) par appel
+  direct de `window.__twd.simulate` / `shotOf`, et par l'onglet Maneuver réel :
+  - rythme HT à vitesse mini − 0.5 : illégal pour Regular (« not allowed », mini 2.5), légal pour Gifted (mini ramenée à
+    2.0, `R.giftedLow: true`, decel « gl » +1 ajouté à côté du decel de virage normal) ; à vitesse mini − 1.0 (1.9), illégal
+    même pour Gifted (« minimum 2.0 ») ; volets de manœuvre ET Gifted ensemble à vitesse mini − 0.5 : légal, mais
+    `R.giftedLow: false` et SEULEMENT le decel forfaitaire des volets (pas de double decel ni de +15), confirmant la
+    non-cumulation.
+  - MF class, attitude verticale (VC) : Regular/Green refusés (« needs a veteran or gifted pilot »), Gifted et Veteran
+    acceptés — 4 combinaisons testées.
+  - Snap roll : M + non-gifted refusé, M + gifted accepté, H + gifted TOUJOURS refusé, MF et F inchangés — 5 cas testés.
+  - Décrochage réel (onglet Maneuver, vitesse sous la mini, pilote Regular + gifted) : ligne affichée « … (+10 single-
+    engine, military power, −10 gifted pilot) … » — le modificateur apparaît bien à côté des autres.
+  - `shotOf` direct : +15 « gifted pilot, turn below the adjusted minimum speed » présent seulement quand `p.mvT.
+    giftedLow` est vrai pour le tour en cours, absent sinon ; coexiste avec les autres modificateurs de tir (harmonisation).
+  - Case « Gifted » de l'onglet Aircraft : cochée/décochée sans erreur, persistée dans `p.gifted`.
+  `window.__twdErrors` vide après chaque vérification (deux erreurs de `renderAdc()` rencontrées en cours de route venaient
+  d'une fiche de test déjà ancienne et incomplète, `test-sg3`, pas de ce lot — même artefact déjà documenté au lot 18).
+- Reste donc de l'audit (non demandé cette fois, toujours en attente) : « Changing Configuration » (16.3.1, volets
+  d'atterrissage et train rétractable) ; et, trouvé au lot 18, « les recrues blessées ne peuvent pas attaquer » (13.1).
+
 ## Étiquettes des avions en 3D (barre caméra, 11/12/2026)
 
 - Menu « Labels: on / translucent / off » (src/body.html, src/js/04-scene.js `labelMode`, src/js/06-souris-camera.js),

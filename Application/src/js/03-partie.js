@@ -115,7 +115,7 @@
         speed: Math.max(0, Math.round((+p.speed || 0) * 2) / 2), half: !!p.half, acc: Math.round((+p.acc || 0) * 2) / 2,
         pitch: clamp(Math.round(+p.pitch || 0), -3, 3), bank: norm6(p.bank), mcarry: String(p.mcarry || ""), load: LOADS.includes(p.load) ? p.load : "",
         flaps: p.flaps === "mvr" ? "mvr" : "",   // volets de manœuvre déployés en fin de tour précédent (5.8.1, 05d/05e)
-        pq: PQ.includes(p.pq) ? p.pq : "Regular", ace: !!p.ace, hero: !!p.hero, crack: clamp(Math.round(+p.crack || 0), 0, 2),
+        pq: PQ.includes(p.pq) ? p.pq : "Regular", ace: !!p.ace, hero: !!p.hero, gifted: !!p.gifted, crack: clamp(Math.round(+p.crack || 0), 0, 2),
         notes: String(p.notes || ""), var: !!p.var,                   // var : valeurs entre parenthèses de la fiche (variante des notes)
         mv: p.mv && typeof p.mv === "object" && Array.isArray(p.mv.lines) ? p.mv : null,   // plan du tour (05d, 05e)
         logs: Array.isArray(p.logs) ? p.logs.filter(x => x && typeof x.text === "string") : [],   // tours passés au format PBEM (05l)

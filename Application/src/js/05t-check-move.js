@@ -443,7 +443,7 @@
       Object.assign(p, { mv: null, moved: state.turn, lastV: noExc ? null : R.vTot, flaps: "" });
       const cs = parseCarry(p.mcarry), fps = P.samePath ? R.track.filter(q => q.fp) : [];
       p.mvT = { turn: state.turn, seq: state.seq, fps: R.fps, rateMax: R.rateMax, snaps: R.snaps, slip: R.slipKind, et: !!R.et, ng: !!R.ng, fof: cs.turn ? cs.turn.dir : R.lastFaceDir || "",
-        setting: R.setting || "", emer: R.setting === "emer", anyInv: !!R.anyInv || isInv(p.bank), jink: (R.gUse || []).filter(u => RATES.indexOf(u.rate) >= 2).reduce((t, u) => t + u.n, 0),
+        setting: R.setting || "", emer: R.setting === "emer", anyInv: !!R.anyInv || isInv(p.bank), giftedLow: !!R.giftedLow, jink: (R.gUse || []).filter(u => RATES.indexOf(u.rate) >= 2).reduce((t, u) => t + u.n, 0),
         ooc: !!(R.stall || R.spin || R.comp), pts: fps.length ? fps.map(q => ({ c: q.c, r: q.r, hex2: q.hex2, alt: q.alt, head: q.head, trn: q.trn || "" })) : [Object.assign({}, to, { head: p.head, trn: "" })],
         before: state.planes.filter(q => q !== p && q.moved === state.turn).map(q => q.id) };
       n++;
