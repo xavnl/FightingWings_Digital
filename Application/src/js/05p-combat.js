@@ -225,6 +225,7 @@
     //  automatique vers une demi-rafale par manque de munitions, plus bas, n'est pas un choix et reste permise)
     if (sh.pq === "Recruit" && burst !== "long") S.errs.push("recruits always fire long bursts, even without the bonus (13.1): choose long burst");
     if (sh.pq === "Green" && burst === "half") S.errs.push("green pilots may not deliberately use half bursts (13.1)");
+    if (sh.pq === "Recruit" && sh.wia) S.errs.push("a wounded recruit may not attack (13.1)");
     // gyro : tracking → facteur −1
     S.sight = sightOf(sh);
     if (opt.ts && S.tsOk && S.sight === "gyro") { S.mult = Math.max(1, S.mult - 1); S.ds = ta.def * S.mult; S.notes.push("gyro gunsight with tracking shot: deflection factor −1"); }

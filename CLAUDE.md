@@ -976,8 +976,8 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
   d'une fiche ADC de test encore incomplète pour `renderAdc()` — onglet ADC, pas de ce lot — et ont disparu une fois la
   fiche complétée).
 
-## Reprise de l'audit des règles : catégorie de pilote Gifted (13.3) (lot 19 ; src/js/05d-manoeuvre.js, 05e-onglet-mv.js,
-05t-check-move.js, 05p-combat.js, 03-partie.js, 05-panneau.js, src/body.html, 13/12/2026)
+## Reprise de l'audit des règles : catégorie de pilote Gifted (13.3), recrue blessée (lot 19 ; src/js/05d-manoeuvre.js,
+05e-onglet-mv.js, 05t-check-move.js, 05p-combat.js, 03-partie.js, 05-panneau.js, src/body.html, 13/12/2026)
 
 - Dernier des quatre écarts restants de l'audit (demande de l'utilisateur, après les lots 17 et 18) : « la catégorie de
   pilote Gifted ». Trait indépendant, pas un 5e niveau de `PQ` (13.2 : « Roll once upon becoming a regular or veteran » —
@@ -1058,7 +1058,26 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
   `window.__twdErrors` vide après chaque vérification (deux erreurs de `renderAdc()` rencontrées en cours de route venaient
   d'une fiche de test déjà ancienne et incomplète, `test-sg3`, pas de ce lot — même artefact déjà documenté au lot 18).
 - Reste donc de l'audit (non demandé cette fois, toujours en attente) : « Changing Configuration » (16.3.1, volets
-  d'atterrissage et train rétractable) ; et, trouvé au lot 18, « les recrues blessées ne peuvent pas attaquer » (13.1).
+  d'atterrissage et train rétractable).
+- **Recrue blessée : interdiction d'attaquer (13.1), demande séparée de l'utilisateur le même jour, même lot** : trou
+  trouvé au lot 18 (« [Recruits] may not attack if wounded »), resté en attente jusqu'ici. Une recrue blessée (`sh.pq ===
+  "Recruit" && sh.wia`) ne pouvait avant ce correctif que subir le malus universel +20 (déjà appliqué à tous les pilotes
+  blessés) ; elle ne peut maintenant plus tirer du tout : `shotOf()` (05p-combat.js) pousse une erreur bloquante « a wounded
+  recruit may not attack (13.1) », à côté des deux autres restrictions 13.1 déjà codées au lot 18 (rafale longue imposée,
+  demi-rafale interdite au vert). Portée volontairement limitée aux armes FIXES du pilote (comme les deux autres
+  restrictions 13.1 de `shotOf`) : le tir défensif (`defOf`/`defFire`) n'a pas de notion de qualité de pilote (ce sont les
+  mitrailleurs, pas le pilote, qui tirent) ; le largage de bombes (« attack » ne désigne pas le largage dans ce contexte,
+  entouré d'autres restrictions de tir aux armes) n'est pas non plus concerné.
+- Vérifié (13/12/2026, navigateur réel, serveur de test port 8825) : par appel direct de `window.__twd.shotOf`, Recruit non
+  blessé (pas d'erreur de ce type), Recruit blessé (erreur présente), Regular et Veteran blessés (aucune erreur, seul le
+  +20 universel s'applique, inchangé). **Piège trouvé pendant cette vérification, propre à l'outillage de test, pas au
+  code livré** : muter `window.__twd.state.planes[...]` directement ne se répercute PAS forcément sur ce que l'onglet
+  Combat affiche réellement — `window.__twd` capture la variable `state` une seule fois (06-souris-camera.js), qui peut
+  diverger de l'état réellement utilisé par l'interface selon le moment du chargement/de la sauvegarde ; à refaire par
+  l'INTERFACE elle-même (onglet Aircraft, menu déroulant Pilot quality) pour un test fiable de bout en bout. Fait ainsi :
+  avion réel (F4U-1D #1, déjà blessé par une sauvegarde de test antérieure sur ce port) passé Recruit via le menu réel →
+  « a wounded recruit may not attack (13.1) » apparaît bien dans l'onglet Combat ; repassé Veteran → l'erreur disparaît.
+  `window.__twdErrors` vide dans tous les cas.
 
 ## Étiquettes des avions en 3D (barre caméra, 11/12/2026)
 
