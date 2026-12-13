@@ -931,6 +931,51 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
   isolément (Node) : « REV 180L to S, bank IV », « REV 180R to S, bank IV » et l'ancienne écriture sans lettre « REV 180
   to S, bank IV » (rétrocompatible) toutes lues correctement ; cas banké « REV 150R to SW, bank LB » inchangé.
 
+## Reprise de l'audit des règles : rafales imposées par la qualité du pilote (13.1) (lot 18 ; src/js/05p-combat.js,
+05q-onglet-combat.js, 13/12/2026)
+
+- Suite du lot 17 (demande de l'utilisateur : « fais les rafales imposées par la qualité du pilote »). Texte exact de la
+  règle 13.1 : « Recruit Pilots: … Always fire long bursts even if it doesn't help. » et « Green Pilots: … May not
+  deliberately use half bursts ». Restent en attente (hors demande de cette fois) : catégorie « Gifted », volets-fentes liés
+  à Gifted, Configuration/16.3.1.
+- **Repéré en marge, PAS corrigé** : la règle 13.1 liste aussi « [Recruits] may not attack if wounded » — un pilote recrue
+  blessé (p.wia) ne devrait plus pouvoir tirer du tout, pas seulement subir le malus +20 universel (déjà appliqué à tous les
+  pilotes blessés, `shotOf`). Jamais signalé dans l'audit précédent (qui listait seulement NG/snap/ET/roulis vertical/
+  tailing/GLOC comme déjà faits) ; pas traité ici, hors de la demande de cette fois (seules les rafales).
+- Correction nécessaire en 10.1 pour pouvoir implémenter « even if it doesn't help » : le texte exact de la règle distingue
+  « To USE a long burst, all firing weapons must have 2.0 points of ammo left » (condition dure) de « To QUALIFY FOR THE
+  SHIFT [+1 colonne], the target must have moved before the shooter and … field-of-fire » (condition tactique, pour le
+  BONUS seulement). Le code ne faisait qu'UN SEUL flag (`S.lbOk`) combinant les deux, qui bloquait TOUT long burst tant que
+  la cible n'avait pas bougé en premier — empêchant une recrue de tirer long burst « même sans le bonus » comme l'exige la
+  règle. Nouveau flag `S.lbCan` (munitions + pas NG, seul réellement nécessaire pour DÉCLARER un long burst) qui remplace
+  `S.lbOk` dans le message d'erreur « long burst not allowed » ; `S.lbOk` reste inchangé, utilisé SEULEMENT pour le bonus de
+  colonne (ligne du calcul des modificateurs, inchangée).
+- `shotOf` (05p-combat.js) : si `sh.pq === "Recruit"` et la rafale déclarée n'est pas « long », erreur bloquante (« choose
+  long burst »). Si `sh.pq === "Green"` et la rafale DÉCLARÉE (`burst`, pas `S.burst` déjà résolu) est « half », erreur
+  bloquante — la bascule AUTOMATIQUE vers une demi-rafale par manque de munitions (plus de la moitié des armes à 0,5 point,
+  code déjà existant) n'est pas un choix délibéré et reste permise, y compris pour un pilote Green.
+- Onglet Combat (05q-onglet-combat.js) : quand `o.burst` n'a jamais été réglé ET que le pilote est recrue, la rafale par
+  défaut passe directement à « long » (évite l'erreur dès l'ouverture de l'onglet) ; un choix explicite ultérieur reste une
+  erreur bloquante comme pour toute autre restriction 13.1 déjà dans le code (roulis, ET, virage NG…), pas une correction
+  silencieuse. Pas de case grisée sur le menu déroulant lui-même (cohérent avec le reste du projet : ces restrictions sont
+  toutes signalées par une erreur sous le panneau « Shot », jamais par des options désactivées).
+- Le tir défensif (10.5, `defOf`/`defFire`) n'a pas de notion de rafale (pas de choix normal/demi/long) : cette règle 13.1
+  ne s'applique qu'aux armes fixes du pilote (`shotOf`), pas aux armes défensives des mitrailleurs.
+- Vérifié (13/12/2026, navigateur réel, serveur de test port 8825, avion de test avec fiche ADC minimale complète + une
+  arme) : par appel direct de `window.__twd.shotOf`, Regular/Recruit/Green × normal/half/long (9 cas) — Regular n'a jamais
+  d'erreur de rafale (long autorisé même sans `S.lbOk`, cible n'ayant pas bougé en premier dans ce test) ; Recruit a
+  l'erreur « recruits always fire long bursts… » pour normal et half, pas pour long ; Green a l'erreur « green pilots may
+  not deliberately use half bursts » pour half seulement. Bascule automatique vérifiée séparément (Green, munitions à 0,5,
+  rafale « normal » déclarée) : `S.burst` devient « half » sans aucune erreur. Cas limite vérifié (Recruit, munitions < 2,0,
+  rafale « long » déclarée, la seule légale pour lui) : bloqué par « long burst not allowed » (pas assez de munitions) —
+  une recrue sans assez de munitions pour un long burst ne peut donc plus tirer du tout, lecture stricte de la règle. Onglet
+  Combat réel (avion sélectionné, Combat Phase) : rafale par défaut déjà sur « Long burst » pour une recrue sans réglage
+  préalable, aucune erreur de rafale affichée ; en choisissant « Normal burst » à la main, l'erreur recrue apparaît ; en
+  repassant Green + « Half burst », l'erreur green apparaît ; en repassant Veteran + « Long burst », plus aucune erreur de
+  rafale. `window.__twdErrors` vide après chacun de ces changements (deux erreurs de console vues en cours de route venaient
+  d'une fiche ADC de test encore incomplète pour `renderAdc()` — onglet ADC, pas de ce lot — et ont disparu une fois la
+  fiche complétée).
+
 ## Étiquettes des avions en 3D (barre caméra, 11/12/2026)
 
 - Menu « Labels: on / translucent / off » (src/body.html, src/js/04-scene.js `labelMode`, src/js/06-souris-camera.js),

@@ -214,8 +214,16 @@
     if (mvt && mvt.ng) { S.lbOk = false; S.tsOk = false; }
     if (spin) S.tsOk = false;
     S.movedBefore = movedBefore;
-    if (burst === "long" && !S.lbOk) S.errs.push("long burst not allowed (10.1: target moved first, 2 ammo points in every group fired, target in the field of fire for 2/3 of the FPs; not with NG rates)");
+    // 10.1 : 2.0 munitions par arme suffisent pour DÉCLARER un long burst (hors NG) ; S.lbOk (cible bougée avant, FOV 2/3)
+    //  ne conditionne QUE le bonus de colonne (plus bas) — distinction nécessaire pour la recrue (13.1, ci-dessous), qui
+    //  tire toujours en rafale longue même sans ce bonus
+    S.lbCan = S.lbAmmo && !(mvt && mvt.ng);
+    if (burst === "long" && !S.lbCan) S.errs.push("long burst not allowed (10.1: 2 ammo points in every group fired; not with NG rates)");
     if (opt.ts && !S.tsOk) S.errs.push("tracking shot not allowed (10.1: target moved first, in the field of fire for the last 2/3 of the FPs, final deflection 60° or less; not with NG rates or against a spinning aircraft)");
+    // 13.1 : recrue = toujours rafale longue, même sans le bonus ; green = pas de demi-rafale DÉLIBÉRÉE (la bascule
+    //  automatique vers une demi-rafale par manque de munitions, plus bas, n'est pas un choix et reste permise)
+    if (sh.pq === "Recruit" && burst !== "long") S.errs.push("recruits always fire long bursts, even without the bonus (13.1): choose long burst");
+    if (sh.pq === "Green" && burst === "half") S.errs.push("green pilots may not deliberately use half bursts (13.1)");
     // gyro : tracking → facteur −1
     S.sight = sightOf(sh);
     if (opt.ts && S.tsOk && S.sight === "gyro") { S.mult = Math.max(1, S.mult - 1); S.ds = ta.def * S.mult; S.notes.push("gyro gunsight with tracking shot: deflection factor −1"); }

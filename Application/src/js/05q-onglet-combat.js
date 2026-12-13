@@ -24,6 +24,7 @@
     $("cbFof").value = fof; $("cbRate").value = String(rate < 1 ? -1 : Math.min(3, rate)); $("cbSlip").value = slip; if (document.activeElement !== $("cbSnaps")) $("cbSnaps").value = snaps;
     $("cbMvNote").textContent = mvt ? "From this turn's move (Maneuver tab); change only if needed." : "Not moved with the Maneuver tab this turn (moved on paper?): set these by hand.";
     $("cbOvrRow").hidden = !!mvt; $("cbOvr").checked = !!o.ovr;
+    if (o.burst === undefined && p.pq === "Recruit") o.burst = "long";  // 13.1 : recrue = toujours rafale longue (défaut seulement, un autre choix reste une erreur bloquante)
     const S = shotOf(p, o);
     $("cbBurst").value = o.burst || "normal"; $("cbTs").checked = !!o.ts; $("cbTail").checked = !!o.tail;
     $("cbLbNote").textContent = S.tg ? (S.paper ? (S.lbOk ? "tracking / long burst allowed (checked on paper)" : "tick « checked on paper » if the move allows a tracking shot or a long burst") :
