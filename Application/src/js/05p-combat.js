@@ -334,6 +334,9 @@
   const activePilot = p => { const C = crewSt(p); return pilotIdxs(p).find(i => flyable(C, i)); };          // undefined : plus aucun pilote
   //  un bombardier ou navigateur vivant (indemne), s'il y en a un, pour la prise de commande de secours (11.3)
   const bombNavIdx = p => { const C = crewSt(p), N = crewNames(p); return N.map((n, i) => i).filter(i => /bomb|nav/i.test(N[i])).find(i => flyable(C, i)); };
+  //  qualité du pilote à l'indice donné : le pilote principal garde p.pq ; un co-pilote a sa propre qualité (p.pq2, un
+  //  niveau de moins que le pilote par défaut, 13.2) — utilisée dès qu'il devient le seul pilote capable de voler (11.3)
+  const pilotQty = (p, idx) => idx === 0 ? (PQ.includes(p.pq) ? p.pq : "Regular") : (PQ.includes(p.pq2) ? p.pq2 : PQ[Math.max(0, PQ.indexOf(PQ.includes(p.pq) ? p.pq : "Regular") - 1)]);
   const radial = a => /radial/i.test((a && a.enginePower) || "");
   const destroysAt = (p, k) => ["M", "H"].includes(clsOf(p)) ? 3 : 2;            // deux longerons / queues : F, L ; trois : M et plus
   function shotDown(tg, sh, why, L) {
@@ -458,7 +461,12 @@
     const i = alive.length > 1 ? alive[dieRoll(alive.length, "which crew member", ctx.sh) - 1] : alive[0], who = names[i] || "crew " + (i + 1);
     const isPilot = pilots.includes(i);
     const downIfNoPilot = why => {
-      if (!pilots.every(j => !flyable(C, j))) return;
+      const act = activePilot(tg);
+      if (act !== undefined) {
+        const q = pilotQty(tg, act);
+        if (act > 0 && tg.pq !== q) { tg.pq = q; tg.ace = tg.hero = tg.gifted = false; tg.crack = 0; L.push("    " + (names[act] || "co-pilot") + " takes the controls (" + q.toLowerCase() + ", 13.2)"); }
+        return;
+      }
       if (tg.bnRoll) { shotDown(tg, ctx.sh, why, L); return; }
       const bn = bombNavIdx(tg);
       if (bn === undefined) { shotDown(tg, ctx.sh, why, L); return; }

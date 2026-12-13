@@ -36,6 +36,7 @@
     $("sCrits").textContent = "hits " + (p.hits || 0) + (isSevere(p) ? " (severe)" : "") + " · " + ((p.crits || []).length ? p.crits.join(", ") : p.critW ? "" : "no critical hit") + critWTxt(p) +
       (p.wia ? " · pilot WIA" : "") + ((p.gunsOut || []).length ? " · out: " + p.gunsOut.join(", ") : "");
     $("sStatus").textContent = p.status ? "Back in play (now " + p.status + ")" : "Remove from play (destroyed)"; $("sPq").value = p.pq; $("sAce").checked = p.ace; $("sHero").checked = p.hero; $("sGifted").checked = !!p.gifted; $("sCrack").value = String(p.crack);
+    const hasCopilot = pilotIdxs(p).length > 1; $("sPq2Lbl").hidden = $("sPq2").hidden = !hasCopilot; if (hasCopilot) $("sPq2").value = p.pq2;
     if (document.activeElement !== $("sNotes")) $("sNotes").value = p.notes || "";
     $("sSide").textContent = SIDES[p.side].name; $("sSide").className = "chip " + p.side;
     if (document.activeElement !== $("sLine")) $("sLine").value = lineOf(p);
@@ -113,6 +114,7 @@
   });
   $("sCtr").addEventListener("change", e => { selected.ctr = e.target.value; refresh(); });
   $("sPq").addEventListener("change", e => { selected.pq = e.target.value; refresh(); });
+  $("sPq2").addEventListener("change", e => { selected.pq2 = e.target.value; refresh(); });
   $("sVar").addEventListener("change", e => { selected.var = e.target.checked; refresh(); });
   $("sLead").addEventListener("change", e => { selected.lead = e.target.value; refresh(); });
   $("sForm").addEventListener("change", e => { selected.form = e.target.value; refresh(); });

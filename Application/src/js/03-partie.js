@@ -117,6 +117,9 @@
         flaps: ["mvr", "land"].includes(p.flaps) ? p.flaps : "",   // volets déployés en fin de tour précédent (5.8.1, 16.3.1)
         gear: p.gear === "down" ? "down" : "",                      // train sorti en fin de tour précédent (16.3.1)
         pq: PQ.includes(p.pq) ? p.pq : "Regular", ace: !!p.ace, hero: !!p.hero, gifted: !!p.gifted, crack: clamp(Math.round(+p.crack || 0), 0, 2),
+        // qualité du co-pilote (13.2 : un niveau de moins que le pilote, pas < recrue) : défaut recalculé tant que rien n'a
+        //  été choisi à la main ; utilisée dès que le co-pilote prend les commandes à la place du pilote (11.3, lot 23/25)
+        pq2: PQ.includes(p.pq2) ? p.pq2 : PQ[Math.max(0, PQ.indexOf(PQ.includes(p.pq) ? p.pq : "Regular") - 1)],
         notes: String(p.notes || ""), var: !!p.var,                   // var : valeurs entre parenthèses de la fiche (variante des notes)
         mv: p.mv && typeof p.mv === "object" && Array.isArray(p.mv.lines) ? p.mv : null,   // plan du tour (05d, 05e)
         logs: Array.isArray(p.logs) ? p.logs.filter(x => x && typeof x.text === "string") : [],   // tours passés au format PBEM (05l)

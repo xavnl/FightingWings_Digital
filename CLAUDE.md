@@ -1402,6 +1402,43 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
 - Pas fait (hors de cette demande) : qualité de pilote distincte par membre d'équipage (toujours une seule `p.pq` pour tout
   l'avion, comme déjà noté au lot 23) ; aucune autre clause de 11.3 ou de 13.1 touchée.
 
+## Qualité de pilote du co-pilote (lot 25 ; src/js/05p-combat.js, 03-partie.js, 05-panneau.js, src/body.html, 13/12/2026)
+
+- Demande de l'utilisateur, après le lot 24 : le seul point concret resté « pas fait » dans ce lot (« qualité de pilote
+  distincte par membre d'équipage »). Texte exact (`rules.txt`, 13.2, génération d'équipage) : « Copilots on multi-pilot
+  A/C will be of one quality level less than the Pilot (but not < recruit). » Jusqu'ici l'avion gardait une seule `p.pq`
+  pour tout l'équipage : quand le co-pilote prenait les commandes (lot 23), il volait avec la qualité du pilote PRINCIPAL
+  mort, pas la sienne.
+- `p.pq2` (nouveau champ, comme `p.pq`) : qualité propre au co-pilote. Défaut calculé dans `cleanGame` (03-partie.js) —
+  un niveau de moins que `p.pq` dans l'ordre `PQ = ["Recruit","Green","Regular","Veteran"]`, jamais en dessous de Recruit —
+  mais reste à la valeur choisie à la main dès qu'il en a une (comme les autres champs par défaut de ce projet : recalculé
+  seulement tant qu'aucun choix explicite n'a été fait). `pilotQty(p, idx)` (05p-combat.js, à côté de `pilotIdxs`) : la
+  qualité à l'indice donné (le pilote principal → `p.pq`, un autre indice pilote → `p.pq2` ou son défaut si absent).
+- `crewHit()` : `downIfNoPilot` (lot 23) ne se contente plus de VÉRIFIER qu'un pilote vole encore — si c'est le CAS mais que
+  ce n'est plus le pilote principal (le co-pilote a pris le relais), `p.pq` passe à `pilotQty(p, co-pilote)` (sa propre
+  qualité, 13.2) et un message est ajouté au Log (« co-pilot takes the controls (green, 13.2) »). Comme pour la prise de
+  commande d'un bombardier/navigateur (lot 24), les qualités propres au pilote D'ORIGINE (`p.ace`, `p.hero`, `p.gifted`,
+  `p.crack`) sont remises à zéro à ce moment : elles appartiennent au pilote mort, pas au co-pilote qui prend sa place.
+  Toutes les restrictions 13.1 déjà keyées sur `p.pq` partout dans le moteur (NG, ET, roulis vertical, snap, tailing,
+  initiative, rafales, tir d'un recrue blessé…) s'appliquent alors automatiquement au co-pilote, sans code séparé —
+  exactement le même principe que pour la prise de commande d'un bombardier.
+- Onglet Aircraft (`src/body.html`, 05-panneau.js) : menu « Co-pilot quality » à côté de « Pilot quality », affiché
+  SEULEMENT si l'avion sélectionné a un co-pilote déclaré (`pilotIdxs(p).length > 1`, comme les champs Flaps/Landing gear
+  du lot 20 qui n'apparaissent que si la fiche en a).
+- Vérifié (13/12/2026, navigateur réel, serveur de test port 8826, fiche synthétique « Two pilots » — fonctions
+  temporairement exposées sur `window.__twd`, retirées avant la build finale) : défaut `pq2` calculé par `cleanGame`
+  (Veteran → Regular, un niveau de moins) ; pilote (Veteran, ace, héros, double crack shot) tué directement → co-pilote
+  (pq2 = Regular) prend les commandes, `p.pq` passe à « Regular », `ace`/`hero`/`crack` remis à zéro, avion PAS abattu,
+  texte « co-pilot takes the controls (regular, 13.2) » ; co-pilote ensuite blessé une fois (WIA, pas de changement de
+  `pq`, aucun message de prise de commande superflu) puis une seconde fois (disabled, D10 forcé ≤5) → plus aucun pilote,
+  pas de bombardier/navigateur valide dans cette fiche de test (déjà mort) → avion abattu comme avant ce lot (aucune
+  régression). Onglet Aircraft réel : champ « Co-pilot quality » affiché et à la bonne valeur pour l'avion à deux pilotes,
+  absent pour un avion à un seul pilote (F4U-1D). `window.__twdErrors` vide dans tous les cas.
+- Pas fait (hors de cette demande) : qualité par membre d'équipage au-delà du couple pilote / co-pilote (un 3e pilote
+  théorique, « three pilots », prendrait la qualité du co-pilote, `pilotQty` ne distingue pas au-delà de l'indice 0) ; le
+  bogue déjà repéré en marge du lot 19 (seuil D10 du disabling de pilote) — toujours pas touché, sans rapport avec cette
+  demande.
+
 ## Partage d'une partie (tools/share.py, 5/12/2026, comme Warbirds Digital)
 
 - `python tools/share.py "scenarios/Vicious Bees/Vicious Bees.json"` (depuis Application\, lance build.py) → `build/partage/<nom du JSON>/` :
