@@ -280,6 +280,19 @@
     }
     return out;
   }
+  // Arrondit les coins d'une polyligne (Chaikin, coupe de coin) en gardant ses deux extrémités exactes : un changement
+  //  d'altitude (MC) se fait d'un coup, sur un seul point, à hex inchangé — juste à côté de FPs horizontaux à plat, le
+  //  ruban en sortait presque à angle droit (demande de l'utilisateur, 13/12/2026, esthétique seulement). N'affecte QUE
+  //  la courbe affichée (G.curve) : G.P (bank/altitude/cap par point, pions des tirs, Stems) garde les vraies positions.
+  function chaikin(pts, iters) {
+    let P = pts;
+    for (let it = 0; it < iters && P.length > 2; it++) {
+      const Q = [P[0]];
+      for (let i = 0; i < P.length - 1; i++) Q.push(P[i].clone().lerp(P[i + 1], 0.25), P[i].clone().lerp(P[i + 1], 0.75));
+      Q.push(P[P.length - 1]); P = Q;
+    }
+    return P;
+  }
   // Géométrie d'une trace : points (sans doublons), courbe lissée, bank / altitude / cap de chaque point
   function trailGeo(e) {
     const banks = trailFill(e, q => Number.isInteger(q.b) ? bankDeg(q.b) : null, true) || e.pts.map(() => 0);
@@ -289,7 +302,7 @@
       if (n && v.distanceTo(G.P[n - 1]) < 1e-6) { G.B[n - 1] = banks[i]; if (h !== null) G.H[n - 1] = h; return; }
       G.P.push(v); G.B.push(banks[i]); G.A.push(q.alt); G.H.push(h);
     });
-    G.curve = G.P.length >= 2 ? new THREE.CatmullRomCurve3(G.P, false, "centripetal") : null;
+    G.curve = G.P.length >= 2 ? new THREE.CatmullRomCurve3(chaikin(G.P, 3), false, "centripetal") : null;
     return G;
   }
   // Position et attitude sur la trace à la fraction t du tour (0 = départ, 1 = arrivée ; un FP = une part égale du tour)
