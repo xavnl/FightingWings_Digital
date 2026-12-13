@@ -26,6 +26,8 @@
        rollTurn ? ' <select data-k="rate" title="Rolling between LB/IL or RB/IR: these FPs may also start or continue a turn in the direction of the bank (5.2)">' +
          opt("", "no turn", L.rate || "") + RATES.map(r => opt(r, "+ " + r + " turn", L.rate || "")).join("") + "</select>" : "") + "</td>" +
       "<td>" + (fo ? '<select data-k="fac">' + fo.map(([v, t]) => opt(v, t, L.fac === undefined ? fo[0][0] : L.fac)).join("") + "</select>" : "") +
+      (L.act === "rv" && (selected.bank === 0 || selected.bank === 3) ? ' <select data-k="dir" title="LV / IV: either rotation direction, no effect on heading but may shift which side of a hex side the aircraft ends on (6.4.1)">' +
+        opt("R", "turn right", L.dir === "L" ? "L" : "R") + opt("L", "turn left", L.dir === "L" ? "L" : "R") + "</select>" : "") +
       (L.act === "turn" || L.act === "ngturn" || (rollTurn && L.rate) ? ' <select data-k="tiff" title="Transition of 2+ steps into/through/out of steep or vertical: one 30° of this turn is free, no decel (6.6)">' +
         opt("", "normal", L.tiff ? "1" : "") + opt("1", "TIFF: 30° free (6.6)", L.tiff ? "1" : "") + "</select>" : "") +
       (rollTurn && L.rate && !vr ? '<select data-k="tfac" title="Facing change of the turn made while rolling (5.2)">' + [[0, "no facing (extend)"], [1, "30°"], [2, "60°"], [3, "90°"]].map(([v, t]) => opt(v, t, L.tfac || 0)).join("") + "</select>" +
@@ -102,6 +104,8 @@
     if (a && hasFlaps(p)) ex.push('<label title="5.8.1"><input type="checkbox" data-x="flaps"' + (mv.flaps ? " checked" : "") + '> Wing flaps, maneuver setting (−0.5 min turn speed from next turn if kept out; +1 decel while deployed or transiting)</label>');
     if (cs.hh && !mv.hhRoll) ex.push('<label title="7.0">Hammerhead: bank on success <select data-x="hhBank">' + [0, 1, 2, 3, -2, -1].map(b => opt(String(b), BANKS[b], String(mv.hhBank === undefined ? 0 : mv.hhBank))).join("") + "</select></label>");
     if (R.hhOk) ex.push('<label title="7.0"><input type="checkbox" data-x="hh"' + (mv.hh ? " checked" : "") + '> Declare Hammerhead at end of this move (vertical climb at adjusted min speed ± 0.5)</label>');
+    if (mv.end === "or180") ex.push('<label title="6.4.1: LV / IV, either rotation direction, no effect on heading but may shift which side of a hex side the aircraft ends on">Reversal direction <select data-x="endDir">' +
+      opt("R", "turn right", mv.endDir === "L" ? "L" : "R") + opt("L", "turn left", mv.endDir === "L" ? "L" : "R") + "</select></label>");
     $("mvExtra").innerHTML = ex.join(""); $("mvExtra").hidden = !ex.length;
     // lignes : refaites seulement si leur nombre ou leurs actions changent (sinon la saisie en cours garde le curseur)
     const sig = mv.lines.map(L => (L.act || "fly") + (L.rate || "") + (L.tfac || "") + (L.rn || "")).join("|") + (isVertEnd(R) ? "v" : "");
@@ -169,7 +173,7 @@
       else if (!["turn", "ngturn", "rollL", "rollR"].includes(L.act)) delete L.rate;   // garde le rythme en passant rollL ↔ rollR (5.2)
       if (L.act === "ngturn" && L.rate === "ET") L.rate = "BT";
       if (L.act === "turn" || L.act === "ngturn") L.fac = 1;
-      if (L.act === "rv") { L.h = 0; L.v = 0; L.fac = selected.bank && selected.bank !== 3 ? 5 : 6; }
+      if (L.act === "rv") { L.h = 0; L.v = 0; L.fac = selected.bank && selected.bank !== 3 ? 5 : 6; L.dir = "R"; }
       if (L.act === "free") { L.h = 0; L.v = 0; }
       if (L.act === "exec") { L.h = 1; L.v = 0; L.fac = 1; }
     }

@@ -55,7 +55,9 @@
     const out = []; let s = (rest || "").trim(), guard = 0;
     while (s && guard++ < 20) {
       let m;
-      if ((m = /^REV\s+(\d+)[LR]?\s+to\s+\S+(?:,\s*bank\s+\S+)?/i.exec(s))) out.push({ act: "rv", fac: Math.round(+m[1] / 30) });
+        // « REV 180L » / « REV 180R » (LV / IV, 6.4.1) : direction au choix, sans effet sur le cap mais sur le décalage
+        //  de côté d'hex (05d-manoeuvre.js, face()) — lue et posée sur la ligne (L.dir) ; sans lettre, « R » par défaut.
+      if ((m = /^REV\s+(\d+)([LR])?\s+to\s+\S+(?:,\s*bank\s+\S+)?/i.exec(s))) { const a = { act: "rv", fac: Math.round(+m[1] / 30) }; if (m[2]) a.dir = m[2].toUpperCase(); out.push(a); }
       else if ((m = /^TIF\s+[LR]\s*30\s+to\s+\S+/i.exec(s))) out.push({ act: "free" });
       else if ((m = /^X(SS|Sk)([LR])(?:\s+30[LR]\s+to\s+\S+|\s+0[LR])?/i.exec(s))) out.push({ act: "exec", fac: /\s+30[LR]\s+to\b/i.test(m[0]) ? 1 : 0 });
       else if ((m = /^(SS|Sk)([LR])(\s*\(facing\))?\s+(\d+)\/(\d+)/i.exec(s))) {
@@ -191,7 +193,7 @@
     if (!rest) return { Ls: [{ h, v, act: "fly" }], understood: true };
     const { acts, leftover, merged, written } = cmActions(rest, h + v, ctx);
     if (!acts.length) return { Ls: [{ h, v, act: "fly" }], understood: false };
-    const build = a => { const L = { act: a.act }; if (a.rate) L.rate = a.rate; if (a.fac !== undefined) L.fac = a.fac; if (a.tfac) L.tfac = a.tfac; if (a.tiff) L.tiff = true; if (a.keep) L.keep = a.keep; if (a.toBank !== undefined) L.toBank = a.toBank; if (a.part) L.part = true; if (a.rn) L.rn = a.rn; return L; };
+    const build = a => { const L = { act: a.act }; if (a.rate) L.rate = a.rate; if (a.fac !== undefined) L.fac = a.fac; if (a.tfac) L.tfac = a.tfac; if (a.tiff) L.tiff = true; if (a.keep) L.keep = a.keep; if (a.toBank !== undefined) L.toBank = a.toBank; if (a.part) L.part = true; if (a.rn) L.rn = a.rn; if (a.dir) L.dir = a.dir; return L; };
     // plusieurs actions : les HFPs et VFPs déclarés sont répartis dans l'ordre (HFPs d'abord) quand le total retombe juste
     const exact = acts.reduce((t, a) => t + (a.need || 0), 0) === h + v; let hl = h;
     const Ls = acts.length === 1 ? [Object.assign({ h, v }, build(acts[0]))] : acts.map(a => {

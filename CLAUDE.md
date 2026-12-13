@@ -889,6 +889,48 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
     les erreurs de la console (`read_console_messages`), pas un défaut du code livré — juste une fiche de test à compléter.
   `window.__twdErrors` vide dans tous les cas.
 
+## Reprise de l'audit des règles (Flight Rules Summary) : sens du renversement (6.4.1) (lot 17 ; src/js/05d-manoeuvre.js,
+05e-onglet-mv.js, 05t-check-move.js, 13/12/2026)
+
+- Suite de l'audit du Flight Rules Summary.pdf mené dans une session précédente (fichier lu en scratch, jamais committé,
+  règle par règle contre le code) : plusieurs écarts relevés, dont la notation s/g (lot 16, ci-dessus, déjà corrigée) et
+  celui-ci. Les autres écarts (catégorie de pilote « Gifted », volets-fentes/Slats liés à Gifted, rafales imposées par la
+  qualité du pilote 13.1, Configuration/16.3.1 volets d'atterrissage + train) restent délibérément EN ATTENTE : demande de
+  l'utilisateur de faire d'abord ce correctif-ci (le plus petit), les deux gros chantiers (Gifted, Configuration) étant mis
+  de côté pour une autre session.
+- Règle 6.4.1 : « From a LV or IV bank, 180° is required. The A/C may rotate either way shifting into the adjacent hex
+  from a hexside or remaining on a hexside if it started on one. » Le moteur calculait déjà le bon virage de 180° (bank
+  LV / IV) mais imposait TOUJOURS le sens « R » (droite), dans les DEUX renversements du jeu : le renversement obligatoire
+  du code FATT (action « rv », 6.4) et le renversement optionnel de fin de mouvement (« Optional reverse 180° », 6.4). Le
+  cap final (180°, symétrique) ne change pas selon le sens choisi, mais le décalage de côté d'hex (`shiftToSide`, déjà
+  existant, utilisé par tous les virages/roulis) EN dépend si l'avion est positionné sur un côté d'hex (hex2) : exactement
+  ce que décrit la règle.
+- `05d-manoeuvre.js` : `dir` lit maintenant `L.dir` (ligne « rv ») ou `mv.endDir` (renversement optionnel de fin de
+  mouvement) au lieu de forcer « R » quand l'avion n'est pas banké (LV/IV) ; inchangé quand banké (le sens restait déjà
+  déterminé par le sens du virage, 120°/150°). Le texte généré affiche maintenant la lettre de sens même quand l'avion
+  n'est pas banké (« REV 180L to S, bank IV », « Optional reverse 180R to S, bank IV ») — avant, elle n'était affichée que
+  pour les renversements bankés (150°/120°), puisque le sens était jusque-là toujours « R » en LV/IV et sans intérêt à
+  montrer.
+- Onglet Maneuver (05e-onglet-mv.js) : menu « turn right / turn left » ajouté à côté de la ligne « rv » (visible seulement
+  si l'avion n'est pas banké) et dans les réglages « en plus » quand « Optional reverse 180° (LV / IV) » est choisi comme
+  fin de mouvement ; défaut « R » (turn right, comme avant ce lot) si rien n'est choisi, pour ne rien changer aux parties
+  en cours qui n'ont jamais réglé ce choix.
+- Check move (05t-check-move.js) : la regex de « REV » lit maintenant la lettre de sens optionnelle après le degré (déjà
+  acceptée dans l'écriture, mais jusqu'ici ignorée) et la pose sur la ligne (`L.dir`) ; sans lettre, comportement inchangé
+  (« R » par défaut dans le moteur). Pas de lecture équivalente pour le renversement optionnel de fin de mouvement (réglage
+  de fin de tour, pas une ligne de manœuvre écrite par le joueur — comme les aérofreins ou l'attitude de sortie de vrille,
+  déjà uniquement réglables dans l'onglet, pas lus depuis un texte collé).
+- Vérifié (13/12/2026, navigateur réel, serveur de test port 8825, avion de test avec une fiche ADC minimale complète
+  injectée dans `state.adcLib`) : par appel direct de `window.__twd.simulate` — renversement obligatoire (pull ET 3 depuis
+  SHC, bank LV, RV after 1/2+) donnant « REV 180R to S, bank IV » et « REV 180L to S, bank IV » selon `L.dir`, même cap
+  (S) et même bank final (IV) dans les deux cas ; renversement optionnel (pull ET 3 depuis LVL vers VC, fin verticale, plus
+  de VFPs que d'HFPs) donnant « Optional reverse 180R to S, bank IV » / « …180L… » selon `mv.endDir`, même résultat. Onglet
+  Maneuver réel (avion sélectionné, tour injecté avec une ligne « rv » et une fin « or180 ») : les deux nouveaux menus
+  apparaissent bien (« turn left » reflété depuis `L.dir="L"` injecté, changement vers « turn right » pris en compte sans
+  erreur), aucune nouvelle erreur de console après le changement (`window.__twdErrors` vide). Regex de Check move testée
+  isolément (Node) : « REV 180L to S, bank IV », « REV 180R to S, bank IV » et l'ancienne écriture sans lettre « REV 180
+  to S, bank IV » (rétrocompatible) toutes lues correctement ; cas banké « REV 150R to SW, bank LB » inchangé.
+
 ## Étiquettes des avions en 3D (barre caméra, 11/12/2026)
 
 - Menu « Labels: on / translucent / off » (src/body.html, src/js/04-scene.js `labelMode`, src/js/06-souris-camera.js),

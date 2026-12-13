@@ -879,10 +879,12 @@
           const okT = rv.when === "at start" ? k === 0 : rv.when === "at end" ? k === fps : rv.when === "by" ? k >= 1 && k <= lim : rv.when === "from" ? k >= lim : k > lim;
           if (!okT) lerr(rvText(rv) + (lim !== null ? " (FP " + lim + " of " + fps + ")" : "") + ": this reversal comes after FP " + k + " (6.4)");
           const banked = bank !== 0 && bank !== 3, fac = banked ? (+L.fac === 4 ? 4 : 5) : 6;
-          const dir = banked ? (pull ? bankDir() : (bankDir() === "L" ? "R" : "L")) : "R";
+          // LV / IV (6.4.1) : « may rotate either way » — le joueur choisit (L.dir), sans effet sur le cap (180°) mais sur
+          //  le décalage de côté d'hex (face(), shiftToSide) si l'avion est sur un côté d'hex
+          const dir = banked ? (pull ? bankDir() : (bankDir() === "L" ? "R" : "L")) : (L.dir === "L" ? "L" : "R");
           face(fac, dir); bank = flipBank(bank); rvDone = true; maneuvers++;
           if (!banked) lastFace = "N";
-          txt = "REV " + (30 * fac) + (banked ? dir : "") + " to " + HEADINGS[head] + ", bank " + BANKS[bank];
+          txt = "REV " + (30 * fac) + dir + " to " + HEADINGS[head] + ", bank " + BANKS[bank];
         }
       } else if (act === "free") {                              // facing induit par la transition (6.6)
         const steepPath = trans && (() => { for (let k = 0; k <= trans.e.steps; k++) { const q = trans.dir === "pull" ? (sPos + k) % 12 : (sPos - k + 12) % 12; if (Math.abs(ATT_PITCH[q]) >= 2) return true; } return false; })();
@@ -970,9 +972,10 @@
       if (auto) err("optional reverse: not while out of control (6.4)");
       if (!banked && deg !== 180) err("bank " + BANKS[bank] + ": the reverse is 180° (6.4.1)");
       if (banked && deg === 180) err("banked: the reverse is 120° or 150° (6.4.1)");
-      const dir = banked ? ((trans && !pull) ? (bankDir() === "L" ? "R" : "L") : bankDir()) : "R";
+      // LV / IV (6.4.1) : sens au choix du joueur (mv.endDir), onglet Maneuver
+      const dir = banked ? ((trans && !pull) ? (bankDir() === "L" ? "R" : "L") : bankDir()) : (mv.endDir === "L" ? "L" : "R");
       face(deg / 30, dir); bank = flipBank(bank);
-      R.endTxt = (R.endTxt ? R.endTxt + ", " : "") + "Optional reverse " + deg + (banked ? dir : "") + " to " + HEADINGS[head] + ", bank " + BANKS[bank];
+      R.endTxt = (R.endTxt ? R.endTxt + ", " : "") + "Optional reverse " + deg + dir + " to " + HEADINGS[head] + ", bank " + BANKS[bank];
       R.track.push({ c: pos.c, r: pos.r, hex2: pos.hex2, alt, head, b: bank });
     }
     if (oc) R.track.push({ c: pos.c, r: pos.r, hex2: pos.hex2, alt, head, b: bank });
