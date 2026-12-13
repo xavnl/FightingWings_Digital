@@ -1127,11 +1127,27 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
   seul (pas « mvr »), alors qu'avant ce lot il n'avait AUCUN bénéfice volet (exclu en bloc). `hasGear` = PAS « fixed
   landing gear » ni « floats » dans les notes — confirmé sur les fiches réelles du projet : D3A2 Val, Gladiator Mk.II et
   I-15bis ont un train fixe (`extract_adc.py`/`adc_manual`, vérifié par script) ; F4U-1D et Ki-43 Oscar ont des volets
-  de manœuvre réels (texte de fiche confirmé). Pas fait, comme pour les volets de manœuvre au lot 9 : le plafond « can't
-  reduce minimum speed to < 1.0 » du Gladiator (texte libre, cas unique, non appliqué) ; les dégâts de survitesse
-  (« Over-Speeding Flaps & Gear ») et l'effet des critiques « Gear / flap systems hit » / « Flaps jammed » / « Landing
-  gear damaged » (déjà enregistrés comme critiques depuis le lot 4, mais sans effet sur le mouvement — jamais consommés
-  par `dmgOf()`) : deux simplifications déjà dans l'esprit du lot 9 (« jugé disproportionné »), gardées pour celui-ci.
+  de manœuvre réels (texte de fiche confirmé). Pas fait : les dégâts de survitesse (« Over-Speeding Flaps & Gear ») et
+  l'effet des critiques « Gear / flap systems hit » / « Flaps jammed » / « Landing gear damaged » (déjà enregistrés
+  comme critiques depuis le lot 4, mais sans effet sur le mouvement — jamais consommés par `dmgOf()`) : simplifications
+  déjà dans l'esprit du lot 9 (« jugé disproportionné »), gardées pour celui-ci.
+- **Plafond du Gladiator Mk.II fait à la main (même jour, demande séparée de l'utilisateur)** : le texte de sa fiche,
+  « landing setting cannot reduce minimum speed to < 1.0 », était laissé de côté ci-dessus comme « texte libre, cas
+  unique ». Repris comme une règle GÉNÉRIQUE plutôt qu'une exception par identifiant d'avion (cohérent avec le reste de
+  cette section, tout lu dans les notes) : `flapMinFloor(p)` cherche ce même tour de phrase dans les notes de N'IMPORTE
+  QUELLE fiche (regex, capture le nombre après « < ») ; `perfVal(p, band, "min")`, quand `p.flaps === "land"`, retranche
+  0.5 puis applique `Math.max(plancher, résultat)` si un plancher est trouvé, sinon la simple soustraction d'avant. Si
+  aucune autre fiche du projet n'a cette phrase, le plancher ne s'applique qu'au Gladiator — mais le code lui-même ne le
+  sait pas et n'a pas besoin de connaître son identifiant.
+  **Bug trouvé en testant** : la première regex capturait le nombre avec `[\d.]+` (chiffres ET points), qui avalait
+  aussi le POINT DE FIN DE PHRASE du texte de la fiche (« < 1.0. » → capturé « 1.0. », pas « 1.0 ») ; `+"1.0."` donne
+  `NaN`, silencieusement transformé en `null` par `JSON.stringify` pendant le test — corrigé par une vraie forme
+  numérique (`\d+(?:\.\d+)?`), qui s'arrête avant le point final.
+  Vérifié (13/12/2026, navigateur réel, serveur de test port 8825, fiche de test synthétique avec la phrase exacte du
+  Gladiator et une vitesse mini de base abaissée à 1.2 pour forcer le plafond à intervenir) : sans volets, 1.2 inchangé ;
+  volets d'atterrissage stables, base 1.2 → 1.0 (le plafond empêche de descendre à 0.7) ; même test avec une base de
+  2.0 → 1.5 (le plafond n'intervient pas, −0.5 simple, comme pour un avion sans cette phrase). `window.__twdErrors`
+  vide dans les deux cas.
 - Onglet Maneuver (05e) : menu déroulant « Flaps » (réglages selon `hasMvrFlaps`) et « Landing gear » (up/down),
   affichés seulement si la fiche a l'un ou l'autre ; décrits en toute lettre (retardé / perdu / decel) plutôt que par un
   renvoi de règle seul. `p.flaps`/`p.gear` ajoutés à `UNDO_KEYS` (Undo les restaure) ; persistés par `cleanGame`

@@ -58,7 +58,12 @@
     const D = dmgOf(p);
     if (k === "max") return v + D.maxAdd;
     if (k === "dive") return v + D.diveAdd;
-    if (k === "min") return v + D.minAdd - (p.flaps === "land" ? 0.5 : 0);   // 16.3.1 : volets en réglage atterrissage, −0.5 vitesse mini ajustée
+    if (k === "min") {                                           // 16.3.1 : volets en réglage atterrissage, −0.5 vitesse mini ajustée
+      const r = v + D.minAdd;
+      if (p.flaps !== "land") return r;
+      const floor = flapMinFloor(p);
+      return floor === null ? r - 0.5 : Math.max(floor, r - 0.5);
+    }
     if (RATES.includes(k)) return v + D.minAdd;
     return v;
   }
@@ -120,6 +125,8 @@
   const flapsBenefit = p => flapEffLv(p) >= 1;                            // −0.5 vitesse mini de virage (5.8.1 ; mvr OU land)
   const gearTarget = p => hasGear(p) ? (p.mv && p.mv.gear) || "" : "";
   const gearActive = p => !!(p.gear === "down" || gearTarget(p) === "down");   // sorti OU en transit (16.3.1)
+  // plancher propre à une fiche (texte libre, ex. Gladiator Mk.II : « landing setting cannot reduce minimum speed to < 1.0 »)
+  const flapMinFloor = p => { const m = /landing setting cannot reduce (?:adjusted )?minimum speed to\s*<\s*(\d+(?:\.\d+)?)/i.exec((adcOf(p) || {}).notes || ""); return m ? +m[1] : null; };
   const noFI = p => /No\s*F\.?\s*I/i.test((adcOf(p) || {}).engine || "");
   const engCount = p => { const m = /^(One|Two|Three|Four|Six)\b/i.exec((adcOf(p) || {}).engine || ""); return m ? ({ one: 1, two: 2, three: 3, four: 4, six: 6 })[m[1].toLowerCase()] : 1; };
   const crewOf = p => Math.max(1, String((adcOf(p) || {}).crew || "Pilot").split(/,|\band\b/).filter(x => x.trim()).length);
