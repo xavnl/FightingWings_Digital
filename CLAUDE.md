@@ -281,8 +281,10 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
   recharge, collisions (% ≥ 85 avec modificateurs ; dégâts 4D10 / 3D10 / 2D10 selon l'angle, une critique par 3 hits ; empilements sûrs
   selon la formation).
 - mvT (05e) : setting, emer, anyInv (inversé à un moment), jink (facings et pas de transition à HT+).
-- Pas fait : zone de danger du head-on, explosions sur les voisins, armes de 30 mm / 37 mm+, roquettes, tir défensif hors D3A2 et G3M2 (codes à
-  lire dans les fiches), décalages verticaux des armes défensives en montée / piqué, « acquisition time », fratricide, « If a line ».
+- Pas fait à l'époque : zone de danger du head-on (fait depuis, lot 9) ; tir défensif hors D3A2 et G3M2 (fait depuis pour
+  les fiches au format clock-lines, lot 21 ; les fiches en prose libre comme D3A2 restent à transcrire à la main).
+  Toujours pas fait : explosions sur les voisins, armes de 30 mm / 37 mm+, roquettes, décalages verticaux des armes
+  défensives en montée / piqué, « acquisition time », fratricide, « If a line ».
 - Vérifié (15/11/2026, navigateur, JS) : LH de base, table des odds, 4 déflexions, critiques mixtes, tir du F4U sur 6 Val (enrayage,
   critiques de chaque zone, bombe qui explose), tir défensif seul et combiné (3 Val), contrôle de fuite, onglet sans erreur.
 
@@ -1199,6 +1201,57 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
   Confirmé par le navigateur (avions F4U-1D / A6M3 par défaut) : Est et Ouest tombent pile sur le nombre demandé ; Nord et
   Sud arrondissent 1→2 et 3→4, jamais de hex2 en résultat ; bord de la carte (999 hexes) : arrêt propre, pas d'erreur ; un
   clic de trop dans les 10 s de la confirmation réarme au lieu de décaler une seconde fois.
+
+## Tir défensif dérivé automatiquement de la fiche, pour tout bombardier (lot 21 ; src/js/05p-combat.js, 13/12/2026)
+
+- Demande de l'utilisateur : « Fais le tir défensif des bombardiers autres que D3A2 et G3M2 Nell ». Le tir défensif
+  (`DEF_ARCS`, lot 4 / Vicious Bees) n'était câblé qu'à la main, avion par avion, et seuls ces deux-là en avaient une
+  entrée ; AUCUN autre bombardier n'est pour l'instant présent dans le projet (ni Jolly Rogers ni Vicious Bees) — déjà
+  relevé au lot 9 (« à clarifier si l'utilisateur pensait à un autre avion », resté sans réponse). Demandé une seconde
+  fois ce jour, j'ai posé la question directement : un avion précis à transcrire à la main (comme pour le D3A2 et le
+  G3M2), ou un mécanisme AUTOMATIQUE pour n'importe quel bombardier futur, quitte à être moins fiable que le travail
+  manuel ? Réponse : automatique.
+- **Pourquoi « moins fiable » était inévitable** : la règle 10.5 dit que le champ de tir d'une arme défensive est listé
+  sur SA fiche « en terme de clock-code lines » — une grammaire fixe que lit déjà, presque mot pour mot, le `dgCover`
+  des fiches au format « TW » (G3M2 m22 : « FG: 10 - 11 (left), or 01 - 02 (right), 3+ to 3- / TT: 360°, 6+ to A/C
+  except 05 - 07 = 6+ to 3+ / … »). Mais la fiche D3A2, au format OFFICIEL « DEFENSIVE GUN COVERAGE », écrit la même
+  information en PROSE libre (« DG: Rear +30, high to low, except 6:00 line is high+ only. ») — sans grammaire fixe,
+  donc pas automatisable sans deviner ce que chaque auteur de fiche a voulu dire. Les deux formats sont lus par
+  `extract_adc.py` (lot 7) mais produisent un texte de nature différente dans `dgCover`.
+- **Mécanisme retenu** : `defArcOf(p, g)` cherche d'abord dans `DEF_ARCS` (toujours écrit à la main : D3A2 et G3M2 Nell,
+  gardés tels quels, PLUS FIABLES — le D3A2 ne passera jamais par un parseur, sa fiche est en prose) ; si l'avion n'y est
+  pas, `autoDefArcs(a)` tente de lire SON PROPRE `dgCover` avec un parseur de la grammaire clock-lines du 10.5 (une
+  ligne « CODE: arc[, arc2 (left/right)], hi+ to lo- [except [blind] arc2b (=|,) hi2+ to lo2-] » par arme, séparées par
+  « / », exactement la forme que produit `extract_adc.py` pour les fiches « TW »). Une arme dont le texte ne suit pas
+  cette grammaire (fiche en prose comme D3A2) n'a simplement pas de champ de tir connu — EXACTEMENT le comportement
+  déjà existant pour tout avion avant ce lot (`defGunOn` affiche déjà « no field of fire known for <arme> » dans ce
+  cas) : aucune régression possible, cette aide ne fait qu'ajouter des avions qui n'avaient AVANT ce lot rien du tout.
+  `arcs` (secteurs), `sides` (arme à main gauche/droite, comme le FG du G3M2), `hi`/`lo` (limites verticales par hex,
+  signe propre à chaque nombre — pas toujours + en haut / - en bas, ex. l'exception du TT « 6+ to 3+ » du G3M2) et
+  `ex` (exceptions de secteur, dont `blind` = angle mort) sont reconstruits avec la même structure que `DEF_ARCS` écrit
+  à la main. « Switching sides takes N turns » (texte des NOTES, pas dans `dgCover` : trouvé pour le FG du G3M2 lui-
+  même) donne le `swap` d'une arme à main détectée — pas de valeur universelle dans les règles, c'est propre à chaque
+  fiche qui a un hand-weapon changeable de côté ; sans cette phrase, `swap` reste absent (changement de côté immédiat).
+- Vérifié (13/12/2026, par appel direct de `window.__twd.defArcOf` recalculé à la main via trace du code, puis par
+  `window.__twd.defOf` en conditions réelles, serveur de test port 8825, jamais la partie en cours) :
+  - Reconstruction manuelle, ligne par ligne, du `dgCover` RÉEL du G3M2 m22 Nell (FG, TT, DG, LG, RG) par le nouveau
+    parseur : les 5 armes retombent exactement sur les valeurs de `DEF_ARCS["g3m-m22-nell"]` écrites à la main (secteurs,
+    limites verticales avec leurs signes propres, exceptions, angle mort), à une seule différence cosmétique sans
+    conséquence (DG : 12+ lu littéralement au lieu du U choisi à la main en 2025, qui ne change rien en jeu — cette
+    fiche garde de toute façon son entrée écrite à la main, DEF_ARCS prioritaire).
+  - En conditions réelles (navigateur) : une fiche de bombardier SYNTHÉTIQUE, SANS entrée dans `DEF_ARCS`, avec
+    `dgCover: "DG: 04 - 08, 6+ to 6- / FN: 09 - 01, 6+ to 6-"` assignée à un avion existant de la partie de test — plus
+    d'erreur « no field of fire known » ; une cible à portée et dans l'arc (DG, bearing 11:00 hors de 04-08 ; FN, même
+    bearing, dans 09-01) est acceptée ou rejetée EXACTEMENT comme attendu selon l'arme choisie (`T.defOf` renvoie
+    « not in the 04 - 08 clock lines (11:00) » pour DG, rien de tel pour FN à la même position).
+  - Arme à main à côté choisi : fiche synthétique `dgCover: "FG: 10 - 11 (left), or 01 - 02 (right), 3+ to 3-"` +
+    notes « Switching sides takes 3 turns… » — `hhSide.side = "L"` accepte un tir à bearing 11:00 (dans 10-11) ; forcé à
+    "R" (01-02), le même bearing est rejeté avec « not in the 01 - 02 clock lines (11:00) ».
+  `window.__twdErrors` vide dans tous les cas, aucune régression sur D3A2 / G3M2 Nell (gardent leur entrée à la main).
+- Pas fait (hors de portée de cette demande) : les fiches en prose libre (format officiel « DEFENSIVE GUN COVERAGE »,
+  comme le D3A2) restent à transcrire à la main dans `DEF_ARCS` si un futur bombardier en a une ; une seule exception
+  par arme reconnue par le parseur (toutes les fiches vues jusqu'ici n'en ont qu'une) ; les décalages verticaux des
+  arcs en montée / piqué et les autres points déjà listés « Pas fait » du lot 4 / Vicious Bees restent inchangés.
 
 ## Partage d'une partie (tools/share.py, 5/12/2026, comme Warbirds Digital)
 

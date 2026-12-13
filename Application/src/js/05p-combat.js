@@ -528,7 +528,56 @@
     },
   };
   const VZERO = { 1: 100, 2: 100, 3: 200, 4: 200, 5: 300, 6: 300, 7: 400, 8: 400, 9: 500, U: 600 };
-  function defArcOf(p, g) { const A = DEF_ARCS[(adcOf(p) || {}).id]; return A && A[g.id.replace(/-.*/, "")] || null; }
+  // ---- tir défensif dérivé automatiquement de la fiche (pour tout bombardier SANS entrée DEF_ARCS écrite à la main) ----
+  //  Ne couvre que les fiches « DEFENSIVE GUN ARCS » (format « TW », dgCover déjà en grammaire clock-lines du 10.5 : une
+  //  ligne « CODE: arc[, arc2 (side)], hi+ to lo- [except [blind] arc2b (=|,) hi2+ to lo2-] » par arme, séparées par « / »,
+  //  comme G3M2 m22 — PAS les fiches « DEFENSIVE GUN COVERAGE » officielles en texte libre (D3A2 : « Rear +30, high to low,
+  //  except… ») : ce texte n'a pas de grammaire fixe, et reste donc à transcrire à la main dans DEF_ARCS comme aujourd'hui.
+  //  Un groupe non reconnu (grammaire différente) n'a simplement pas de champ de tir connu, comme pour TOUT avion sans
+  //  entrée DEF_ARCS avant ce lot ; aucune régression possible. « Switching sides takes N turns » (notes) donne le swap.
+  const numSide = (n, sign) => { if (/^U$/i.test(n)) return sign === "-" ? -U : U; if (/^A\/C$/i.test(n)) return 0; const v = /1\/2/.test(n) ? 0.5 : parseFloat(n.replace(/[()]/g, "")); return sign === "-" ? -v : v; };
+  function parseVlim(s) {
+    const m = /^\s*(U|A\/C|\(?\d+(?:\.\d+)?\)?|\(?1\/2\)?)\s*([+\-]?)\s*to\s*(U|A\/C|\(?\d+(?:\.\d+)?\)?|\(?1\/2\)?)\s*([+\-]?)\s*$/i.exec((s || "").trim());
+    return m ? { hi: numSide(m[1], m[2] || "+"), lo: numSide(m[3], m[4] || "-") } : null;
+  }
+  function parseArcSpec(s) {
+    s = (s || "").trim();
+    if (/^360/.test(s)) return [0, 12];
+    const m = /^\(?\s*(\d{1,2})\s*\)?\s*-\s*\(?\s*(\d{1,2})\s*\)?\s*$/.exec(s); if (!m) return null;
+    return [(+m[1]) % 12, (+m[2]) % 12, s.startsWith("("), /\)\s*$/.test(s)];
+  }
+  function parseGunBody(body) {
+    const hw = /^(.+?)\(left\)\s*,?\s*or\s*(.+?)\(right\)\s*,\s*(.+)$/i.exec(body);
+    if (hw) {
+      const L = parseArcSpec(hw[1]), R = parseArcSpec(hw[2]), V = parseVlim(hw[3]);
+      return L && R && V ? { sides: { L, R }, hi: V.hi, lo: V.lo } : null;
+    }
+    const [main, ...rest] = body.split(/\bexcept\b/i);
+    const mm = /^(.+?),\s*(.+)$/.exec(main.trim().replace(/,\s*$/, "")); if (!mm) return null;
+    const arcs0 = parseArcSpec(mm[1]), V = parseVlim(mm[2]); if (!arcs0 || !V) return null;
+    const out = { arcs: [arcs0], hi: V.hi, lo: V.lo };
+    if (rest.length) {
+      const ex = rest.join("except").trim(), blind = /^blind\b/i.test(ex), body2 = ex.replace(/^blind\s+/i, "");
+      const em = /^(.+?)\s*(?:=|,)\s*(.+)$/.exec(body2);
+      const a2 = em && parseArcSpec(em[1]), V2 = em && parseVlim(em[2]);
+      if (a2 && V2) out.ex = [Object.assign({ arc: a2, hi: V2.hi, lo: V2.lo }, blind ? { blind: true } : {})];
+    }
+    return out;
+  }
+  function autoDefArcs(a) {
+    if (!a || !a.dgCover) return null;
+    const out = {}, swapM = /switching sides takes (\d+)/i.exec(a.notes || "");
+    a.dgCover.split("/").forEach(part => {
+      const m = /^\s*([A-Z]{2}\d?)\s*:\s*(.+)$/.exec(part); if (!m) return;
+      const g = parseGunBody(m[2].trim());
+      if (g) out[m[1]] = swapM && g.sides ? Object.assign(g, { swap: +swapM[1] }) : g;
+    });
+    return Object.keys(out).length ? out : null;
+  }
+  function defArcOf(p, g) {
+    const a = adcOf(p) || {}, A = DEF_ARCS[a.id] || autoDefArcs(a);
+    return A && A[g.id.replace(/-.*/, "")] || null;
+  }
   //  b (relèvement, −180 à 180) dans le secteur a ? Lignes comprises, sauf celles entre ( ) ; à portée 0 (b null) : oui
   function inArc(b, a) {
     if (b === null) return true;
