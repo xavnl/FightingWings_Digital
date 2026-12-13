@@ -164,7 +164,7 @@
     if (parseCarry(sh.mcarry).hh && sh.moved === state.turn) S.errs.push("hammerhead declared this turn: no gun fire or stores (7.0)");
     if (I.fixed && I.fixed[sh.id]) S.errs.push("started the turn in fixed formation: no fixed gun fire (8.5.1)");
     if (I.unsighted && I.unsighted[tg.id]) S.errs.push(callsign(tg) + " started the turn unsighted: no attack (8.1.2)");
-    if ((sh.crew || [])[0] === "KIA" || (sh.crew || [])[0] === "OUT") S.errs.push("pilot out of action");
+    if (activePilot(sh) === undefined) S.errs.push("pilot out of action");
     // ---- position : même hex → l'avion arrivé en dernier est reculé d'un hex le long de son cap (8.2, 10.2) ----
     const h0 = rangeHex(sh, tg);
     let from = { c: sh.c, r: sh.r, hex2: sh.hex2 }, to = { c: tg.c, r: tg.r, hex2: tg.hex2 };
@@ -326,6 +326,12 @@
     const k = free.indexOf(g.id); return k >= 0 && k < gun.length ? gun[k] : -1;
   }
   const crewSt = p => { const n = crewNames(p).length; p.crew = Array.from({ length: n }, (_, i) => (p.crew || [])[i] || (i === 0 && p.wia ? "WIA" : "")); return p.crew; };
+  //  indices d'équipage « pilote » (pilot / co-pilote) : un avion « Two pilots » (G3M2, H6K4…) a deux pilotes, chacun capable
+  //  de voler l'avion seul (note finale de 13.1, « In A/C with no pilots left… ») ; l'avion n'est abattu que si AUCUN pilote
+  //  (ni le pilote, ni un éventuel co-pilote) ne peut plus voler, pas dès que le PREMIER meurt.
+  const pilotIdxs = p => crewNames(p).map((n, i) => i).filter(i => /^(co-)?pilot$/i.test(crewNames(p)[i]));
+  const flyable = (C, i) => C[i] !== "KIA" && C[i] !== "OUT";
+  const activePilot = p => { const C = crewSt(p); return pilotIdxs(p).find(i => flyable(C, i)); };          // undefined : plus aucun pilote
   const radial = a => /radial/i.test((a && a.enginePower) || "");
   const destroysAt = (p, k) => ["M", "H"].includes(clsOf(p)) ? 3 : 2;            // deux longerons / queues : F, L ; trois : M et plus
   function shotDown(tg, sh, why, L) {
@@ -435,22 +441,25 @@
       else { const g = ta.guns.find(x => !gunOut(tg, x) && (isDefGun(x) || /^W/.test(x.id))); if (g) { tg.gunsOut = (tg.gunsOut || []).concat(g.id); out(g.id + " disabled"); } else out("no defensive or wing gun: no effect"); }
     }
   }
-  // membre d'équipage touché : au hasard parmi les vivants ; 1re blessure du pilote = blessé (+20…), 2e = hors de combat (D10 : ≤ 5,
-  //  encore 2 × D10 tours, sinon tué) ; non-pilote blessé = hors de combat ; deux blessures tuent ; pilote tué ou hors de combat = abattu
+  // membre d'équipage touché : au hasard parmi les vivants ; 1re blessure d'un pilote = blessé (+20…), 2e = hors de combat (D10 : ≤ 5,
+  //  encore 2 × D10 tours, sinon tué) ; non-pilote blessé = hors de combat ; deux blessures tuent ; avion abattu seulement quand
+  //  PLUS AUCUN pilote (ni le pilote, ni un éventuel co-pilote) ne peut plus voler (13.1 ; pas de tour de rôle, cf. pilotIdxs)
   function crewHit(tg, kind, ctx, L) {
-    const C = crewSt(tg), names = crewNames(tg), alive = C.map((s, i) => i).filter(i => C[i] !== "KIA" && !(ctx.nonPilot && i === 0));
+    const C = crewSt(tg), names = crewNames(tg), pilots = pilotIdxs(tg);
+    const alive = C.map((s, i) => i).filter(i => C[i] !== "KIA" && !(ctx.nonPilot && pilots.includes(i)));
     if (!alive.length) { L.push("    no living crew member: no effect"); return; }
     const i = alive.length > 1 ? alive[dieRoll(alive.length, "which crew member", ctx.sh) - 1] : alive[0], who = names[i] || "crew " + (i + 1);
-    if (kind === "KIA" || (i > 0 && C[i]) || (i === 0 && C[0] === "OUT")) {
+    const isPilot = pilots.includes(i), downIfNoPilot = why => { if (pilots.every(j => !flyable(C, j))) shotDown(tg, ctx.sh, why, L); };
+    if (kind === "KIA" || (!isPilot && C[i]) || (isPilot && C[i] === "OUT")) {
       C[i] = "KIA"; L.push("    " + who + " killed" + (kind === "WIA" ? " (second wound)" : ""));
-      if (i === 0) shotDown(tg, ctx.sh, "pilot killed", L);
+      if (isPilot) downIfNoPilot("pilot killed");
       return;
     }
-    if (i === 0) {
-      if (C[0] === "") { C[0] = "WIA"; tg.wia = true; L.push("    pilot wounded (+20 to his shots and stall / spin rolls)"); return; }
+    if (isPilot) {
+      if (C[i] === "") { C[i] = "WIA"; tg.wia = true; L.push("    " + who + " wounded (+20 to his shots and stall / spin rolls)"); return; }
       const d = dieRoll(10, "disabled pilot", ctx.sh);
-      if (d <= 5) { C[0] = "OUT"; L.push("    pilot wounded again and disabled: D10 " + d + " → can fly " + 2 * d + " more combat turns"); }
-      else { C[0] = "KIA"; L.push("    pilot wounded again: D10 " + d + " ≥ 6, killed"); shotDown(tg, ctx.sh, "pilot killed", L); }
+      if (d <= 5) { C[i] = "OUT"; L.push("    " + who + " wounded again and disabled: D10 " + d + " → can fly " + 2 * d + " more combat turns"); downIfNoPilot("pilot disabled"); }
+      else { C[i] = "KIA"; L.push("    " + who + " wounded again: D10 " + d + " ≥ 6, killed"); downIfNoPilot("pilot killed"); }
       return;
     }
     C[i] = "OUT"; L.push("    " + who + " wounded: out of action");

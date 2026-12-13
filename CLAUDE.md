@@ -1321,6 +1321,50 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
 - Pas fait (hors de la demande explicite, « pour le moment ») : pas d'aperçu équivalent pour le tir défensif (dfOpt,
   pas demandé) ; pas de jet de dé ajouté à cet aperçu (demande explicite de l'utilisateur de s'en passer pour l'instant).
 
+## Pilote tué d'un avion à co-pilote (lot 23 ; src/js/05p-combat.js, 05r-emports-pv.js, 13/12/2026)
+
+- Demande de l'utilisateur : le trou relevé au lot 19 (« pilote tué d'un avion à co-pilote (encore « abattu ») »). Jusqu'ici,
+  `crewHit()` traitait TOUJOURS l'indice 0 de l'équipage comme « le » pilote (mort ou disabled = avion abattu), même sur une
+  fiche « Two pilots » (G3M2 m22 Nell, H6K4 Mavis — déjà dans ce projet, Vicious Bees) où l'indice 1 est un vrai CO-PILOTE
+  (`crewNames`, lot 4) capable de voler l'avion seul : sa propre mort n'avait AUCUN effet spécial (traité comme un simple
+  membre d'équipage, une blessure l'envoyait direct « OUT » sans jamais abattre l'avion), et la mort du pilote PRINCIPAL
+  abattait l'avion MÊME SI le co-pilote était encore valide. Fondement trouvé dans `rules.txt` (11.3, « Crew Losses ») :
+  « In A/C with no pilots left, a bombardier or navigator may take-over... ». Cette dernière clause (prise de commande par
+  un bombardier/navigateur sans rôle pilote, jet ponctuel ≤ 40%) n'a PAS été implémentée (hors demande, qui ne visait que les
+  avions À CO-PILOTE) — seul le cas où un AUTRE pilote déclaré (co-pilote) peut continuer à voler est traité ici.
+- `pilotIdxs(p)` (nouveau, à côté de `crewNames`/`crewSt`) : indices d'équipage dont le nom est « pilot » OU « co-pilot »
+  (c'est exactement ce que produit déjà `crewNames` pour « Two/three pilots »). `activePilot(p)` : le premier indice pilote
+  encore capable de voler (ni KIA ni OUT) ; `undefined` si plus aucun. `shotOf()` (tir aux armes fixes) utilise maintenant
+  `activePilot(sh) === undefined` au lieu de regarder seulement `crew[0]` — un avion dont le pilote principal est mort mais
+  dont le co-pilote vole encore peut donc continuer à tirer.
+- `crewHit()` généralisé : la progression de blessure du pilote (1re = blessé +20, 2e = jet de disabling D10 ≤5 OUT / ≥6
+  KIA) s'applique maintenant à N'IMPORTE QUEL indice pilote touché par le hasard (pilote OU co-pilote), pas seulement
+  l'indice 0 ; un pilote déjà disabled (OUT) retouché meurt directement, comme avant pour l'indice 0 seul. L'avion n'est
+  abattu (`shotDown`) que lorsque TOUS les indices pilotes sont KIA ou OUT (`downIfNoPilot`, vérifié à chaque mort ou
+  disabling d'un pilote) — pour un avion à un seul pilote, ce test retombe exactement sur l'ancien comportement (mort du
+  seul pilote = abattu), aucune régression. `tg.wia` (modificateur +20 universel, existant) reste posé dès qu'UN SEUL
+  pilote (principal ou co-pilote) est blessé une première fois, et ne redescend jamais — simplification délibérée, cohérente
+  avec son fonctionnement déjà à sens unique pour les avions à un seul pilote (jamais remis à faux ailleurs dans le code).
+- Points de victoire (`vpOf`, 05r-emports-pv.js, HYPOTHÈSE du lot 5) : « pour CHAQUE pilote perdu » (13.2) — la boucle
+  compte maintenant chaque indice pilote tué séparément (pilote ET co-pilote, s'ils meurent tous les deux), au lieu de
+  seulement l'indice 0 ; le bonus as / héros (`p.ace`/`p.hero`, qualités du PILOTE nommé sur la fiche, pas du co-pilote)
+  ne s'applique qu'à l'indice 0.
+- Vérifié (13/12/2026, navigateur réel, serveur de test port 8826 — port 8825 occupé par une autre session ce jour-là —
+  fonctions `crewHit`/`crewNames`/`pilotIdxs`/`activePilot`/`vpOf` exposées temporairement sur `window.__twd` pour le test,
+  RETIRÉES avant la build finale) : fiche synthétique « Two pilots » (crew = `pilot`, `co-pilot`, 3 autres) — `pilotIdxs` =
+  `[0, 1]` ; pilote(0) blessé deux fois (D10 forcé ≤5 via `Math.random`) → disabled (OUT), avion PAS abattu, `activePilot`
+  passe à 1 (co-pilote), `shotOf` ne bloque plus le tir fixe ; co-pilote(1) ensuite blessé deux fois (D10 forcé ≥6) → tué,
+  et SEULEMENT à ce moment (plus aucun pilote) l'avion est abattu (« is shot down (pilot killed) »). Avion à un seul pilote
+  (fiche par défaut « Pilot ») : mort directe du pilote → abattu immédiatement, comme avant (pas de régression). VP : fiche
+  de test avec `vp: "3 - 6"`, pilote Veteran + ace, co-pilote mort aussi → lignes séparées « pilot killed (veteran, ace): 7 »
+  et « co-pilot killed (veteran): 5 », total cohérent avec la ligne « destroyed: 6 ». `window.__twdErrors` vide dans tous
+  les cas, aucune régression sur les tests de tir (shotOf) des lots 18/19 (condition équivalente pour un avion à un pilote).
+- Pas fait (hors de cette demande) : prise de commande par un bombardier/navigateur sans rôle pilote quand PLUS AUCUN pilote
+  déclaré ne reste (11.3, jet ≤ 40%) ; qualité de pilote distincte pour le co-pilote (règle 13.2 : « one quality level less
+  than the Pilot » à la génération aléatoire, non gérée ici — l'avion garde une seule `p.pq` pour tout l'équipage, comme
+  avant ce lot) ; le bogue DÉJÀ REPÉRÉ en marge du lot 19 (seuil D10 du disabling de pilote, « rules.txt » semble dire
+  ≤6 = tué / >6 = disabled, le code fait l'inverse ≤5 = disabled / ≥6 = tué — pas touché ici, hors de cette demande).
+
 ## Partage d'une partie (tools/share.py, 5/12/2026, comme Warbirds Digital)
 
 - `python tools/share.py "scenarios/Vicious Bees/Vicious Bees.json"` (depuis Application\, lance build.py) → `build/partage/<nom du JSON>/` :

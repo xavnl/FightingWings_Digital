@@ -34,8 +34,12 @@
       if (!m) return;
       if (p.status) { to.total += +m[2]; to.lines.push(callsign(p) + " " + p.status + ": " + m[2]); }
       else if (isSevere(p)) { to.total += +m[1]; to.lines.push(callsign(p) + " severely damaged: " + m[1]); }
-      const C = p.crew || [];
-      if (C[0] === "KIA") { const v = (PILOT_VP[p.pq] || 0) + (p.ace ? 2 : 0) + (p.hero ? 2 : 0); if (v) { to.total += v; to.lines.push(callsign(p) + " pilot killed (" + p.pq.toLowerCase() + (p.ace ? ", ace" : "") + (p.hero ? ", hero" : "") + "): " + v); } }
+      const C = p.crew || [], names = crewNames(p);
+      pilotIdxs(p).forEach(i => {                                    // chaque pilote tué compte (13.2 : « for each pilot lost »), le bonus as / héros seulement pour le 1er (pas le co-pilote)
+        if (C[i] !== "KIA") return;
+        const v = (PILOT_VP[p.pq] || 0) + (i === 0 && p.ace ? 2 : 0) + (i === 0 && p.hero ? 2 : 0);
+        if (v) { to.total += v; to.lines.push(callsign(p) + " " + (names[i] || "pilot") + " killed (" + p.pq.toLowerCase() + (i === 0 && p.ace ? ", ace" : "") + (i === 0 && p.hero ? ", hero" : "") + "): " + v); }
+      });
     });
     const B = state.scen.bombVP;
     if (B) {
