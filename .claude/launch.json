@@ -23,6 +23,13 @@
       "autoPort": false
     },
     {
+      "name": "test-pions",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "8826", "--directory", "Application/build/dist"],
+      "port": 8826,
+      "autoPort": false
+    },
+    {
       "name": "tiger-wings",
       "runtimeExecutable": "python",
       "runtimeArgs": ["-m", "http.server", "8821", "--directory", "C:/Users/xhard/Documents/Tiger Wings digital/build/dist"],

@@ -23,6 +23,8 @@
   const bySide = L => Object.keys(SIDES).flatMap(sd => L.filter(p => p.side === sd));   // listes d'avions : Blue puis Red
   const dotHtml = q => '<span class="dot" style="background:' + SIDES[q.side].color + '"></span>';
 
+  // critiques écrits dans une ligne collée mais inconnus de la page : leur effet n'est pas appliqué
+  const critWTxt = p => p.critW > (p.crits || []).length ? " (" + p.critW + " critical hit" + (p.critW > 1 ? "s" : "") + " written in the position line: effects not known by the page)" : "";
   function renderPanel() {
     const p = selected;
     if (document.activeElement !== $("sName")) $("sName").value = p.name;
@@ -31,7 +33,7 @@
     $("sVar").checked = p.var;
     $("sLead").innerHTML = '<option value="">— none —</option>' + state.planes.filter(q => q !== p && q.side === p.side).map(q => '<option value="' + q.id + '"' + (q.id === p.lead ? " selected" : "") + ">" + esc(callsign(q)) + "</option>").join("");
     $("sForm").value = selected.form || ""; $("sNoRadio").checked = !!selected.noRadio;
-    $("sCrits").textContent = "hits " + (p.hits || 0) + (isSevere(p) ? " (severe)" : "") + " · " + ((p.crits || []).length ? p.crits.join(", ") : "no critical hit") +
+    $("sCrits").textContent = "hits " + (p.hits || 0) + (isSevere(p) ? " (severe)" : "") + " · " + ((p.crits || []).length ? p.crits.join(", ") : p.critW ? "" : "no critical hit") + critWTxt(p) +
       (p.wia ? " · pilot WIA" : "") + ((p.gunsOut || []).length ? " · out: " + p.gunsOut.join(", ") : "");
     $("sStatus").textContent = p.status ? "Back in play (now " + p.status + ")" : "Remove from play (destroyed)"; $("sPq").value = p.pq; $("sAce").checked = p.ace; $("sHero").checked = p.hero; $("sCrack").value = String(p.crack);
     if (document.activeElement !== $("sNotes")) $("sNotes").value = p.notes || "";
@@ -126,7 +128,7 @@
     if (r.err) { msg.textContent = r.err; return; }
     const clash = state.planes.find(q => q !== selected && sameName(q.name, r.id));
     if (clash) { msg.textContent = "callsign " + r.id + " is already taken"; return; }
-    const w = applyParsed(selected, r.data);
+    const w = applyParsed(selected, r.data, true);
     if (w) { msg.textContent = w; return; }
     if (r.id && !sameAircraft(r.id, selected)) selected.name = r.id;
     msg.textContent = "";

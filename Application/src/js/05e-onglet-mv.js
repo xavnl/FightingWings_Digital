@@ -26,6 +26,8 @@
        rollTurn ? ' <select data-k="rate" title="Rolling between LB/IL or RB/IR: these FPs may also start or continue a turn in the direction of the bank (5.2)">' +
          opt("", "no turn", L.rate || "") + RATES.map(r => opt(r, "+ " + r + " turn", L.rate || "")).join("") + "</select>" : "") + "</td>" +
       "<td>" + (fo ? '<select data-k="fac">' + fo.map(([v, t]) => opt(v, t, L.fac === undefined ? fo[0][0] : L.fac)).join("") + "</select>" : "") +
+      (L.act === "turn" || L.act === "ngturn" || (rollTurn && L.rate) ? ' <select data-k="tiff" title="Transition of 2+ steps into/through/out of steep or vertical: one 30° of this turn is free, no decel (6.6)">' +
+        opt("", "normal", L.tiff ? "1" : "") + opt("1", "TIFF: 30° free (6.6)", L.tiff ? "1" : "") + "</select>" : "") +
       (rollTurn && L.rate && !vr ? '<select data-k="tfac" title="Facing change of the turn made while rolling (5.2)">' + [[0, "no facing (extend)"], [1, "30°"], [2, "60°"], [3, "90°"]].map(([v, t]) => opt(v, t, L.tfac || 0)).join("") + "</select>" +
         ' <select data-k="rn" title="FPs of this line that also count for the roll (5.2)">' + [[0, "roll: all FPs"], [1, "roll: last FP"], [2, "roll: last 2 FPs"], [3, "roll: last 3 FPs"], [-1, "roll: first FP"], [-2, "roll: first 2 FPs"], [-3, "roll: first 3 FPs"]].map(([v, t]) => opt(v, t, L.rn || 0)).join("") + "</select>" : "") +
       (vr ? ' <select data-k="keep">' + opt("", "keep new bank", L.keep || "") + opt("back", "back to old bank", L.keep || "") + "</select>" : "") + "</td>" +
@@ -159,9 +161,10 @@
   $("mvLines").addEventListener("change", e => {
     const tr = e.target.closest("tr[data-i]"), k = e.target.dataset.k; if (!tr || !k || e.target.tagName !== "SELECT") return;
     const L = planOf(selected).lines[+tr.dataset.i];
-    L[k] = ["fac", "tfac", "rn"].includes(k) ? +e.target.value : e.target.value;
+    L[k] = ["fac", "tfac", "rn"].includes(k) ? +e.target.value : k === "tiff" ? e.target.value === "1" : e.target.value;
+    if (k === "rate" && !L.rate && /^roll[LR]$/.test(L.act)) { delete L.tfac; delete L.rn; delete L.tiff; }   // « no turn » choisi
     if (k === "act") {
-      delete L.fac; delete L.keep; if (!/^roll[LR]$/.test(L.act)) { delete L.tfac; delete L.rn; }
+      delete L.fac; delete L.keep; delete L.tiff; if (!/^roll[LR]$/.test(L.act)) { delete L.tfac; delete L.rn; }
       if ((L.act === "turn" || L.act === "ngturn") && !L.rate) L.rate = "EZ";
       else if (!["turn", "ngturn", "rollL", "rollR"].includes(L.act)) delete L.rate;   // garde le rythme en passant rollL ↔ rollR (5.2)
       if (L.act === "ngturn" && L.rate === "ET") L.rate = "BT";
@@ -269,8 +272,9 @@
   }
   function undoMove() {
     const p = selected; if (!p.undo) return;
-    const u = JSON.parse(p.undo); UNDO_KEYS.forEach(k => { p[k] = u[k] === null && k !== "hex2" && k !== "lastV" && k !== "form" ? undefined : u[k]; });
+    const u = JSON.parse(p.undo); Object.keys(u).forEach(k => { p[k] = u[k] === null && k !== "hex2" && k !== "lastV" && k !== "form" ? undefined : u[k]; });
     if (!p.logs) p.logs = []; if (!p.trail) p.trail = [];
+    absorbNotes(p, adcOf(p), false, state.turn - 1);
     p.undo = null; refresh(); centerOn(p);
   }
   $("pfApply").addEventListener("click", applyMove);

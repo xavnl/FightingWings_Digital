@@ -58,13 +58,17 @@ BIG_WHITE = 9000                        # dessins au trait : les ailes sont de g
 # Dark Green / Dark Earth) sont historiques ; les autres pays n'ont pas de 2e ton mesuré dans Documents originaux/
 # Pions : approximé par une teinte plus sombre de dessus A (mouchetures), à vérifier si l'utilisateur trouve une
 # vraie référence un jour.
+# France (12/12/2026, dossier « C:\Users\xhard\Documents\Air War\Fighting Wings\ADCs », manquait tout court) : dessus A
+# (khaki clair) et dessus B (terre de Sienne foncée) mesurés sur le pion H-75 Hawk #1 de Documents originaux/Pions/
+# composition_France_45.pdf (camouflage disruptif réel de l'Armée de l'Air 1939-40) ; dessous (gris bleu clair) mesuré
+# sur le même pion, aux extrémités d'aile/empennage où la vue de dessus laisse voir la teinte du dessous.
 PAINT = {"Russia": ((112, 132, 82), (86, 102, 64), (150, 182, 204)), "Japan": ((200, 200, 172), (158, 164, 132), (206, 206, 184)),
          "U.S.A.": ((122, 116, 82), (96, 92, 66), (178, 180, 182)), "United Kingdom": ((75, 80, 58), (101, 74, 48), (160, 170, 181)),
          "China": ((150, 158, 128), (118, 128, 98), (186, 192, 196)), "Netherlands": ((112, 118, 86), (90, 96, 68), (190, 196, 186)),
-         "Germany": ((62, 67, 72), (88, 85, 97), (159, 157, 173))}
+         "Germany": ((62, 67, 72), (88, 85, 97), (159, 157, 173)), "France": ((105, 100, 68), (88, 78, 48), (179, 186, 188))}
 for a, b in (("USSR", "Russia"), ("Soviet", "Russia"), ("USA", "U.S.A."), ("United States", "U.S.A."), ("UK", "United Kingdom"),
              ("Britain", "United Kingdom"), ("Australia", "United Kingdom"), ("Imperial Japan", "Japan"), ("Thailand", "Japan"),
-             ("Luftwaffe", "Germany"), ("Deutschland", "Germany")):
+             ("Luftwaffe", "Germany"), ("Deutschland", "Germany"), ("French", "France"), ("Vichy France", "France")):
     PAINT[a] = PAINT[b]
 PAINT_OTHER = ((160, 164, 146), (130, 134, 118), (190, 194, 194))
 # couleurs propres à une fiche (id) : Pacifique 1943 (scénario Jolly Rogers)
@@ -73,7 +77,13 @@ PAINT_ID = {
             # pion (moyenne des pixels de camouflage, hors contour noir / cocardes / chevron / verrière : (70, 96, 70)),
             # très proche du D3A2 (même famille de vert IJN) ; dessous inchangé (pas de vraie vue de dessous à mesurer).
             # Chevron orange de fuselage arrière : voir STRIPE_ID plus bas (demande explicite de l'utilisateur).
-            "a6m3": ((70, 96, 70), (55, 75, 55), (196, 196, 176)),
+            # ÉCLAIRCI le 12/12/2026 (demande de l'utilisateur, « faire les côtés du même vert que le dessus ») : la
+            # couleur mesurée ci-dessus, bonne sur le papier, ressortait beaucoup plus sombre une fois peinte sur le
+            # dessin au trait des profils (paint2() multiplie chaque pixel par la couleur : tout le noir du dessin —
+            # rivets, lignes de capot, verrière — assombrit fortement la moyenne, en plus du 2e ton déjà plus sombre)
+            # — comparé en décodant les images (dessus vs côté) plutôt qu'en se fiant aux seules valeurs RGB.
+            # Éclairci jusqu'à ce que le côté peint se lise visuellement comme le même vert que le dessus réel.
+            "a6m3": ((120, 160, 120), (100, 135, 100), (196, 196, 176)),
             # D3A2 Val (d3a2coral1942top, 12/12/2026, même correctif que l'A6M2 : les côtés en vert deux tons ne
             # correspondaient pas au dessus réel, un vert foncé quasi UNI, pas un camouflage moucheté comme le Zero ou
             # le Nell) : vert mesuré directement sur le pion (moyenne des pixels, hors contour noir / cocardes /
@@ -359,6 +369,116 @@ def _blotch(x, y):
     return v >= 0
 
 
+def light_blobs(view, min_avg=160, blur=1):
+    """Composantes connexes des pixels « clairs » (remplissage) d'une vue, séparées par les traits plus sombres
+    (l'encre du dessin fait office de mur entre deux zones même toutes deux blanches à l'origine). Sert à repérer,
+    dans un dessin au trait, les trous VRAIMENT vides (zone jamais remplie par le dessinateur, qui laisse voir le
+    fond au travers — le ciel entre les mâts d'un biplan, par ex.) séparément des surfaces pleines (aile, fuselage),
+    qui ont beau avoir la même couleur blanche d'origine, rien d'autre que la géométrie (quelle zone est entourée de
+    quels traits) ne permet de les distinguer. Voir GAP_ID.
+    La luminosité est lissée (fenêtre `blur`, moyenne des pixels voisins) avant de décider clair/sombre : un filet de
+    crénage d'un ou deux pixels (le reste du scan), sinon considéré comme un mur, coupait un même trou en plusieurs
+    petites taches, dont certaines restaient sous min_size et gardaient leur couleur de camouflage d'origine (trouvé
+    sur le I-15bis, 12/12/2026 : un petit coin de vert restait visible côté gauche) ; un vrai mur (trait du dessin,
+    large de plusieurs pixels et franchement noir) reste bien en-dessous du seuil même lissé, donc pas fusionné à
+    tort avec une zone voisine (vérifié : le capot moteur, lui aussi une grande tache claire mais pas un trou, reste
+    une tache séparée des deux trous de chaque côté, voir GAP_ID)."""
+    W, H = view.w, view.h
+
+    def bright(c):
+        return sum(c) / 3 if c is not None else 0.0
+
+    avg = [[0.0] * W for _ in range(H)]
+    for y in range(H):
+        for x in range(W):
+            s = n = 0
+            for dy in range(-blur, blur + 1):
+                yy = y + dy
+                if not 0 <= yy < H:
+                    continue
+                for dx in range(-blur, blur + 1):
+                    xx = x + dx
+                    if 0 <= xx < W:
+                        s += bright(view.rgb[yy][xx]); n += 1
+            avg[y][x] = s / n
+
+    def isfill(x, y):
+        return view.rgb[y][x] is not None and avg[y][x] >= min_avg
+
+    seen = [[False] * W for _ in range(H)]
+    blobs = []
+    for y in range(H):
+        for x in range(W):
+            if seen[y][x] or not isfill(x, y):
+                continue
+            q, pts = deque([(x, y)]), []
+            seen[y][x] = True
+            while q:
+                cx, cy = q.popleft()
+                pts.append((cx, cy))
+                for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    nx, ny = cx + dx, cy + dy
+                    if 0 <= nx < W and 0 <= ny < H and not seen[ny][nx] and isfill(nx, ny):
+                        seen[ny][nx] = True
+                        q.append((nx, ny))
+            blobs.append(pts)
+    return blobs
+
+
+# avions pour lesquels le dessous doit reprendre le camouflage du dessus (deux tons) plutôt que la couleur « under »
+# du pays. Essayé pour l'I-15bis (12/12/2026, demande de l'utilisateur) puis ANNULÉ le même jour : une vraie 3 vues
+# en couleur envoyée par l'utilisateur montre un dessous gris-bleu clair, pas vert — exactement la couleur « under »
+# générique de la Russie (150,182,204) déjà utilisée avant cette demande. Resterait utile pour un autre avion dont
+# le dessous réel porte bien le même camouflage que le dessus.
+CAMO_UNDERSIDE = set()
+
+# avions pour lesquels les vues « face » / « arrière » ont une zone à repeindre en bleu ciel plutôt qu'en camouflage :
+# un vrai trou du dessin (fond jamais rempli, entouré par les mâts d'entretoisement d'un biplan) que paint2() peint
+# par erreur en camouflage, faute de savoir distinguer un trou d'un panneau d'aile (les deux sont blancs dans le
+# dessin d'origine, seule la géométrie les distingue, voir light_blobs() ci-dessus). I-15bis (12/12/2026, demande de
+# l'utilisateur, « la partie entre les deux ailes » en bleu ciel, croisillons gardés, PUIS « les espaces au niveau
+# du cockpit » aussi, demande suivie d'une vraie 3 vues en couleur envoyée par l'utilisateur, « cela devrait aider » :
+# confirme un dessous blanc et deux petits trous supplémentaires de chaque côté du poste de pilotage, entre les mâts
+# de cabane, au-dessus du capot) : min_size (60) exclut les petites taches du dessin (hachures de l'aile) et garde
+# les deux grands triangles entre les mâts PLUS ces deux petits trous du cockpit ; avoid exclut seulement le capot
+# moteur / hélice au centre (lui aussi une grande tache claire, mais qui n'est pas un trou — distingué des deux
+# petits trous du cockpit par sa position plus basse, y ≥ 40) ; trouvé en décodant la vue de face brute et en
+# comparant visuellement avec une mise en couleurs aléatoire par tache.
+GAP_ID = {"i-15bis": {"min_size": 60, "avoid": (140, 220, 40, 123)}}
+SKY = (152, 198, 232)
+
+
+def gap_mask(view, gap):
+    min_size, avoid = gap["min_size"], gap.get("avoid")
+    mask = set()
+    for b in light_blobs(view):
+        if len(b) < min_size:
+            continue
+        if avoid:
+            ax0, ax1, ay0, ay1 = avoid
+            cx = sum(p[0] for p in b) / len(b)
+            cy = sum(p[1] for p in b) / len(b)
+            if ax0 <= cx <= ax1 and ay0 <= cy <= ay1:
+                continue
+        mask.update(b)
+    return mask
+
+
+def paint2_gaps(view, up_a, up_b, gap):
+    """Comme paint2(), mais les pixels des trous repérés par gap_mask() sont peints en SKY plutôt qu'en camouflage."""
+    mask = gap_mask(view, gap)
+    rows = []
+    for y, row in enumerate(view.rgb):
+        out = []
+        for x, c in enumerate(row):
+            if c is None:
+                out.append(None); continue
+            col = SKY if (x, y) in mask else (up_a if _blotch(x, y) else up_b)
+            out.append(tuple(int(col[i] * c[i] / 255) for i in range(3)))
+        rows.append(out)
+    return view._new(view.w, view.h, rows)
+
+
 def underside(top, col, col_b=None):
     """Silhouette pleine de la couleur col (ou en deux tons par taches irrégulières si col_b fourni, comme paint2),
     contour foncé (dessous : un seul ton, le dessous réel d'un avion n'est pas disruptif ; arrière : deux tons,
@@ -428,7 +548,9 @@ def box(pdf, country, bid="", name=""):
     ctr_path = ctr_id and os.path.join(ROOT, "build", "counters", ctr_id + ".png")
     dessus = (face_img(Image.open(ctr_path).convert("RGBA"), S, L) if ctr_path and os.path.exists(ctr_path)
               else face(topU.paint2(up_a, up_b), S, L))
-    gauche_v, droite_v, dessous_v = prof.paint2(up_a, up_b), prof.mirror().paint2(up_a, up_b), underside(topU.flip(), under)
+    gauche_v, droite_v = prof.paint2(up_a, up_b), prof.mirror().paint2(up_a, up_b)
+    dessous_v = (underside(topU.flip(), up_a, up_b) if bid in CAMO_UNDERSIDE else underside(topU.flip(), under))
+    gap = GAP_ID.get(bid)
     stripe = STRIPE_ID.get(bid)
     if stripe:
         # fraction le long du fuselage (0 = nez, 1 = queue) : « droite » est le profil MIROIR (nez à droite) et
@@ -447,10 +569,13 @@ def box(pdf, country, bid="", name=""):
             "droite": face(droite_v, L, H),
             "dessus": dessus,
             "dessous": face(dessous_v, S, L),
-            "face": face(front.paint2(up_a, up_b), S, H),
+            "face": face(paint2_gaps(front, up_a, up_b, gap) if gap else front.paint2(up_a, up_b), S, H),
             # pas de vue arrière sur les fiches : silhouette de la vue de face retournée, peinte sans les détails de l'avant
             #  (hélice, capot moteur, verrière vus de face), contour foncé (5/12/2026 : l'arrière montrait l'avant),
-            #  deux tons comme le dessus / les profils (11/12/2026), ou un seul ton plat si `rear` est fourni (12/12/2026)
+            #  deux tons comme le dessus / les profils (11/12/2026), ou un seul ton plat si `rear` est fourni (12/12/2026) ;
+            #  PAS de trous bleu ciel ici même si `gap` est fourni (12/12/2026, I-15bis : l'utilisateur a trouvé cette vue
+            #  « bizarre » — une vraie queue de biplan n'a pas de 2e aile ni de mâts, les montrer sur une silhouette déjà
+            #  simplifiée/aplatie (sans détail du capot/hélice) jurait avec le reste de la vue ; gardé plat comme avant)
             "arriere": face(underside(front.mirror(), rear) if rear else underside(front.mirror(), up_a, up_b), S, H),
         },
     }

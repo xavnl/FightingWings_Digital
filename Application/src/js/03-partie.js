@@ -50,6 +50,48 @@
     });
     return out;
   }
+  // ---- munitions et impacts écrits entre crochets (« [loaded LG 1/5x5, W1 1/9 1H/0C] », 12/12/2026) ----
+  //  « arme tirés/total » (total de la fiche, « 5x5 » = chargeurs ; W1 = W1-L) et « nH/mC » = hits / critiques reçus : comptés par
+  //  la page (p.ammo, p.hits, p.critW) et retirés du texte ; lineOf les réécrit d'après le compte de la page, donc toujours à jour.
+  //  Une arme ou un total qui n'est pas sur la fiche (« RR 1/2 », « HT 1/3 ») n'est pas touché.
+  function readNotes(a, text) {
+    const used = {}; let hits = null, crits = 0, n = 0;
+    let rest = String(text || "").replace(/(^|[\s,;])([A-Z]{1,2}\d?(?:-[LR])?)\s*[:=]?\s*(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)(?:\s*x\s*(\d+))?(?![\w\/.])/gi, (x, pre, id, u, t, m) => {
+      const ID = id.toUpperCase(), G = ((a && a.guns) || []).filter(g => g.id === ID || g.id.split("-")[0] === ID), g = G.length === 1 ? G[0] : null;
+      const tot = m ? +t * +m : +t;
+      if (!g || (tot !== g.ammo && tot !== g.ammoAlt) || +u > tot) return x;
+      used[g.id] = +u; n++; return pre;
+    });
+    if (a) rest = rest.replace(/(^|[\s,;])(\d+)\s*H(?:ITS?)?\s*\/\s*(\d+)\s*C(?:RITS?)?(?![\w\/])/gi, (x, pre, h, c) => { hits = +h; crits = +c; n++; return pre; });
+    return { used, hits, crits, n, rest: n ? rest.replace(/[\s,;]+/g, " ").trim() : String(text || "") };
+  }
+  //  exact = ligne corrigée à la main dans l'onglet Aircraft : le nombre écrit remplace celui de la page ; sinon (texte collé, qui
+  //  peut dater d'avant un tir) les munitions ne remontent pas et les hits ne baissent pas. Une note absente ne change rien.
+  function absorbNotes(q, a, exact, turn) {
+    const N = readNotes(a, q.mcarry); if (!N.n) return q;
+    q.mcarry = N.rest; q.ammo = Object.assign({}, q.ammo);
+    Object.keys(N.used).forEach(id => {
+      const g = a.guns.find(x => x.id === id), left = Math.max(0, g.ammo - N.used[id]), now = q.ammo[id] === undefined ? g.ammo : q.ammo[id];
+      q.ammo[id] = exact ? left : Math.min(now, left);
+    });
+    if (N.hits !== null) {
+      const h = exact ? N.hits : Math.max(q.hits || 0, N.hits), dif = h - (q.hits || 0), c = exact ? N.crits : Math.max(q.critW || 0, N.crits);
+      if (dif) q.hitsLog = (q.hitsLog || []).concat({ turn, n: dif, by: "note" });
+      q.hits = h; q.critW = c > (q.crits || []).length ? c : 0;        // critiques écrits dont la page ne connaît pas l'effet
+    }
+    return q;
+  }
+  const critNum = p => Math.max((p.crits || []).length, p.critW || 0);
+  function notesText(p) {
+    const a = adcOf(p), G = (a && a.guns) || [], out = [];
+    G.forEach(g => {
+      const left = p.ammo && p.ammo[g.id] !== undefined ? p.ammo[g.id] : g.ammo; if (!(left < g.ammo)) return;
+      const s = g.id.split("-")[0], u = Math.round((g.ammo - left) * 10) / 10;
+      out.push((G.filter(x => x.id.split("-")[0] === s).length === 1 ? s : g.id) + " " + u + "/" + (g.mags ? g.mags[0] + "x" + g.mags[1] : g.ammo));
+    });
+    if (p.hits || critNum(p)) out.push((p.hits || 0) + "H/" + critNum(p) + "C");
+    return out.join(", ");
+  }
   function cleanGame(g) {
     if (!g || !Array.isArray(g.planes) || !g.planes.length) return null;
     const adcLib = cleanAdcLib(g.adcLib);
@@ -94,9 +136,11 @@
         // combat (05p) : hits reçus, munitions restantes par groupe, groupes hors d'usage, tour où l'avion a été abattu
         hits: Math.max(0, Math.round(+p.hits || 0)), hitsLog: Array.isArray(p.hitsLog) ? p.hitsLog : [],
         ammo: p.ammo && typeof p.ammo === "object" ? p.ammo : {}, gunsOut: Array.isArray(p.gunsOut) ? p.gunsOut.map(String) : [],
+        critW: Math.max(0, Math.round(+p.critW || 0)),                   // critiques écrits « nH/mC » dans une ligne collée (absorbNotes)
         killedTurn: Math.round(+p.killedTurn || 0), mvT: p.mvT && typeof p.mvT === "object" ? p.mvT : null,
         owner: String(p.owner || ""), decl: p.decl && typeof p.decl === "object" ? p.decl : null };   // multijoueur : joueur, tir déclaré (05h)
       q.ctr = p.ctr === "" ? "" : (CTR_BY_ID[p.ctr] ? p.ctr : counterFor(adcLookup(q.adc)) || "");
+      absorbNotes(q, adcLookup(q.adc), false, out.turn - 1);           // parties d'avant le 12/12/2026 : notes restées en texte
       const h2 = p.hex2 && { c: Math.round(+p.hex2.c), r: Math.round(+p.hex2.r) };
       if (h2 && h2.c >= 0 && h2.c < COLS && h2.r >= 0 && h2.r < ROWS && hexDist(q, h2) === 1) q.hex2 = h2;
       out.planes.push(q);
@@ -151,7 +195,7 @@
   const signed = v => (v < 0 ? "-" : "+") + fmt1(Math.abs(v));
   const speedText = p => fmt1(p.speed) + (p.half ? "+" : "");
   const lineOf = p => callsign(p) + " = " + posName(p) + ", " + HEADINGS[p.head] + ", " + altName(p.alt) + ", " + speedText(p) + ", " +
-    BANKS[p.bank] + ", " + signed(p.acc) + ", " + pitchName(p.pitch, p.bank) + ", [" + ([p.load, p.mcarry].filter(Boolean).join(" ") || " ") + "]";
+    BANKS[p.bank] + ", " + signed(p.acc) + ", " + pitchName(p.pitch, p.bank) + ", [" + ([p.load, p.mcarry, notesText(p)].filter(Boolean).join(" ") || " ") + "]";
   // même avion malgré une autre écriture du nom (« I-16 Type 5 #01 » = « I-16 #1 ») : même numéro, début du nom commun
   function sameAircraft(name, p) {
     if (sameName(p.name, name)) return true;
@@ -234,7 +278,8 @@
     d.acc = accT ? Math.round(parseFloat(accT) * 2) / 2 : 0;
     // charge (« [loaded] ») mise à part ; le reste des crochets = reports et notes (« MF », « SD », « 2HTR »…)
     d.load = "";
-    const rest2 = mcs.join(" ").replace(/\b(over-?loaded|loaded)\b/gi, x => { d.load = /over/i.test(x) ? "overloaded" : "loaded"; return " "; });
+    // « [unloaded] », « [jettisoned] », « [no bombs] » : plus de charge ; sans rien d'écrit, la charge de l'avion est gardée (mergeLine)
+    const rest2 = mcs.join(" ").replace(/\b(un-?loaded|jettisoned|no bombs?)\b/gi, () => { d.unl = true; return " "; }).replace(/\b(over-?loaded|loaded)\b/gi, x => { d.load = /over/i.test(x) ? "overloaded" : "loaded"; return " "; });
     d.mcarry = rest2.replace(/\s+/g, " ").trim();
     if (d.bank === undefined) d.bank = 0;
     if (d.pitch === undefined) d.pitch = 0;
@@ -242,10 +287,26 @@
     if (invPitch && !isInv(d.bank)) d.bank = d.bank === 0 ? 3 : d.bank * 2;
     return { id, data: d };
   }
+  // avion p après la ligne lue d : charge gardée si la ligne n'en parle pas, munitions et hits écrits comptés (absorbNotes)
+  function mergeLine(p, d, exact) {
+    const q = Object.assign({}, p, d, { load: d.unl ? "" : d.load || p.load }); delete q.unl; delete q.hand;
+    if (d.unl) q.bomb = "";
+    return absorbNotes(q, adcOf(p), exact, p.moved === state.turn ? state.turn : state.turn - 1);
+  }
+  const LINE_KEYS = ["load", "bomb", "mcarry", "ammo", "hits", "hitsLog", "critW"];
+  // ce que la ligne change au compte de la page, en clair (« LG 1/5x5, 1H/0C »), "" si rien
+  function noteChange(p, d) {
+    const q = mergeLine(p, d), out = [];
+    if (notesText(q) !== notesText(p)) out.push(notesText(q));
+    if (q.load !== p.load) out.push(q.load || "no longer loaded");
+    return out.join(", ");
+  }
   // Applique une ligne lue ; refusée (avion inchangé) si le pion est sur un côté d'hex sans lui être parallèle
-  const applyParsed = (p, d) => {
+  const applyParsed = (p, d, exact) => {
     if (!sideHeadingOk(Object.assign({}, p, d))) return "on a hex side the counter must be parallel to the side (rule 2.7): line not applied";
-    d = Object.assign({}, d);
+    const q = mergeLine(p, d, exact);
+    d = Object.assign({}, d); delete d.unl;
+    LINE_KEYS.forEach(k => { d[k] = q[k]; });
     // joueur : celui de la partie est gardé si le nom entre parenthèses n'est pas un joueur connu (« (Pat) » = « Splat »)
     if (!d.owner) delete d.owner;
     else if (p.owner && !((state.mp && state.mp.players) || []).includes(d.owner)) delete d.owner;

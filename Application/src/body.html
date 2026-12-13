@@ -291,7 +291,9 @@
         <p class="note" style="margin-top:8px">PBEM format: <code>Aircraft, Hex, Heading, Altitude, Speed, Bank, Carry, Pitch, [Maneuvers]</code>,
           e.g. <code>I-16 Type 5 #1, 3237, NW, 9.8, 4.5, LB, +0.0, DV, [ ]</code>. Altitude in thousands.hundreds (9.8 = 9,800 ft);
           a speed ending with <code>+</code> carries a half FP (4.2.1); carry = accel (+) or decel (−) carried (6.1.2).
-          On a hex side: <code>2922/3023</code> (the counter must be parallel to the side, 2.7). Pitch: LVL, CL, STC, VC, DV, STD, VD (SHC, SHD accepted). Bank: LV, LB, RB.</p>
+          On a hex side: <code>2922/3023</code> (the counter must be parallel to the side, 2.7). Pitch: LVL, CL, STC, VC, DV, STD, VD (SHC, SHD accepted). Bank: LV, LB, RB.
+          In the brackets: load (<code>loaded</code>, <code>unloaded</code>; kept when nothing is written), ammunition used (<code>W1 1/9</code>, <code>LG 1/5x5</code>) and hits / critical hits (<code>1H/0C</code>).
+          The page counts them and writes them back; change the number here to correct it (<code>W1 0/9</code> = full).</p>
       </section>
 
       <section aria-labelledby="pasteTitle">

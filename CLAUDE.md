@@ -770,6 +770,95 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
 - Pas fait : roulis plus long que le virage écrit sur la même ligne (encore deux lignes du tableau) ; roulis cumulé sur des lignes
   précédentes qui ne le mentionnent pas (voir lot 11).
 
+## Notes entre crochets comptées : munitions, impacts, charge (lot 14 ; src/js/03-partie.js, 05t, 05e, 05-panneau, 12/12/2026)
+
+- Origine : sauvegarde du tour 2 de Vicious Bees où « LG 1/5x5 », « W1 1/9 », « 1H/0C » n'étaient que du texte et où une ligne collée
+  sans « [loaded] » avait retiré la charge de six Nells.
+- `readNotes(a, texte)` : « arme tirés/total » (1/9 = 1 point TIRÉ, total = celui de la fiche, « 5x5 » = chargeurs, W1 = W1-L) et
+  « nH/mC » ; arme ou total absent de la fiche (« RR 1/2 », « HT 1/3 ») : laissé en texte. `absorbNotes` les met dans p.ammo, p.hits,
+  p.hitsLog, p.critW (critiques écrits mais inconnus de la page : affichés, effet PAS appliqué) et les retire de p.mcarry ; `lineOf`
+  les réécrit d'après le compte de la page (`notesText`) : elles suivent donc les tirs.
+- `mergeLine(p, d, exact)` : note ou charge absente = rien ne change ; texte collé = les munitions ne remontent pas, les hits ne
+  baissent pas ; ligne éditée à la main dans Aircraft (exact) = le nombre écrit remplace (« W1 0/9 » = plein). « [unloaded] »,
+  « [jettisoned] », « [no bombs] » = plus de charge ni de bombe.
+- Check move d'un seul avion : bouton « Count it on this page » ; tour entier : « counted from the brackets: … » puis Apply (annulable).
+- Anciennes sauvegardes : notes restées en texte comptées au chargement (cleanGame) ; une charge perdue avant n'est pas devinée.
+- Partie corrigée du tour 2 : `scenarios/Vicious Bees/Vicious Bees - turn 2.json` (sert au dossier de partage ; copie nommée
+  « Vicious Bees.json » dans un dossier temporaire pour que share.py garde le nom du dossier).
+
+## Facing gratuit combiné à un virage (TIFF, règle 6.6) (lot 15 ; src/js/05d-manoeuvre.js, 05t-check-move.js, 05e-onglet-mv.js, 13/12/2026)
+
+- Demande de l'utilisateur, avec un exemple réel chiffré : « une transition de 2 ou plus donne droit à un transition induced
+  free facing TIFF, règle 6.6. Le virage en TIFF n'est pas compté dans la ligne de puissance ». Son exemple (3 lignes, puissance
+  identique sauf le decel du virage de la 3e ligne) :
+  ```
+  2H BTL 2/2 L30 to NNE (2539)
+  1H/1V RL 1/3, BTL 2/2 L30 to N (2640)
+  1H/1V RL 3/3 to IL, BTL 2/2 L30 to NNW (2739)      →  avec TIFF : 1H/1V RL 3/3 to IL, TIFF BTL 2/2 L30 to NNW (2739)
+  (4p)-(6cl+4tr+9t(BT)-2TrCr)= 4-17= -13              →  avec TIFF : (4p)-(6cl+4tr+6t(BT)-2TrCr)= 4-14= -10
+  ```
+  Même FPs, même cap, même bank des deux côtés : seul le decel du virage de la 3e ligne change (−3, un 30° de moins facturé).
+- Texte exact de la règle (6.6, `rules.txt`, scratch non suivi par Git, extraction du PDF des règles, jamais commitée) : l'avion
+  banké à gauche ou à droite tout le mouvement (rouler entre droit et inversé du MÊME côté est permis, pas vers LV ni IV) et qui
+  a transitionné 2 pas ou plus (dans, à travers ou hors d'une attitude steep ou vertical) a droit à UN changement de facing de 30°
+  gratuit, seulement après la dépense d'un FP entièrement dans la SECONDE MOITIÉ du mouvement (FVT, arrondi au-dessus pour un
+  total impair) ; sens imposé (dans le sens du bank pour une transition « pull », à l'opposé pour une « push ») ; **« The facing
+  change is free... and may be combined with facing changes from normal turning »** — c'est cette dernière phrase qui manquait :
+  le code existant (action « free », autonome, 0 FP, déjà juste sur toutes les autres conditions) ne savait QUE prendre ce facing
+  TOUT SEUL sur sa propre ligne, jamais combiné à un virage normal qui a ses propres FPs — exactement le cas de l'exemple
+  ci-dessus (3e ligne : virage BT normal de 2 FPs, auquel le TIFF s'ajoute SANS changer le trajet, juste sans son decel).
+- `05d-manoeuvre.js`, branche `act === "turn" || "ngturn"` : nouveau champ de ligne `L.tiff` (posé sur le virage lui-même, PAS
+  une ligne « free » à part). Si présent : mêmes contrôles que l'action « free » existante (un seul par mouvement, transition 2+
+  pas steep/vertical, banké au même côté tout le mouvement, après un FP de la seconde moitié) + un contrôle de sens (`tiffDir`,
+  même formule que « free » : pull → sens du bank, push → sens NG) comparé au sens RÉEL de CE virage (`dir`) — en pratique
+  toujours d'accord, puisqu'un pull n'autorise que « turn » (5.9 interdit NG+pull) et un push que « ngturn » (6.5 interdit le
+  positif+NG), donc les deux sens coïncident toujours quand le reste du moteur laisse la ligne s'exécuter ; gardé quand même par
+  prudence. Si valide : le PROCHAIN decel de 30° de CE virage (le premier `addD` rencontré, via une petite fonction `chargeTurn`
+  qui remplace les deux points de charge existants, le 1er 30° d'un nouveau cycle et les 30° « extra » de la même ligne) est
+  sauté au lieu d'être facturé, `freeDone` est marqué (un seul par mouvement, comme « free ») et le texte de la ligne reçoit
+  le préfixe « TIFF » + « (6.6) » (« TIFF BTL 2/2 L30 to NNW (2739) », identique à l'écriture de l'utilisateur). Le decel sauté
+  n'est PAS non plus compté dans `turnTot` (sert au crédit de transition, 6.1.4) : un facing gratuit n'a pas à agrandir ce crédit.
+  Si une condition échoue : erreur affichée (même texte que l'action « free », préfixé « TIFF: ») ET le decel est quand même
+  facturé normalement (rien n'est perdu ni sauté par erreur).
+- `05t-check-move.js` (texte collé) : la regex du virage (`cmActions`) accepte maintenant un préfixe optionnel `TIFF` ou `TIF`
+  juste avant le rythme (« TIFF BTL 2/2 L30 to NNW », « TIF HT 2/3 R30 to W »), posant `a.tiff = true` sur l'action ; sans ce
+  préfixe, rien ne change (même lecture qu'avant). La ligne « TIF L30 to W » SEULE (action « free » autonome, 6.6, déjà lue
+  depuis le lot 2) reste reconnue par son propre code, inchangée (elle n'a pas de rythme après « TIF », ma nouvelle regex ne la
+  capture pas, pas de conflit).
+- Onglet Maneuver (05e) : menu « normal / TIFF: 30° free (6.6) » à côté des lignes « Turn » / « NG turn », posant `L.tiff`
+  (bool) ; remis à zéro si la ligne change de type d'action.
+- Vérifié (13/12/2026, navigateur réel, serveur de test privé port 8825, **pas** la partie Vicious Bees en cours ; avion de test
+  avec la fiche Hurricane Mk.IA (Trop.) de `adc_manual/` injectée dans `state.adcLib`, turnDecel BT = 3, par appel direct de
+  `window.__twd.simulate`) : un virage BT de 3 lignes avec une transition `pull:HT:2` (2 pas, vers steep) — sans TIFF, deux
+  charges de 3 (decel « bt », total 6) ; avec TIFF sur la 3e ligne, une seule charge de 3 (la 2e sautée), texte « TIFF BTR 2/2
+  R30 to SW (6.6) », MÊME trajet et MÊME hex final dans les deux cas. Rejets vérifiés séparément : TIFF trop tôt (avant la
+  moitié du mouvement) → erreur, decel facturé quand même ; sans transition (2+ pas steep/vertical) → erreur ; TIFF déjà pris
+  une fois dans le mouvement → 2e tentative refusée (« one free facing only »), decel facturé normalement pour cette ligne-là.
+  Regex de `cmActions` testée isolément (Node) sur « TIFF BTL 2/2 L30 to NNW », « TIF BTL 2/2 L30 to NNW », la même ligne SANS
+  préfixe (aucune régression), « NG HT 2/3 R30 to W » et « TIFF NG HT 2/3 R30 to W » : tiff/ng/rythme/FPs/facing tous corrects.
+  `window.__twdErrors` vide dans tous les cas.
+- **Cas d'un virage qui se termine DANS une ligne de roulis (même jour, demande de l'utilisateur : « Fais le cas non traité
+  […] Cela arrive »)** : `L.tiff` géré aussi dans la branche `rolling` (05d-manoeuvre.js) — un roulis entre LB/IL ou RB/IR qui
+  déclenche ET termine un virage en lui-même (`L.tfac`, lot 11, « RR 3/3 to IR, TIFF HT 2/2 R30 to... ») passe par les DEUX
+  points de charge de CETTE branche (30° de départ déclenché par le roulis, 30° « extra » du `tfac`), mêmes conditions et même
+  `chargeTurn` que la branche « turn ». Plus délicat : une ligne fusionnée qui s'étale sur deux PARTIES (lot 13, `L.rn`, roulis
+  étalé sur plusieurs lignes) — le decel est payé par la partie qui déclenche RÉELLEMENT le virage (`rn>0` : la partie « turn »,
+  en tête ; `rn<0` : la partie « roulis », en tête elle aussi, puisqu'elle porte `L.rate` et déclenche le virage dans la branche
+  `rolling` avant même que la 2e partie ne s'exécute), mais le TEXTE final gardé n'est pas toujours celui de cette même partie
+  (`join="end"`/`"start"`, 05d) : un signal `out.tiff` / `tiffUsedThisLine` relie les deux, pour que le préfixe « TIFF » /
+  suffixe « (6.6) » apparaisse sur le texte réellement affiché, même quand il vient de l'AUTRE partie que celle qui a payé.
+  `05t-check-move.js` (`cmActions`) : `tiff: turn.tiff` ajouté aux trois fusions roulis+virage (temps égaux, virage > roulis,
+  roulis > virage) pour que le texte collé porte le TIFF jusqu'au moteur quel que soit l'ordre d'écriture. Onglet Maneuver
+  (05e) : le menu TIFF apparaît aussi sur une ligne « Roll left/right » qui porte un rythme (`rollTurn && L.rate`), remis à
+  zéro si « no turn » est choisi.
+  Vérifié (13/12/2026, navigateur réel, même serveur de test, même fiche Hurricane) par appel direct de `simulate` : temps
+  égaux (« RR 3/3 to IR, TIFF BTR 3/3 R30 to SSW (6.6) », decel BT sauté) ; virage > roulis, `rn=1` (« TIFF RR 1/2, TTR 3/3
+  R30 to SSW (6.6) », decel TT sauté, payé sur la partie « turn » et reporté sur le texte de la partie « roulis » gardé) ;
+  roulis > virage, `rn=-2` (« RR 2/2 to IR, TIFF TTR 3/3 R30 to SSW (6.6) », decel TT sauté, payé ET affiché sur la partie
+  « roulis » qui déclenche le virage, rien à reporter). Rejets (TIFF trop tôt, pas de transition) revérifiés sur le cas à
+  temps égaux : erreur affichée, decel facturé normalement, aucune régression sur les cas déjà vérifiés du lot 15 (simple
+  ligne « Turn ») ni du lot 11 (fusion roulis + virage sans TIFF). `window.__twdErrors` vide dans tous les cas.
+
 ## Étiquettes des avions en 3D (barre caméra, 11/12/2026)
 
 - Menu « Labels: on / translucent / off » (src/body.html, src/js/04-scene.js `labelMode`, src/js/06-souris-camera.js),

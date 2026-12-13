@@ -60,7 +60,7 @@
     $("cbChecks").innerHTML = (todo || '<p class="note">Nothing (more) to check now.</p>') + done.map(d => '<pre class="lines">' + esc(d.text) + "</pre>").join("");
     const hb = p.hits || 0, dm = a && a.dmg, ct = crewTxt(p);
     $("cbState").textContent = "Hits " + hb + (dm ? " (severe above " + dm[0] + ", destroyed above " + dm[1] + ")" : "") + (isSevere(p) ? " — SEVERELY DAMAGED" : "") +
-      " · critical hits: " + ((p.crits || []).join(", ") || "none") + (ct ? " · crew: " + ct : "") + (p.status ? " · " + p.status.toUpperCase() : "");
+      " · critical hits: " + ((p.crits || []).join(", ") || (p.critW ? "" : "none")) + critWTxt(p) + (ct ? " · crew: " + ct : "") + (p.status ? " · " + p.status.toUpperCase() : "");
   }
   // ---- tir défensif : armes défensives de l'avion sélectionné et des avions de sa formation (FW, 10.5) ----
   function defGunners(p) {

@@ -67,9 +67,11 @@
         if (m[6]) a.fac = Math.round(+m[6] / 30);
         if (/bank\s+back/i.test(m[0])) a.keep = "back";
         out.push(a);
-      } else if ((m = new RegExp("^(NG\\s+)?" + CM_RATE_RX + "([LR])?\\s+(?:turn\\s+)?(\\d+)/(\\d+)(?:\\s+([LR])\\s*(\\d+)\\s+to\\s+\\S+)?", "i").exec(s))) {
-        const n1 = +m[4], n2 = +m[5];
-        out.push({ act: m[1] ? "ngturn" : "turn", rate: m[2].toUpperCase(), need: n1, n1, n2, fac: m[7] ? Math.round(+m[7] / 30) : 0 });
+      } else if ((m = new RegExp("^(?:(TIFF?)\\s+)?(NG\\s+)?" + CM_RATE_RX + "([LR])?\\s+(?:turn\\s+)?(\\d+)/(\\d+)(?:\\s+([LR])\\s*(\\d+)\\s+to\\s+\\S+)?", "i").exec(s))) {
+        const n1 = +m[5], n2 = +m[6];
+        const a = { act: m[2] ? "ngturn" : "turn", rate: m[3].toUpperCase(), need: n1, n1, n2, fac: m[8] ? Math.round(+m[8] / 30) : 0 };
+        if (m[1]) a.tiff = true;                    // « TIFF » / « TIF » posé sur le virage lui-même (6.6), pas sur une ligne à part
+        out.push(a);
       } else break;
       s = s.slice(m[0].length).trim();
     }
@@ -106,15 +108,15 @@
         const rollOpen = roll.n1 < roll.n2, turnOpen = turn.n1 < turn.n2;
         if (nt > nr) {
           // une seule ligne du tableau (L.rn, 05d) : le roulis qui commence ici prend les derniers FPs du virage, sinon les premiers
-          acts.push(Object.assign({}, roll, { rate: turn.rate, need: nt, tfac: turn.fac || 0, rn: rollOpen && nr === roll.n1 ? nr : -nr }));
+          acts.push(Object.assign({}, roll, { rate: turn.rate, need: nt, tfac: turn.fac || 0, tiff: turn.tiff, rn: rollOpen && nr === roll.n1 ? nr : -nr }));
         } else if (nr > nt) {
-          const bare = { act: roll.act, need: nr - nt }, rated = { act: roll.act, rate: turn.rate, need: nt, tfac: turn.fac || 0 };
+          const bare = { act: roll.act, need: nr - nt }, rated = { act: roll.act, rate: turn.rate, need: nt, tfac: turn.fac || 0, tiff: turn.tiff };
           const pair = turnOpen && nt === turn.n1 ? [bare, rated] : [rated, bare];
           pair[0].part = true; if (rollOpen) pair[1].part = true;
           if (roll.toBank !== undefined) pair[1].toBank = roll.toBank;
           if (roll.keep) pair[1].keep = roll.keep;
           acts.push(...pair);
-        } else acts.push(Object.assign({}, roll, { rate: turn.rate, need: nt, tfac: turn.fac || 0 }));
+        } else acts.push(Object.assign({}, roll, { rate: turn.rate, need: nt, tfac: turn.fac || 0, tiff: turn.tiff }));
         merged.push(Math.min(nr, nt)); i++;
       } else acts.push(a);
     }
@@ -186,7 +188,7 @@
     if (!rest) return { Ls: [{ h, v, act: "fly" }], understood: true };
     const { acts, leftover, merged, written } = cmActions(rest, h + v, ctx);
     if (!acts.length) return { Ls: [{ h, v, act: "fly" }], understood: false };
-    const build = a => { const L = { act: a.act }; if (a.rate) L.rate = a.rate; if (a.fac !== undefined) L.fac = a.fac; if (a.tfac) L.tfac = a.tfac; if (a.keep) L.keep = a.keep; if (a.toBank !== undefined) L.toBank = a.toBank; if (a.part) L.part = true; if (a.rn) L.rn = a.rn; return L; };
+    const build = a => { const L = { act: a.act }; if (a.rate) L.rate = a.rate; if (a.fac !== undefined) L.fac = a.fac; if (a.tfac) L.tfac = a.tfac; if (a.tiff) L.tiff = true; if (a.keep) L.keep = a.keep; if (a.toBank !== undefined) L.toBank = a.toBank; if (a.part) L.part = true; if (a.rn) L.rn = a.rn; return L; };
     // plusieurs actions : les HFPs et VFPs déclarés sont répartis dans l'ordre (HFPs d'abord) quand le total retombe juste
     const exact = acts.reduce((t, a) => t + (a.need || 0), 0) === h + v; let hl = h;
     const Ls = acts.length === 1 ? [Object.assign({ h, v }, build(acts[0]))] : acts.map(a => {
@@ -301,12 +303,22 @@
     else {
       h += '<p class="pos">No rule problem found.</p>';
       if (X.declaredEnd) {
-        const got = endLineOf(p, R), want = lineOf(Object.assign({}, p, X.declaredEnd));
+        const got = endLineOf(mergeNotes(p, X.declaredEnd), R), want = lineOf(mergeLine(p, X.declaredEnd));
         h += got === want ? '<p class="pos">✓ Matches the end line you pasted.</p>' :
           '<p class="neg">⚠ Differs from the end line you pasted:<br>yours: ' + esc(want) + "<br>page: " + esc(got) + "</p>";
       }
     }
+    // munitions, hits, charge écrits dans la ligne de fin : comptés sur demande (l'avion n'est pas encore bougé)
+    NOTES = X.declaredEnd && noteChange(p, X.declaredEnd) ? { p, d: X.declaredEnd } : null;
+    if (NOTES) h += '<p class="note">Written in the brackets of your end line: <b>' + esc(noteChange(p, X.declaredEnd)) + '</b>. <button type="button" class="mini" id="cmNotes">Count it on this page</button></p>';
     $("cmMsg").innerHTML = h;
+  }
+  let NOTES = null;
+  // l'avion p avec seulement les notes (munitions, hits, charge) de la ligne d : sa position et ses reports ne changent pas
+  function mergeNotes(p, d) {
+    const q = mergeLine(p, d), o = Object.assign({}, p);
+    LINE_KEYS.forEach(k => { if (k !== "mcarry") o[k] = q[k]; });
+    return o;
   }
   // ---- un tour entier collé d'un coup (mouvements de tous les avions, puis récapitulatif) ----
   //  Chaque ligne de position qui nomme un avion ouvre son bloc ; la DERNIÈRE ligne de position lue pour un avion fait foi (le
@@ -364,7 +376,7 @@
   // rejoue un mouvement du rapport sur l'avion tel qu'il est : { R, d (fin à appliquer), diffs [texte] }
   function playRec(rc) {
     const p = rc.p, old = p.mv, done = p.moved === state.turn;
-    if (done) return { done, d: rc.end, diffs: rc.end && lineOf(Object.assign({}, p, rc.end, { hand: 0, mcarry: p.mcarry, load: p.load })) !== lineOf(p) ? ["already moved: its position will be changed to the one in the report"] : [] };
+    if (done) return { done, d: rc.end, diffs: rc.end && lineOf(Object.assign(mergeLine(p, rc.end), { mcarry: p.mcarry })) !== lineOf(p) ? ["already moved: its position will be changed to the one in the report"] : [] };
     p.mv = rc.moves ? planFrom(rc.moves, p) : defaultPlan(p);
     const plan = p.mv, R = simulate(p); p.mv = old;
     const diffs = [], q = Object.assign({}, p, { c: R.endPos && R.endPos.c, r: R.endPos && R.endPos.r, hex2: R.endPos && R.endPos.hex2, head: R.endHead, alt: R.endAlt, speed: R.end, half: R.newHalf, acc: R.rem, pitch: R.endPitch, bank: R.endBank, mcarry: R.carry });
@@ -388,8 +400,8 @@
     REPORT = REP;
     const wrongTurn = REP.turn !== null && REP.turn !== state.turn, lock = mpOn() && !isRef();
     const rows = REP.recs.map(rc => {
-      const P = playRec(rc), notes = P.diffs.concat(rc.unread, rc.notes);
-      return "<tr><td>" + esc(callsign(rc.p)) + '</td><td style="text-align:left">' + esc(P.done && !P.diffs.length ? "already moved, same position" : lineOf(Object.assign({}, rc.p, P.d, rc.end ? { load: P.d.load || rc.p.load } : {})).replace(/^.*? = /, "")) +
+      const P = playRec(rc), cnt = P.d && rc.end ? noteChange(rc.p, rc.end) : "", notes = (cnt ? ["counted from the brackets: " + cnt] : []).concat(P.diffs, rc.unread, rc.notes);
+      return "<tr><td>" + esc(callsign(rc.p)) + '</td><td style="text-align:left">' + esc(P.done && !P.diffs.length ? "already moved, same position" : lineOf(P.d ? mergeLine(rc.p, P.d) : rc.p).replace(/^.*? = /, "")) +
         (notes.length ? '<br><small class="warn">' + notes.map(esc).join("<br>") + "</small>" : "") + "</td></tr>";
     });
     $("cmMsg").innerHTML = '<p class="note"><b>' + REP.recs.length + " aircraft read</b>" + (REP.turn !== null ? " (turn " + REP.turn + ")" : "") +
@@ -409,14 +421,14 @@
       const p = rc.p, d = P.d; if (!d || p.status) return;
       const end = Object.assign({}, p, d);
       if (!sideHeadingOk(end)) { bad.push(callsign(p) + ": on a hex side the counter must be parallel to the side (2.7)"); return; }
-      const keep = { load: d.load || p.load, hand: d.hand, owner: d.owner };
+      const keep = { hand: d.hand, owner: d.owner };
       if (P.done) { applyParsed(p, Object.assign({}, d, keep)); n++; return; }
       const R = P.R, from = { c: p.c, r: p.r, hex2: p.hex2, alt: p.alt, head: p.head, b: p.bank }, to = { c: d.c, r: d.r, hex2: d.hex2, alt: d.alt, head: d.head, b: d.bank };
-      const undo = JSON.stringify(UNDO_KEYS.reduce((o, k) => (o[k] = p[k] === undefined ? null : p[k], o), {}));
+      const undo = JSON.stringify(UNDO_KEYS.concat(noteChange(p, d) ? LINE_KEYS : []).reduce((o, k) => (o[k] = p[k] === undefined ? null : p[k], o), {}));
       if (P.samePath) R.track[R.track.length - 1].alt = d.alt;             // altitude de fin du rapport
       const pts = P.samePath ? R.track.map(q => ({ c: q.c, r: q.r, hex2: q.hex2, alt: q.alt, head: q.head, b: q.b })) : [from, to];
       const text = ["TURN" + pad2(state.turn)].concat(rc.copied ? ["Moved as " + callsign(rc.copied)] : rc.raw, rc.remarks.map(t => "<<<" + t + ">>>"),
-        lineOf(Object.assign({}, p, d, { load: keep.load }))).join("\n");
+        lineOf(mergeLine(p, d))).join("\n");
       applyParsed(p, Object.assign({}, d, keep));
       p.undo = undo;
       p.logs = (p.logs || []).filter(x => x.turn !== state.turn).concat({ turn: state.turn, text });
@@ -434,7 +446,8 @@
     REPORT = null; refresh(); centerOn(selected);
     $("cmMsg").innerHTML = '<p class="pos">' + n + " aircraft moved.</p>" + (bad.length ? '<p class="neg">' + bad.map(esc).join("<br>") + "</p>" : "");
   }
-  $("cmMsg").addEventListener("click", e => { if (e.target.id === "cmApplyAll" && REPORT) applyReport(REPORT); });
+  $("cmMsg").addEventListener("click", e => { if (e.target.id === "cmApplyAll" && REPORT) applyReport(REPORT);
+    if (e.target.id === "cmNotes" && NOTES) { const { p, d } = NOTES, t = noteChange(p, d), q = mergeNotes(p, d); LINE_KEYS.forEach(k => { if (k !== "mcarry") p[k] = q[k]; }); NOTES = null; refresh(); e.target.closest("p").textContent = "Counted: " + t + "."; } });
   $("cmCheck").addEventListener("click", runCheckMove);
   // « ? » : affiche / cache l'explication sans (dé)plier le <details> qui le contient (preventDefault sur le clic du résumé)
   $("cmHelpBtn").addEventListener("click", e => {

@@ -618,8 +618,12 @@
       if (!/^roll[LR]$/.test(L.act || "") || !L.rate || !k || k >= n) { parts.push([L, i, ""]); return; }
       const n1 = L.rn > 0 ? n - k : k, h1 = Math.min(h, n1), A = { h: h1, v: n1 - h1 }, B = { h: h - h1, v: v - (n1 - h1) };
       const R1 = { act: L.act, rate: L.rate }, T1 = { act: "turn", rate: L.rate };
-      if (L.rn > 0) parts.push([Object.assign(A, T1, { fac: 0 }), i, ""], [Object.assign(B, R1, { tfac: L.tfac || 0 }), i, "end"]);
-      else parts.push([Object.assign(A, R1), i, ""], [Object.assign(B, T1, { fac: L.tfac || 0 }), i, "start"]);
+      // 6.6 : « TIFF » posé sur une ligne de virage + roulis fusionnée — porté par la partie qui paie RÉELLEMENT le 1er
+      //  30° du virage (celle qui le déclenche), pas forcément celle qui termine le facing ; rn>0 : c'est la partie
+      //  « turn » (A, en tête) ; rn<0 : c'est la partie « roll » (A aussi, en tête, puisqu'elle porte L.rate et déclenche
+      //  le virage dans la branche « rolling », 05d, avant même que la partie « turn » (B) ne s'exécute)
+      if (L.rn > 0) parts.push([Object.assign(A, T1, { fac: 0, tiff: L.tiff }), i, ""], [Object.assign(B, R1, { tfac: L.tfac || 0 }), i, "end"]);
+      else parts.push([Object.assign(A, R1, { tiff: L.tiff }), i, ""], [Object.assign(B, T1, { fac: L.tfac || 0 }), i, "start"]);
     });
     parts.forEach(([L, i, join]) => {
       const h = Math.max(0, Math.round(+L.h || 0)), v = Math.max(0, Math.round(+L.v || 0)), n = h + v, act = L.act || "fly";
@@ -651,9 +655,31 @@
       if (slip && !slip.ready && !["slipL", "slipR", "skid", "skidturn"].includes(act)) { R.notes.push((slip.carried ? "Carried " : "") + "slip / skid set-up abandoned (5.4)"); slip = null; }
       if (turn && !["turn", "ngturn", "rv", "free"].includes(act) && !rolling) abandonTurn("");
       let txt = "";
+      // 6.6 : signale, une fois la ligne traitée (out.tiff plus bas), qu'un facing gratuit a été consommé ICI — sert à
+      //  réafficher « TIFF » sur l'autre moitié d'une ligne fusionnée virage + roulis (5.2) quand ce moteur-ci les sépare
+      //  en deux parties (parts, plus haut) et que celle qui a payé le decel n'est pas celle gardée dans le texte final
+      let tiffUsedThisLine = false;
       if (rolling) {
         const dir = act.endsWith("L") ? "L" : "R", snap = act.startsWith("snap"), target = norm6(bank + sideOf(dir));
         const sameSideRoll = target !== 0 && target !== 3 && Math.sign(target) === Math.sign(bank) && bank !== 3;
+        // 6.6 : « TIFF » posé directement sur une ligne de roulis qui déclenche ET termine un virage EN ELLE-MÊME (pas de
+        //  ligne « Turn » à part pour le facing, 5.2) — même conditions et même sens que sur une ligne « Turn » normale ;
+        //  sert les deux points de charge de CETTE branche (30° de départ plus bas, 30° « extra » du tfac plus loin).
+        let tiffLeft = 0;
+        if (L.tiff && sameSideRoll && !snap) {
+          const steepPath = trans && (() => { for (let k = 0; k <= trans.e.steps; k++) { const q = trans.dir === "pull" ? (sPos + k) % 12 : (sPos - k + 12) % 12; if (Math.abs(ATT_PITCH[q]) >= 2) return true; } return false; })();
+          const tiffDir = pull ? bankDir() : (bankDir() === "L" ? "R" : "L");
+          if (freeDone) lerr("one free facing only (6.6)");
+          else if (!trans || trans.e.steps < 2 || !steepPath) lerr("TIFF: transition of 2 or more steps into, through or out of steep or vertical attitudes (6.6)");
+          else if (!startSide || Math.sign(bank) !== startSide) lerr("TIFF: banked left or right to the same side all the move (6.6)");
+          else if (used <= halfUp) lerr("TIFF: only after an FP in the second half of the move (after FP " + halfUp + ", 6.6)");
+          else if (tiffDir !== bankDir()) lerr("TIFF: this transition's free facing is to the " + (tiffDir === "L" ? "left" : "right") + " here, not combinable with this turn (6.6)");
+          else tiffLeft = 1;
+        }
+        const chargeTurn = (amt, key2, msg) => {
+          if (tiffLeft > 0) { tiffLeft--; freeDone = true; tiffUsedThisLine = true; return 0; }
+          addD(amt, key2, msg); return amt;
+        };
         // 5.2 : roulis entre LB et IL (ou RB et IR) : ces FPs peuvent AUSSI déclencher un nouveau virage dans le sens du
         //  bank (pas seulement continuer un virage déjà en cours) ; rythme choisi sur la ligne elle-même (L.rate)
         if (!turn && sameSideRoll && !snap && L.rate) {
@@ -667,8 +693,8 @@
         else if (turn) {
           if (!turn.paid) {                                        // virage déclenché par ce roulis : payer son decel maintenant
             const dr = decelRate(turn.rate, s), dd = turnDecel(p, dr) * k2, key = turn.rate.toLowerCase();
-            addD(dd, key, turn.rate + " turn, 30°, started by rolling" + (dr !== turn.rate ? " (" + dr + " decel at speed " + fmt1(s) + ", 5.5.1)" : "") + " (4.2, 5.2)");
-            turn.paid = true; turnTot.pos += dd; posTurns++; R.rateMax = Math.max(R.rateMax, RATES.indexOf(turn.rate));
+            turnTot.pos += chargeTurn(dd, key, turn.rate + " turn, 30°, started by rolling" + (dr !== turn.rate ? " (" + dr + " decel at speed " + fmt1(s) + ", 5.5.1)" : "") + " (4.2, 5.2)");
+            turn.paid = true; posTurns++; R.rateMax = Math.max(R.rateMax, RATES.indexOf(turn.rate));
           }
           turn.prog += n;                                          // 5.2 : roulis entre LB et IL (ou RB et IR) compté pour le virage
         }
@@ -729,12 +755,12 @@
             const maxFac = E.deg ? E.deg / 30 : 1, dr2 = decelRate(turn.rate, s), dd2 = turnDecel(p, dr2) * k2, key2 = turn.rate.toLowerCase();
             if (tfac > maxFac) lerr(E.deg ? "at most " + E.deg + "° per FP at this rate and speed (5.2)" : "one 30° facing per " + req + " FP" + (req > 1 ? "s" : "") + ": put the next one on another line (5.2)");
             else {
-              for (let k = 1; k < tfac; k++) { addD(dd2, key2, turn.rate + " turn, extra 30° (4.2)"); turnTot.pos += dd2; }
+              for (let k = 1; k < tfac; k++) turnTot.pos += chargeTurn(dd2, key2, turn.rate + " turn, extra 30° (4.2)");
               if (isInv(bank)) invPosFac += tfac;
               face(tfac, dir);
               R.gUse.push({ rate: turn.rate, ng: false, n: tfac });
               if (turn.rate === "ET") R.etFac += tfac;
-              txt += (txt ? ", " : "") + turn.rate + dir + " " + req + "/" + req + " " + dir + (30 * tfac) + " to " + HEADINGS[head];
+              txt += (txt ? ", " : "") + (tiffUsedThisLine ? "TIFF " : "") + turn.rate + dir + " " + req + "/" + req + " " + dir + (30 * tfac) + " to " + HEADINGS[head] + (tiffUsedThisLine ? " (6.6)" : "");
               turn = { rate: turn.rate, dir, ng: false, prog: 0, paid: false, second: E.req && E.req.length > 1 };
               maneuvers++;
             }
@@ -763,9 +789,27 @@
           }
           if (isNG && slip) { R.notes.push("NG turn started: slip / skid carry lost (5.9)"); slip = null; }
           if (!turn) turn = { rate, dir, ng: isNG, prog: 0, paid: false, second: false };
+          // 6.6 : « TIFF » posé sur une ligne de virage normale (pas sur une ligne « free » à part) — un des 30° de
+          //  CE virage ne coûte pas de decel, combiné au virage plutôt que pris seul ; même conditions et même sens
+          //  (pull → sens du virage normal « turn » ; push → sens du virage NG « ngturn ») que l'action « free » plus bas.
+          let tiffLeft = 0;
+          if (L.tiff) {
+            const steepPath = trans && (() => { for (let k = 0; k <= trans.e.steps; k++) { const q = trans.dir === "pull" ? (sPos + k) % 12 : (sPos - k + 12) % 12; if (Math.abs(ATT_PITCH[q]) >= 2) return true; } return false; })();
+            const tiffDir = pull ? bankDir() : (bankDir() === "L" ? "R" : "L");
+            if (freeDone) lerr("one free facing only (6.6)");
+            else if (!trans || trans.e.steps < 2 || !steepPath) lerr("TIFF: transition of 2 or more steps into, through or out of steep or vertical attitudes (6.6)");
+            else if (!startSide || Math.sign(bank) !== startSide) lerr("TIFF: banked left or right to the same side all the move (6.6)");
+            else if (used <= halfUp) lerr("TIFF: only after an FP in the second half of the move (after FP " + halfUp + ", 6.6)");
+            else if (tiffDir !== dir) lerr("TIFF: this transition's free facing is to the " + (tiffDir === "L" ? "left" : "right") + " here, not combinable with this " + (isNG ? "NG " : "") + "turn (6.6)");
+            else tiffLeft = 1;
+          }
+          const chargeTurn = (amt, key2, msg) => {
+            if (tiffLeft > 0) { tiffLeft--; freeDone = true; tiffUsedThisLine = true; return 0; }
+            addD(amt, key2, msg); return amt;
+          };
           const E = chartEntry(chartS, rate), dr = decelRate(rate, s), dd = turnDecel(p, dr) * k2, key = (isNG ? "n" : "") + rate.toLowerCase();
           const dtxt = (isNG ? "NG " : "") + rate + " turn" + (dr !== rate ? " (" + dr + " decel at speed " + fmt1(s) + ", 5.5.1)" : "");
-          if (!turn.paid) { addD(dd, key, dtxt + ", 30° (4.2)"); turn.paid = true; turnTot[isNG ? "ng" : "pos"] += dd; }
+          if (!turn.paid) { turnTot[isNG ? "ng" : "pos"] += chargeTurn(dd, key, dtxt + ", 30° (4.2)"); turn.paid = true; }
           turn.prog += n;
           const req = E.deg ? 1 : E.req[turn.second && E.req.length > 1 ? 1 : 0];
           txt = (isNG ? "NG " : "") + rate + dir + " " + Math.min(turn.prog, Math.max(req, turn.prog)) + "/" + req;
@@ -774,13 +818,13 @@
             if (turn.prog < req) txt += " — turn in progress, facing after " + req + " FP" + (req > 1 ? "s" : "") + " (carried if the move ends, 5.2)";
             else if (fac > maxFac) lerr(E.deg ? "at most " + E.deg + "° per FP at this rate and speed (5.2)" : "one 30° facing per " + req + " FP" + (req > 1 ? "s" : "") + ": put the next one on another line (5.2)");
             else {
-              for (let k = 1; k < fac; k++) { addD(dd, key, dtxt + ", extra 30° (4.2)"); turnTot[isNG ? "ng" : "pos"] += dd; }
+              for (let k = 1; k < fac; k++) turnTot[isNG ? "ng" : "pos"] += chargeTurn(dd, key, dtxt + ", extra 30° (4.2)");
               if (!isNG && isInv(bank)) invPosFac += fac;
               if (isNG && !isInv(bank)) ngUprightFac += fac;
               face(fac, dir);
               R.gUse.push({ rate, ng: isNG, n: fac });
               if (rate === "ET") R.etFac += fac;
-              txt = (isNG ? "NG " : "") + rate + dir + " " + req + "/" + req + " " + dir + (30 * fac) + " to " + HEADINGS[head];
+              txt = (tiffUsedThisLine ? "TIFF " : "") + (isNG ? "NG " : "") + rate + dir + " " + req + "/" + req + " " + dir + (30 * fac) + " to " + HEADINGS[head] + (tiffUsedThisLine ? " (6.6)" : "");
               turn = { rate, dir, ng: isNG, prog: 0, paid: false, second: E.req && E.req.length > 1 };
               maneuvers++;
             }
@@ -852,10 +896,15 @@
       if (act === "snapL" || act === "snapR") R.snaps++;
       if (["slipL", "slipR", "skid", "skidturn", "exec"].includes(act)) R.slipKind = act.startsWith("slip") || (act === "exec" && !/^XSk/.test(txt)) ? (R.slipKind === "skid" ? "skid" : "slip") : "skid";
       R.lastFaceDir = lastFace && lastFace !== "N" ? lastFace : "";
-      out.txt = txt; out.pos = { c: pos.c, r: pos.r, hex2: pos.hex2 }; out.head = head; out.alt = alt;
+      out.txt = txt; out.pos = { c: pos.c, r: pos.r, hex2: pos.hex2 }; out.head = head; out.alt = alt; out.tiff = tiffUsedThisLine;
       if (join) {                                                // 2e partie : réunie à la ligne commencée (roulis écrit d'abord)
         const o = R.lines.pop();
         out.h += o.h; out.v += o.v; out.act = mv.lines[i].act; out.errs = o.errs.concat(out.errs);
+        // 6.6 : si « TIFF » a été payé sur la 1re partie (dont le texte complet n'est pas forcément gardé) et que c'est
+        //  la 2e qui termine le facing, lui reporter le préfixe/suffixe ici ; les deux sens de fusion sont concernés :
+        //  rn>0 (join="end", 1re = virage fac:0, 2e = roulis + tfac, texte de la 2e gardé en entier) et rn<0
+        //  (join="start", 1re = roulis + rate, 2e = virage + fac, texte de la 1re nettoyé puis celui de la 2e ajouté)
+        if (o.tiff && !tiffUsedThisLine) txt = "TIFF " + txt.replace(/ \(6\.6\)$/, "") + " (6.6)";
         out.txt = txt = join === "end" ? txt : o.txt.replace(/, (?:EZ|TT|HT|BT|ET)[LR] turn .*$/, "") + (txt ? ", " + txt : "");
       }
       out.note = (zero ? "" : (out.h && out.v ? out.h + "H/" + out.v + "V" : out.h ? out.h + "H" : out.v + "V") + (txt ? " " : "")) + txt + " (" + pName(pos) + ")";
