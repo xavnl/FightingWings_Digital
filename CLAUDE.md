@@ -1057,8 +1057,7 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
   - Case « Gifted » de l'onglet Aircraft : cochée/décochée sans erreur, persistée dans `p.gifted`.
   `window.__twdErrors` vide après chaque vérification (deux erreurs de `renderAdc()` rencontrées en cours de route venaient
   d'une fiche de test déjà ancienne et incomplète, `test-sg3`, pas de ce lot — même artefact déjà documenté au lot 18).
-- Reste donc de l'audit (non demandé cette fois, toujours en attente) : « Changing Configuration » (16.3.1, volets
-  d'atterrissage et train rétractable).
+- Reste donc de l'audit (fait séparément depuis, voir « Changing Configuration » plus bas, lot 20).
 - **Recrue blessée : interdiction d'attaquer (13.1), demande séparée de l'utilisateur le même jour, même lot** : trou
   trouvé au lot 18 (« [Recruits] may not attack if wounded »), resté en attente jusqu'ici. Une recrue blessée (`sh.pq ===
   "Recruit" && sh.wia`) ne pouvait avant ce correctif que subir le malus universel +20 (déjà appliqué à tous les pilotes
@@ -1078,6 +1077,82 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
   avion réel (F4U-1D #1, déjà blessé par une sauvegarde de test antérieure sur ce port) passé Recruit via le menu réel →
   « a wounded recruit may not attack (13.1) » apparaît bien dans l'onglet Combat ; repassé Veteran → l'erreur disparaît.
   `window.__twdErrors` vide dans tous les cas.
+
+## Changing Configuration : volets et train rétractable (16.3.1) (lot 20 ; src/js/05d-manoeuvre.js, 05e-onglet-mv.js,
+05t-check-move.js, 03-partie.js, 13/12/2026)
+
+- Dernier des quatre écarts relevés par l'audit du Flight Rules Summary (après les lots 17-19), demandé séparément ce
+  jour-là : « Changing Configuration » (16.3.1, déplacement des volets et du train rétractable).
+- **Modèle retenu** : `p.flaps` passe de deux à trois valeurs (« » relevés, « mvr » manœuvre/combat, « land »
+  atterrissage, 5.8.1 + 16.3.1) ; nouveau champ `p.gear` (« » rentré, « down » sorti). Déclarés en début de mouvement
+  comme la puissance (`mv.flaps` / `mv.gear`, menus déroulants de l'onglet Maneuver), persistés à l'Apply. Un seul des
+  deux systèmes peut changer par tour (« Either the flaps or the gear may be activated in a single turn ») : erreur
+  bloquante sinon ; rester sur le même réglage d'un système pendant qu'on change l'autre est permis.
+- **Bénéfices retardés / perdus (texte exact)** : « The benefits of a new flap setting are not received on the turn of
+  transit if going from a lesser to a greater setting. The benefits of a previous flap setting are lost if going from a
+  greater to a lesser extended position. » Modélisé par `flapEffLv(p) = min(niveau AVANT ce tour, niveau DÉCLARÉ ce
+  tour)` (0/1/2) : en MONTANT (relevé → manœuvre, manœuvre → atterrissage, relevé → atterrissage direct), seul l'ancien
+  niveau (plus petit) compte ce tour ; en DESCENDANT, seul le nouveau niveau (plus petit aussi) compte — la perte est
+  donc immédiate, sans code séparé, par construction de ce `min()`. `flapsBenefit(p) = flapEffLv(p) ≥ 1` (−0.5 vitesse
+  MINI DE VIRAGE, 5.8.1, mvr OU land, remplace l'ancien `flapsBenefit` binaire du lot 9) ; réutilisé tel quel par
+  `rateMin()` (inchangé) et par `R.giftedLow` (13.3, inchangé, continue d'éviter le double bénéfice avec le pilote
+  Gifted). **Simplification délibérée** pour le second bénéfice, « Flaps down in landing setting reduce adjusted
+  minimum speed by 0.5 » (vitesse mini DE PALIER, affecte le décrochage, l'initiative classe U et le modificateur de tir
+  « below the adjusted min speed ») : implémenté dans `perfVal(p, band, "min")` à partir de `p.flaps === "land"`
+  **persisté seulement** (pas de `mv` à ce point hors mouvement, pour que combat/initiative, qui tournent après l'Apply
+  sans `p.mv`, voient le même bénéfice que le mouvement) — ignore donc le décalage d'un tour pour le cas RARE où on
+  déclare la RETRAITE de l'atterrissage le même tour qu'un contrôle de décrochage/tir ; côté MONTÉE ça tombe juste quand
+  même (p.flaps garde l'ANCIENNE valeur tout le tour de la déclaration, donc le nouveau bénéfice n'est de toute façon
+  pas encore vu). Jugé un compromis raisonnable (edge case rarissime) plutôt que de faire transiter ce signal par
+  `p.mvT` comme `giftedLow`.
+- **Decel (16.3.1, texte exact)** : « Maneuver flaps set or in transit = 1 decel per game turn. Landing flaps set or in
+  transit out of landing pos. = 1+1/2 start speed in decel. Landing flaps in transit toward landing pos. = 1 decel per
+  game turn. » Comparant l'ancien réglage (`p.flaps`) et le nouveau déclaré (`flapTarget(p)`) : ancien = « land » (qu'on
+  y reste ou qu'on en sorte, peu importe la destination) → 1 + 1/2 vitesse de départ (FVT, 3.5.1, comme ailleurs dans le
+  moteur) ; sinon nouveau = « land » (on y entre) → 1 ; sinon ancien ou nouveau = « mvr » → 1 ; sinon (relevés tout le
+  tour) → 0. Train : « gear down or in transit decel = 1/2 start speed » (`gearActive(p)` = sorti OU en transit dans
+  l'un ou l'autre sens) → 1/2 vitesse de départ (FVT), QUEL QUE SOIT le réglage des volets. **Pilote Gifted** (texte
+  exact, même bloc de règle) : « ignore extra decel if gifted pilot […] gifted pilots do not improve this [−0.5], but
+  eliminate above decel » → decel des VOLETS annulé pour un pilote Gifted (note dans R.notes), mais PAS celui du train
+  (clause absente de « Gear Down Effects », volontairement non étendue). Simplification héritée du lot 9 (dejà
+  documentée) : decel forfaitaire par tour plutôt que par 30° de virage/transition.
+- **Train et vitesse maxi atteignable** (16.3.1, « The A/C's max attainable speed is reduced by 1/3 ») : `maxAttain()`
+  retranche `fvt(v, 1)` (1/3, FVT) à la vitesse maxi déjà ajustée par le réglage (militaire/urgence/croisière/idle)
+  quand `gearActive(p)`, AVANT tout calcul d'accel/decel (comme listedMax / maxL ailleurs dans le moteur).
+- **Détection par le texte de la fiche** (pas de champ structuré) : `hasFlaps` = « flap » dans les notes, SAUF « No
+  Flaps » (I-15bis, I-16 Type 5 : **bug trouvé en marge**, présent depuis le lot 9, le mot « flap » apparaît aussi dans
+  « No Flaps » — l'ancienne regex ne l'excluait pas, ces deux avions auraient eu à tort le bénéfice des volets de
+  manœuvre ; corrigé au passage). `hasMvrFlaps` = `hasFlaps` sauf « only have up or landing setting » (Gladiator Mk.II)
+  ou « no maneuver setting » (exclusions déjà là depuis le lot 9) — Gladiator garde donc maintenant le réglage « land »
+  seul (pas « mvr »), alors qu'avant ce lot il n'avait AUCUN bénéfice volet (exclu en bloc). `hasGear` = PAS « fixed
+  landing gear » ni « floats » dans les notes — confirmé sur les fiches réelles du projet : D3A2 Val, Gladiator Mk.II et
+  I-15bis ont un train fixe (`extract_adc.py`/`adc_manual`, vérifié par script) ; F4U-1D et Ki-43 Oscar ont des volets
+  de manœuvre réels (texte de fiche confirmé). Pas fait, comme pour les volets de manœuvre au lot 9 : le plafond « can't
+  reduce minimum speed to < 1.0 » du Gladiator (texte libre, cas unique, non appliqué) ; les dégâts de survitesse
+  (« Over-Speeding Flaps & Gear ») et l'effet des critiques « Gear / flap systems hit » / « Flaps jammed » / « Landing
+  gear damaged » (déjà enregistrés comme critiques depuis le lot 4, mais sans effet sur le mouvement — jamais consommés
+  par `dmgOf()`) : deux simplifications déjà dans l'esprit du lot 9 (« jugé disproportionné »), gardées pour celui-ci.
+- Onglet Maneuver (05e) : menu déroulant « Flaps » (réglages selon `hasMvrFlaps`) et « Landing gear » (up/down),
+  affichés seulement si la fiche a l'un ou l'autre ; décrits en toute lettre (retardé / perdu / decel) plutôt que par un
+  renvoi de règle seul. `p.flaps`/`p.gear` ajoutés à `UNDO_KEYS` (Undo les restaure) ; persistés par `cleanGame`
+  (03-partie.js, 3e valeur « land » acceptée, nouveau champ `gear`). Mouvement collé (05t-check-move.js,
+  `applyReport`) : comme pour les volets de manœuvre déjà depuis le lot 9, remis à « » à chaque application d'un tour
+  entier (le texte collé ne déclare pas de configuration) — limitation déjà existante, étendue au train par cohérence.
+- Vérifié (13/12/2026, navigateur réel, serveur de test port 8825, fiche de test synthétique `test-burst` avec des
+  notes modifiées en direct) : par appel direct de `window.__twd.simulate` sur des avions clonés — les 7 combinaisons
+  de réglage de volets (aucun changement, montée vers mvr, mvr stable, mvr→land, land stable, land→mvr, land→relevés)
+  donnent exactement les decels attendus par le texte de la règle (land stable à vitesse 6.0 : decel 4 = 1 + 1/2×6,
+  confirmé) et la bonne vitesse mini ajustée (−0.5 seulement quand `p.flaps` est déjà « land ») ; train sorti (decel
+  3 = 1/2×6, vitesse maxi 9.0 → 6.0 = −1/3) ; les deux systèmes déclarés le même tour → erreur bloquante, mais PAS si
+  un seul des deux change réellement de réglage ; pilote Gifted → decel des volets annulé (note ajoutée), decel du
+  train inchangé. Puis par l'onglet Maneuver RÉEL (A6M3 #1, non-Gifted) : menus « Flaps » / « Landing gear » affichés,
+  decel « wing flaps, maneuver setting… » visible dans le tableau accel/decel et dans la formule, vitesse maxi
+  atteignable affichée réduite de 9.0 à 6.0 train sorti, erreur « only flaps or gear may transit… » affichée en
+  déclarant les deux à la fois, réglage persisté dans `p.flaps` après Apply (vérifié par lecture directe de l'état) ;
+  sur F4U-1D #1 (Gifted, résiduel d'une session antérieure sur ce port) la note « Gifted pilot: flap decel waived »
+  est apparue dès la déclaration d'un changement de volets, confirmant l'exception en conditions réelles. Fiche de
+  test repassée à « No Flaps. Fixed landing gear. » (cas I-15bis) : les deux menus disparaissent bien de l'onglet
+  Maneuver. `window.__twdErrors` vide dans tous les cas.
 
 ## Étiquettes des avions en 3D (barre caméra, 11/12/2026)
 

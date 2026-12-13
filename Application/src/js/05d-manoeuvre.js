@@ -58,7 +58,8 @@
     const D = dmgOf(p);
     if (k === "max") return v + D.maxAdd;
     if (k === "dive") return v + D.diveAdd;
-    if (k === "min" || RATES.includes(k)) return v + D.minAdd;
+    if (k === "min") return v + D.minAdd - (p.flaps === "land" ? 0.5 : 0);   // 16.3.1 : volets en réglage atterrissage, −0.5 vitesse mini ajustée
+    if (RATES.includes(k)) return v + D.minAdd;
     return v;
   }
   // puissance (4.1) : militaire = nombre à gauche de la barre, urgence (emer) = à droite ; pertes de puissance (11.3, FVT),
@@ -82,9 +83,10 @@
   function maxAttain(p, band, setting) {
     const listed = perfRaw(p, band, "max"); if (listed === null) return null;
     const att = listed + dmgOf(p).maxAdd, cls = (adcOf(p) || {}).cls || "F";
-    if (setting === "idle") return fvt(listed, 2);
-    if (setting === "cruise") return /^(F|MF)/.test(cls) ? att - (["HI", "VH", "EH", "UH"].includes(band) ? 1 : 1.5) : Math.min(att - 0.5, listed - 1);
-    return att;
+    let v = setting === "idle" ? fvt(listed, 2) :
+      setting === "cruise" ? (/^(F|MF)/.test(cls) ? att - (["HI", "VH", "EH", "UH"].includes(band) ? 1 : 1.5) : Math.min(att - 0.5, listed - 1)) : att;
+    if (gearActive(p)) v -= fvt(v, 1);   // 16.3.1 : train sorti ou en transit, −1/3 vitesse maxi atteignable
+    return v;
   }
   const bankNeed = (p, s, dir) => { const a = adcOf(p); return (fpsOf(a && (dir === "R" && a.bankFPsR ? a.bankFPsR : a.bankFPs), s) || 1) + dmgOf(p).bankAdd; };   // « 2/2 » : roulis gauche / droite (Zero)
   const slipNeed = (p, s) => (fpsOf(adcOf(p) && adcOf(p).slipFPs, s) || 1) + dmgOf(p).slipAdd;
@@ -101,12 +103,23 @@
   const signedAlt = ft => (ft < 0 ? "-" : "+") + (Math.abs(ft) / 1000).toFixed(1);
   const num = v => Number.isInteger(v) ? String(v) : fmt1(v);                       // « 4 » plutôt que « 4.0 » dans les formules
   const flipBank = b => ({ 0: 3, 3: 0, 1: 2, 2: 1, "-1": -2, "-2": -1 })[norm6(b)];   // reversal (6.4.1) : LB ↔ IL, RB ↔ IR, LV ↔ IV
-  // ---- volets de manœuvre (5.8.1) : réduisent la vitesse mini des virages de 0.5 (pas en vol NG, 6.5) ; +1 decel tant
-  //  qu'ils sont sortis ou qu'ils rentrent ce tour (5.8.1, Play Aids) ; pas d'effet le tour même où ils sortent (déclarés en
-  //  début de mouvement comme la puissance ; détection par le texte de la fiche, Gladiator Mk.II exclu : « only … landing »)
-  const hasFlaps = p => { const n = (adcOf(p) || {}).notes || ""; return /flap/i.test(n) && !/only\s+have\s+up\s+or\s+landing|no\s+maneuver\s+setting/i.test(n); };
-  const flapsDown = p => !!(p.mv && p.mv.flaps);
-  const flapsBenefit = p => flapsDown(p) && p.flaps === "mvr";
+  // ---- volets et train (5.8.1, 16.3.1) : volets « » (relevés) / « mvr » (manœuvre) / « land » (atterrissage) ; train
+  //  « » (rentré) / « down » (sorti) ; déclarés en début de mouvement (mv.flaps / mv.gear) comme la puissance, un seul des
+  //  deux systèmes par tour (vérifié plus bas) ; bénéfice d'un réglage PLUS GRAND retardé d'un tour (min de l'ancien et du
+  //  nouveau niveau, simplifié à la vitesse mini de virage uniquement, sans effet retenu en combat/initiative — rare,
+  //  16.3.1) ; bénéfice d'un réglage PLUS PETIT perdu tout de suite. Détection par le texte de la fiche (pas de champ
+  //  structuré) : « flap » dans les notes = au moins le réglage atterrissage (« No Flaps » exclu, I-15bis / I-16) ; réglage
+  //  manœuvre exclu si « only have up or landing setting » (Gladiator Mk.II) ou « no maneuver setting » ; train fixe détecté
+  //  par « fixed landing gear » (D3A2 Val, Gladiator Mk.II, I-15bis) ou « floats ».
+  const hasFlaps = p => { const n = (adcOf(p) || {}).notes || ""; return /flap/i.test(n) && !/\bno\s+flaps?\b/i.test(n); };
+  const hasMvrFlaps = p => hasFlaps(p) && !/only\s+have\s+up\s+or\s+landing|no\s+maneuver\s+setting/i.test((adcOf(p) || {}).notes || "");
+  const hasGear = p => !/fixed\s+(landing\s+)?gear|\bfloats?\b/i.test((adcOf(p) || {}).notes || "");
+  const flapLv = f => f === "land" ? 2 : f === "mvr" ? 1 : 0;
+  const flapTarget = p => hasFlaps(p) ? (p.mv && p.mv.flaps) || "" : "";
+  const flapEffLv = p => Math.min(flapLv(p.flaps || ""), flapLv(flapTarget(p)));
+  const flapsBenefit = p => flapEffLv(p) >= 1;                            // −0.5 vitesse mini de virage (5.8.1 ; mvr OU land)
+  const gearTarget = p => hasGear(p) ? (p.mv && p.mv.gear) || "" : "";
+  const gearActive = p => !!(p.gear === "down" || gearTarget(p) === "down");   // sorti OU en transit (16.3.1)
   const noFI = p => /No\s*F\.?\s*I/i.test((adcOf(p) || {}).engine || "");
   const engCount = p => { const m = /^(One|Two|Three|Four|Six)\b/i.exec((adcOf(p) || {}).engine || ""); return m ? ({ one: 1, two: 2, three: 3, four: 4, six: 6 })[m[1].toLowerCase()] : 1; };
   const crewOf = p => Math.max(1, String((adcOf(p) || {}).crew || "Pilot").split(/,|\band\b/).filter(x => x.trim()).length);
@@ -543,8 +556,21 @@
     if (p.pitch > 0 && a) addD(a.climbDecel * k2, "ca", "start attitude is a climb: ADC climb decel (4.2)");
     if (p.pitch < 0 && a) addA(a.diveAccel, "da", "start attitude is a dive: ADC dive accel (4.1)");
     if (+mv.brakes && /dive brakes/i.test((a && a.notes) || "")) addD(clamp(+mv.brakes, 5, 10), "db", "dive brakes (4.2)");
-    if (flapsDown(p)) addD(1 * k2, "fl", "wing flaps, maneuver setting: extended or transiting (5.8.1, Play Aids)");
-    else if (p.flaps === "mvr") addD(1 * k2, "fl", "wing flaps retracting from maneuver setting (5.8.1, Play Aids)");
+    // ---- configuration (16.3.1) : un seul des deux systèmes par tour ; decel selon le changement de réglage des volets
+    //  (manœuvre : 1 ; atterrissage, en gardant ou en sortant : 1 + 1/2 vitesse de départ ; en y entrant : 1) et du train
+    //  (sorti ou en transit : 1/2 vitesse de départ, − 1/3 vitesse maxi atteignable déjà fait dans maxAttain) ; pilote
+    //  Gifted : decel des volets annulé (pas celui du train, non listé dans cette exception, 16.3.1)
+    if (flapTarget(p) !== (p.flaps || "") && gearTarget(p) !== (p.gear || "")) err("only flaps or gear may transit in the same turn, not both (16.3.1)");
+    if (hasFlaps(p)) {
+      const oldF = p.flaps || "", newF = flapTarget(p);
+      let fd = 0, why = "";
+      if (oldF === "land") { fd = 1 + fvt(s, 2); why = "landing flaps staying in, or transiting out of, the landing setting: 1 + 1/2 start speed in decel (16.3.1)"; }
+      else if (newF === "land") { fd = 1; why = "flaps transiting to the landing setting: 1 decel (16.3.1)"; }
+      else if (oldF === "mvr" || newF === "mvr") { fd = 1; why = "wing flaps, maneuver setting: in, transiting to, or out of (5.8.1, 16.3.1)"; }
+      if (fd && p.gifted) { R.notes.push("Gifted pilot: flap decel waived (16.3.1)"); fd = 0; }
+      if (fd) addD(fd * k2, "fl", why);
+    }
+    if (gearActive(p)) { const gd = fvt(s, 2); if (gd) addD(gd * k2, "gr", "landing gear down or in transit: 1/2 start speed in decel (16.3.1)"); }
 
     // ---- F. vol standard pur vertical (6.2) et MC (6.1.3) : changement imposé par l'attitude de DÉPART, appliqué au début ----
     const planV = mv.lines.reduce((t, L) => t + Math.max(0, Math.round(+L.v || 0)), 0), planH = mv.lines.reduce((t, L) => t + Math.max(0, Math.round(+L.h || 0)), 0);

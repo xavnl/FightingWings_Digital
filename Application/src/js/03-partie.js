@@ -114,7 +114,8 @@
         head: ((Math.round(+p.head || 0) % 12) + 12) % 12, alt: Math.max(0, Math.round((+p.alt || 0) / 100) * 100),
         speed: Math.max(0, Math.round((+p.speed || 0) * 2) / 2), half: !!p.half, acc: Math.round((+p.acc || 0) * 2) / 2,
         pitch: clamp(Math.round(+p.pitch || 0), -3, 3), bank: norm6(p.bank), mcarry: String(p.mcarry || ""), load: LOADS.includes(p.load) ? p.load : "",
-        flaps: p.flaps === "mvr" ? "mvr" : "",   // volets de manœuvre déployés en fin de tour précédent (5.8.1, 05d/05e)
+        flaps: ["mvr", "land"].includes(p.flaps) ? p.flaps : "",   // volets déployés en fin de tour précédent (5.8.1, 16.3.1)
+        gear: p.gear === "down" ? "down" : "",                      // train sorti en fin de tour précédent (16.3.1)
         pq: PQ.includes(p.pq) ? p.pq : "Regular", ace: !!p.ace, hero: !!p.hero, gifted: !!p.gifted, crack: clamp(Math.round(+p.crack || 0), 0, 2),
         notes: String(p.notes || ""), var: !!p.var,                   // var : valeurs entre parenthèses de la fiche (variante des notes)
         mv: p.mv && typeof p.mv === "object" && Array.isArray(p.mv.lines) ? p.mv : null,   // plan du tour (05d, 05e)

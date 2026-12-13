@@ -440,7 +440,7 @@
       p.trail = (p.trail || []).filter(e => e.turn !== state.turn && e.turn > state.turn - 3).concat({ turn: state.turn, pts });
       const noExc = (R.trans && R.trans.e.rv) || R.stall || R.recovered || R.fixNeed || R.spin || !P.played;
       state.seq = (state.seq || 0) + 1;
-      Object.assign(p, { mv: null, moved: state.turn, lastV: noExc ? null : R.vTot, flaps: "" });
+      Object.assign(p, { mv: null, moved: state.turn, lastV: noExc ? null : R.vTot, flaps: "", gear: "" });
       const cs = parseCarry(p.mcarry), fps = P.samePath ? R.track.filter(q => q.fp) : [];
       p.mvT = { turn: state.turn, seq: state.seq, fps: R.fps, rateMax: R.rateMax, snaps: R.snaps, slip: R.slipKind, et: !!R.et, ng: !!R.ng, fof: cs.turn ? cs.turn.dir : R.lastFaceDir || "",
         setting: R.setting || "", emer: R.setting === "emer", anyInv: !!R.anyInv || isInv(p.bank), giftedLow: !!R.giftedLow, jink: (R.gUse || []).filter(u => RATES.indexOf(u.rate) >= 2).reduce((t, u) => t + u.n, 0),

@@ -101,7 +101,15 @@
     if (a && /dive brakes/i.test(a.notes || "")) ex.push('<label title="4.2: 5 to 10 decel, declared at the start of the move">Dive brakes <select data-x="brakes">' +
       [0, 5, 6, 7, 8, 9, 10].map(v => opt(String(v), v ? v + " decel" : "closed", String(mv.brakes || 0))).join("") + "</select></label>");
     if (cs.spin) ex.push('<label title="4.5.2">On spin recovery <select data-x="rec">' + opt("STD", "steep dive", mv.rec || "STD") + opt("VD", "vertical dive", mv.rec || "STD") + "</select></label>");
-    if (a && hasFlaps(p)) ex.push('<label title="5.8.1"><input type="checkbox" data-x="flaps"' + (mv.flaps ? " checked" : "") + '> Wing flaps, maneuver setting (−0.5 min turn speed from next turn if kept out; +1 decel while deployed or transiting)</label>');
+    if (a && hasFlaps(p)) {
+      const fOpts = [["", "up / retracted"]];
+      if (hasMvrFlaps(p)) fOpts.push(["mvr", "maneuver (combat)"]);
+      fOpts.push(["land", "landing"]);
+      ex.push('<label title="5.8.1, 16.3.1">Flaps <select data-x="flaps">' + fOpts.map(([v, t]) => opt(v, t, mv.flaps || "")).join("") +
+        '</select> (raising a setting: benefit from next turn; lowering: benefit lost now; decel while deployed or transiting, more in landing setting)</label>');
+    }
+    if (a && hasGear(p)) ex.push('<label title="16.3.1">Landing gear <select data-x="gear">' + [["", "up"], ["down", "down"]].map(([v, t]) => opt(v, t, mv.gear || "")).join("") +
+      '</select> (−1/3 max attainable speed and heavy decel while down or transiting; only flaps or gear may transit the same turn)</label>');
     if (cs.hh && !mv.hhRoll) ex.push('<label title="7.0">Hammerhead: bank on success <select data-x="hhBank">' + [0, 1, 2, 3, -2, -1].map(b => opt(String(b), BANKS[b], String(mv.hhBank === undefined ? 0 : mv.hhBank))).join("") + "</select></label>");
     if (R.hhOk) ex.push('<label title="7.0"><input type="checkbox" data-x="hh"' + (mv.hh ? " checked" : "") + '> Declare Hammerhead at end of this move (vertical climb at adjusted min speed ± 0.5)</label>');
     if (mv.end === "or180") ex.push('<label title="6.4.1: LV / IV, either rotation direction, no effect on heading but may shift which side of a hex side the aircraft ends on">Reversal direction <select data-x="endDir">' +
@@ -220,7 +228,7 @@
   });
 
   // ---- fin du tour de l'avion : position, vitesse, reports ; contrôles d'overstress et de black / red out ; Log et trace ; Undo ----
-  const UNDO_KEYS = ["c", "r", "hex2", "head", "alt", "speed", "half", "acc", "pitch", "bank", "mcarry", "mv", "logs", "trail", "moved", "status", "crits", "mvT", "lastV", "fixOut", "form", "flaps"];
+  const UNDO_KEYS = ["c", "r", "hex2", "head", "alt", "speed", "half", "acc", "pitch", "bank", "mcarry", "mv", "logs", "trail", "moved", "status", "crits", "mvT", "lastV", "fixOut", "form", "flaps", "gear"];
   function applyMove() {
     const p = selected, mv = planOf(p), R = simulate(p); if (R.errs.length || p.moved === state.turn || p.status) return;
     p.undo = JSON.stringify(UNDO_KEYS.reduce((o, k) => (o[k] = p[k] === undefined ? null : p[k], o), {}));
@@ -262,7 +270,7 @@
     // VFPs joués (exception VFP de la transition suivante, 6.1.4) ; pas d'exception après un reversal, un décrochage, une sortie de vrille ou une correction NG
     const noExc = (R.trans && R.trans.e.rv) || R.stall || R.recovered || R.fixNeed || R.spin;
     Object.assign(p, { c: R.endPos.c, r: R.endPos.r, hex2: R.endPos.hex2, head: R.endHead, alt: R.endAlt, speed: R.end, half: R.newHalf, acc: R.rem,
-      pitch: R.endPitch, bank: R.endBank, mcarry: carry, mv: null, moved: state.turn, lastV: noExc ? null : R.vTot, flaps: mv.flaps ? "mvr" : "" });
+      pitch: R.endPitch, bank: R.endBank, mcarry: carry, mv: null, moved: state.turn, lastV: noExc ? null : R.vTot, flaps: mv.flaps || "", gear: mv.gear || "" });
     if (R.destroyed) p.status = "destroyed"; else if (R.crash) p.status = "crashed";
     // ce que le combat doit savoir du mouvement : un point par FP (cap, virage en cours), rythme le plus haut, snap rolls,
     //  slip / skid, ET, NG, arc de fin, rang d'arrivée (le dernier entré dans un hex est décalé en arrière)
