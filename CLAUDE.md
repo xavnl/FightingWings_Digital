@@ -1253,6 +1253,43 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
   par arme reconnue par le parseur (toutes les fiches vues jusqu'ici n'en ont qu'une) ; les décalages verticaux des
   arcs en montée / piqué et les autres points déjà listés « Pas fait » du lot 4 / Vicious Bees restent inchangés.
 
+## Zone de danger du head-on déclenchée par le tir défensif (lot 22 ; src/js/05p-combat.js, 05q-onglet-combat.js,
+13/12/2026)
+
+- Demande de l'utilisateur, après le lot 21 : « Fais la zone de danger du head-on pour tous les bombardiers aussi ».
+  La zone de danger (10.3, lot 9) marchait déjà pour N'IMPORTE QUEL avion, sans restriction de type — mais seulement
+  via une arme FIXE (`fire()`), et la plupart des bombardiers n'ont pas d'arme fixe vers l'avant. Confirmé par une
+  question posée directement à l'utilisateur : il manquait le cas où c'est une arme DÉFENSIVE de face qui déclenche la
+  zone — exactement ce que prévoit la règle 10.5, « Defensive fire may occur during the Movement Phase in response to
+  a head-on attack » (10.3 ne parle QUE des armes fixes : « When A/C with fixed guns fire at each other... »).
+- `defOf()` calcule maintenant `S.headOn` de la même façon que `shotOf()` pour les armes fixes (déflexion finale ≥ 150°
+  ET la cible dans l'arc avant du TIREUR SELON LA CIBLE, `bT = relBearing(target, ps) ≤ 30°` — déjà calculé pour
+  `S.front`/`S.rear`) : CRR (1/3 de la vitesse combinée, `ps`/`target`), distance dedans, LH de détermination
+  (`[90,80,70,50,30]` selon la distance), modificateurs de pilote (recrue +10, green +5, vétéran −5, héros/as −5— même
+  table que pour l'arme fixe). Range 0 toujours interdit en head-on (10.3). Le PILOTE qui jette, et dont la qualité
+  compte, est celui de l'avion qui tire (`ps`, le tireur principal), PAS le mitrailleur (10.3 : « Roll ... for each
+  involved pilot », c'est bien le pilote de l'avion, pas l'homme à la mitrailleuse).
+- `defFire()` fait le jet de détermination AVANT de résoudre le tir (comme `fire()`) : la zone de danger
+  (`state.dz`) est créée que le tir parte ou non ; en cas d'échec, le tir est abandonné (aucune munition dépensée,
+  aucun jet de dégâts) et le texte du Log dit « the pilot aborts the shot ». La collision elle-même (3.3, `endChecks`/
+  `doCheck`) réutilise tel quel le mécanisme déjà existant depuis le lot 9 — aucune modification nécessaire là, une
+  zone créée par un tir défensif est traitée exactement comme une zone créée par un tir fixe.
+- Onglet Combat (05q), panneau « Defensive fire » : les avertissements (`S.warns`, dont le nouveau message CRR/
+  détermination) sont maintenant affichés à côté des erreurs, comme pour le panneau des armes fixes (`cbErrs`) —
+  avant ce lot, seules les erreurs (`S.errs`) y étaient montrées, le joueur n'aurait pas vu venir le jet de
+  détermination avant de cliquer sur « Fire ».
+- Vérifié (13/12/2026, par appel direct de `window.__twd.defOf` / `defFire`, serveur de test port 8825, jamais la
+  partie en cours) : une fiche de bombardier synthétique avec une arme défensive de face (`dgCover: "FN: 09 - 01, 6+
+  to 6-"`, arc auto-dérivé du lot 21) et une cible positionnées pour une déflexion de 180° à portée 6, vitesses
+  combinées 20 (CRR 7, 2 hexes dedans) → `S.headOn: true`, `S.warns` avec le bon texte CRR/détermination (seuil 80,
+  pilote Regular, mod 0) ; `defFire` répété (en effaçant le tir déjà loggé entre chaque essai, sinon « already
+  attacked this turn » bloque la suite comme pour tout tir défensif) : un jet ≤ 80 tire normalement (« fires », Log
+  normal), un jet > 80 avec un pilote Recruit (mod +10) abandonne (« the pilot aborts the shot »), et dans LES DEUX
+  cas une entrée est ajoutée à `state.dz` (vérifié par comptage avant/après) — conforme à « que le tir parte ou non ».
+  `window.__twdErrors` vide dans tous les cas.
+- Pas fait : les autres simplifications déjà actées pour la zone de danger du tir fixe (lot 9 : expiration au tour
+  suivant plutôt que les lignes 3:00/9:00 exactes) s'appliquent pareil ici, sans changement.
+
 ## Partage d'une partie (tools/share.py, 5/12/2026, comme Warbirds Digital)
 
 - `python tools/share.py "scenarios/Vicious Bees/Vicious Bees.json"` (depuis Application\, lance build.py) → `build/partage/<nom du JSON>/` :

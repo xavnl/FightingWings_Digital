@@ -92,7 +92,7 @@
     const chosen = G.filter(x => o.sel[key(x)] && tg && defGunOn(x.p, x.g, tg).ok && !defFireWhy(x.p).length);
     const S = defOf(tg, chosen);
     $("cbDPreview").textContent = S.parts && S.parts.length ? defText(S) : "";
-    $("cbDErrs").innerHTML = (chosen.length ? S.errs : []).map(e => '<p class="warnline">' + esc(e) + "</p>").join("");
+    $("cbDErrs").innerHTML = (chosen.length ? S.errs : []).map(e => '<p class="warnline">' + esc(e) + "</p>").join("") + (chosen.length ? S.warns : []).map(e => '<p class="note warn">' + esc(e) + "</p>").join("");
     $("cbDFire").disabled = !chosen.length || !!S.errs.length;
     const dd = p.defDecl && p.defDecl.turn === state.turn ? p.defDecl : null, ddt = dd && state.planes.find(q => q.id === dd.tgt);
     $("cbDDecl").textContent = dd ? "Cancel defensive fire" : "Declare defensive fire";

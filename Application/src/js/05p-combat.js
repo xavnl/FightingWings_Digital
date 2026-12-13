@@ -698,6 +698,20 @@
     if (S.odds) { let col = S.odds.col; if (S.odds.over) { S.mods.push({ v: -10 * S.odds.over, t: "odds over 10-1" }); S.mod -= 10 * S.odds.over; } S.col = clamp(col, 0, 12); }
     const bT = relBearing(target, ps); S.front = bT !== null && Math.abs(bT) <= 30.01; S.rear = bT !== null && Math.abs(bT) >= 149.99; S.on12 = bT !== null && Math.abs(bT) < 0.01;
     S.crit = crits[0];
+    // tir défensif frontal (10.3, 10.5 : « Defensive fire may occur... in response to a head-on attack ») : même zone de
+    // danger et jet de détermination que le tir aux armes fixes (fire(), ligne ~276), mais déclenché par une arme
+    // DÉFENSIVE de face — utile à un bombardier sans arme fixe vers l'avant. Pilote = celui de l'avion qui tire (ps),
+    // pas le mitrailleur (10.3 : « Roll ... for each involved pilot »).
+    S.headOn = D.fin >= 150 && bT !== null && Math.abs(bT) <= 30.01;
+    if (S.headOn) {
+      if (S.range === 0) S.errs.push("head-on attacks at range 0 are not allowed (10.3)");
+      S.crr = Math.ceil((ps.speed + target.speed) / 3 - 1e-9); S.inside = S.crr + 1 - S.range;
+      if (S.inside >= 1) {
+        S.detNeed = [90, 80, 70, 50, 30][Math.min(5, S.inside) - 1];
+        S.detMods = ({ Recruit: 10, Green: 5, Veteran: -5 }[ps.pq] || 0) + (ps.hero || ps.ace ? -5 : 0);
+        S.warns.push("head-on defensive fire inside the collision risk range (CRR " + S.crr + ", " + S.inside + " hex" + (S.inside > 1 ? "es" : "") + " inside): pilot determination % roll" + modTxt(S.detMods) + " ≤ " + S.detNeed + " to fire; danger zone: collision check if either enters 1 hex / ±300 ft of the other (10.3)");
+      }
+    }
     return S;
   }
   function defText(S) {
@@ -710,7 +724,16 @@
   }
   function defFire(target, gunners) {
     const S = defOf(target, gunners); if (S.errs.length) return null;
-    const ps = S.prime, L = [defText(S)], R = rollLH(ps, "defensive fire % vs " + callsign(target)), fin = R.base + S.mod, hits = hitsAt(fin, S.col);
+    const ps = S.prime, L = [defText(S)];
+    // zone de danger (10.3) : activée dès la déclaration dans le CRR, que le tir parte ou non ; une seule tentative de
+    // collision (endChecks/doCheck) — même mécanisme que fire(), ligne ~487, pour un tir défensif frontal.
+    if (S.detNeed) {
+      const d = dieRoll(100, "head-on pilot determination (defensive fire)", ps), r = d + S.detMods;
+      L.push("Head-on determination: % " + pad2(d) + modTxt(S.detMods) + " = " + r + (r <= S.detNeed ? " ≤ " + S.detNeed + ": fires" : " > " + S.detNeed + ": the pilot aborts the shot"));
+      state.dz = (state.dz || []).concat({ a: ps.id, b: target.id, turn: state.turn, inside: S.inside, pq: ps.pq, hero: !!(ps.hero || ps.ace), gifted: !!ps.gifted });
+      if (r > S.detNeed) { const rec = { turn: state.turn, sh: ps.id, tg: target.id, text: L.join("\n"), range: S.range, def: true, crit: S.crit, aborted: true }; logShot(ps, rec); return rec; }
+    }
+    const R = rollLH(ps, "defensive fire % vs " + callsign(target)), fin = R.base + S.mod, hits = hitsAt(fin, S.col);
     L.push("Roll: " + R.txt + " → base LH " + (R.base > 0 ? "+" : "") + R.base + (S.mod ? " " + (S.mod > 0 ? "+ " : "- ") + Math.abs(S.mod) : "") + " = " + (fin > 0 ? "+" : "") + fin + " → " + (hits ? hits + " hit" + (hits > 1 ? "s" : "") : "miss"));
     S.parts.forEach(x => {
       const p = x.p, g = x.g; p.ammo = Object.assign({}, p.ammo); p.ammo[g.id] = Math.max(0, ammoLeft(p, g) - 1);
