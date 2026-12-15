@@ -29,8 +29,7 @@ README = """Fighting Wings Digital - {name}
 ================================
 
 Open flight-table.html in a web browser (Chrome, Edge or Firefox). No internet connection is needed: the 3D library,
-the map and the counters are inside the page. Keep the ADC folder (data cards in PDF) and the Manuals folder next to
-the page.
+the map and the counters are inside the page. {keep}
 
 The game starts with the {n} aircraft of the scenario:
 {lines}
@@ -68,6 +67,8 @@ def main():
     name = G["scen"]["name"]
     folder = os.path.splitext(os.path.basename(src))[0]
     lib = {a["id"]: a for a in js_const(os.path.join(ROOT, "build", "data", "adc.js"), "ADC_LIB")}
+    for a in G.get("adcLib") or []:                   # fiches gardées dans la partie : pour celles absentes de build/data/adc.js
+        lib.setdefault(a["id"], a)
     adcs = sorted({p["adc"] for p in G["planes"]})
     for a in adcs:
         if a not in lib:
@@ -109,14 +110,20 @@ def main():
 
     for a in adcs:                                    # fiches PDF (ou images) des avions, même chemin que sous ADC/
         dst = os.path.join(out, "ADC", lib[a]["file"])
+        pdf = os.path.join(DOCS, "ADC", lib[a]["file"])
+        if not os.path.exists(pdf):                   # les valeurs restent dans la partie ; seul le PDF manque au dossier
+            print("attention : PDF absent de Documents originaux/ADC : " + lib[a]["file"])
+            continue
         os.makedirs(os.path.dirname(dst), exist_ok=True)
-        shutil.copy(os.path.join(DOCS, "ADC", lib[a]["file"]), dst)
+        shutil.copy(pdf, dst)
     if os.path.isdir(os.path.join(DIST, "Manuals")):
         shutil.copytree(os.path.join(DIST, "Manuals"), os.path.join(out, "Manuals"))
 
     lines = "\n".join("  " + p["name"] + (" (" + p["owner"] + ")" if p.get("owner") else "") for p in G["planes"])
     with open(os.path.join(out, "README.txt"), "w", encoding="utf-8") as f:
-        f.write(README.format(name=name, n=len(G["planes"]), lines=lines))
+        f.write(README.format(name=name, n=len(G["planes"]), lines=lines, keep=(
+            "Keep the ADC folder (data cards in PDF) and the Manuals\nfolder next to the page." if os.path.isdir(os.path.join(out, "ADC"))
+            else "Keep the Manuals folder next to the page.")))
 
     zpath = os.path.join(ROOT, "build", "partage", folder + ".zip")
     with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED) as z:
