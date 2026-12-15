@@ -6,12 +6,30 @@
     const i = a.powerCols.findIndex(t => { const m = /([\d.]+)\s*(?:-\s*([\d.]+)|\+)/.exec(t); return m && speed >= +m[1] - 1e-9 && (!m[2] || speed <= +m[2] + 1e-9); });
     return i >= 0 ? i : speed < 1 ? 0 : -1;
   }
+  // lien vers le PDF d'une fiche (15/12/2026) : 1. PDF choisi par le joueur depuis l'ouverture de la page ; 2. dossier de partage
+  // (TWD_ADC_FILES, la liste des PDF joints, écrite par tools/share.py) ; 3. page ouverte depuis le dossier du projet. Sinon "" (pas de lien mort).
+  const adcPdfKey = f => String(f || "").split(/[\\/]/).pop().toLowerCase();
+  const adcPdfSeen = new Map();   // nom du fichier → { file, url }
+  function adcPdfKeep(file) {
+    const k = adcPdfKey(file.name), old = adcPdfSeen.get(k);
+    if (old && old.url) URL.revokeObjectURL(old.url);
+    adcPdfSeen.set(k, { file, url: "" });
+  }
+  function adcPdfUrl(a) {
+    const k = adcPdfKey(a.file), s = adcPdfSeen.get(k), path = f => f.split("/").map(encodeURIComponent).join("/");
+    if (!k) return "";
+    if (s) return s.url || (s.url = URL.createObjectURL(new Blob([s.file], { type: "application/pdf" })));
+    if (window.TWD_ADC_ROOT) { const f = (window.TWD_ADC_FILES || []).find(x => adcPdfKey(x) === k); return f ? window.TWD_ADC_ROOT + path(f) : ""; }
+    const seg = String(a.file).split(/[\\/]/);
+    return seg.length > 1 && location.protocol === "file:" && /\/Application\/build\/dist\//.test(location.pathname)
+      ? "../../../Documents%20originaux/ADC/" + path(seg.slice(-2).join("/")) : "";
+  }
   const signedInt = v => (v > 0 ? "+" : "") + v;
   function renderAdc() {
     const p = selected, a = adcOf(p), box = $("adcBody");
     $("adcWho").textContent = callsign(p);
     if (!a) { box.innerHTML = '<p class="note">No data card for this aircraft: choose one in the Aircraft tab. Data cards are read from the ADC folder (python tools/extract_adc.py).</p>'; return; }
-    const band = bandOf(p.alt), col = powerCol(a, p.speed);
+    const band = bandOf(p.alt), col = powerCol(a, p.speed), pdfUrl = adcPdfUrl(a);
     const kv = (k, v, t) => '<div' + (t ? ' title="' + esc(t) + '"' : "") + "><dt>" + k + "</dt><dd>" + v + "</dd></div>";
     const td = a.turnDecel || {};
     const perfRows = BANDS.slice().reverse().map(([b]) => {
@@ -29,10 +47,8 @@
       '<section><h2>' + esc(a.name) + ' <small>' + esc(a.country) + " · " + esc(a.entry) + " · " + esc(a.edition) + "</small></h2>" +
       '<dl class="adc"><dt>Type</dt><dd>' + esc(a.type) + "</dd><dt>Engine</dt><dd>" + esc(a.engine) + "</dd><dt>Power</dt><dd>" + esc(a.enginePower || "") +
       "</dd><dt>Crew</dt><dd>" + esc(a.crew) + "</dd><dt>Max speed</dt><dd>" + esc(a.maxSpeed) + "</dd><dt>Max ceiling</dt><dd>" + esc(a.ceiling) + "</dd></dl>" +
-      // fiche lue dans le navigateur (a.pdf, 05v-adc-pdf.js) : pas de dossier connu, lien vers le PDF choisi par le joueur
-      // seulement tant qu'il reste lu dans l'onglet (lien blob de la session) ; sinon, chemin habituel vers les documents.
-      (a.pdf ? '<p class="note" style="margin-top:8px">Read from a PDF you chose (' + esc(a.file || "") + ') — the page reads the card; check it in case of doubt.</p>'
-        : '<p class="note" style="margin-top:8px"><a href="' + (window.TWD_ADC_ROOT || "../../../Documents%20originaux/ADC/") + encodeURI(a.file) + '" target="_blank" rel="noopener">Open the data card (PDF)</a> — the page reads the card; check it in case of doubt.</p>') + "</section>" +
+      '<p class="note" style="margin-top:8px">' + (pdfUrl ? '<a id="adcCardPdf" href="' + esc(pdfUrl) + '" target="_blank" rel="noopener">Open the data card (PDF)</a> — the page reads the card; check it in case of doubt.'
+        : "Read from " + esc(adcPdfKey(a.file) ? String(a.file).split(/[\\/]/).pop() : "a PDF") + " — check it in case of doubt. To open the PDF from here, choose it again above (Read a data card) or with Select ADC folder (Scenario tab).") + "</p>" + "</section>" +
       '<section><h2>Combat data</h2><dl class="kv">' +
       kv("Class", esc(a.cls), "Agility class (3.1.1): H, M, L or F") + kv("Defense factor", a.def + ' <small>size ' + signedInt(a.size) + "</small>") +
       kv("Damage factor", a.dmg ? a.dmg[0] + " / " + a.dmg[1] : "–", "More hits than the first number: severely damaged; more than the second: destroyed (7.4)") +

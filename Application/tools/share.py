@@ -102,6 +102,7 @@ def main():
                 inline["boxes"][a] = json.load(f)
 
     head = ("<script>window.TWD_START = " + json.dumps(G, ensure_ascii=False) + ';\nwindow.TWD_ADC_ROOT = "ADC/";\n'
+            "window.TWD_ADC_FILES = " + json.dumps([lib[a]["file"] for a in adcs if os.path.exists(os.path.join(DOCS, "ADC", lib[a]["file"]))]) + ";\n"
             "window.TWD_INLINE = " + json.dumps(inline) + ";</script>\n")
     with open(os.path.join(DIST, "flight-table.html"), encoding="utf-8") as f:
         page = f.read()

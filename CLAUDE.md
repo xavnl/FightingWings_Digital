@@ -480,9 +480,9 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
   direct ne retrouvait jamais la bonne Minibox, silencieusement remplacée par le pion Vassal à plat) et peut l'assigner tout de
   suite à l'avion sélectionné.
   `adcById`/`adcOf`/`adcOptions` (02b-adc.js) cherchent d'abord dans state.adcLib, puis dans ADC_LIB (bakée) ; les fiches lues
-  sont marquées « (read from PDF) » dans les listes déroulantes et n'ont pas de lien PDF permanent dans l'onglet ADC (le PDF
-  choisi par le joueur n'a pas de dossier connu) — seul le lien de la section de lecture (URL blob) reste valable pendant la
-  session. Une partie gardée garde donc ses fiches lues ; « New game » repart propre (sans elles), comme pour le reste de l'état.
+  sont marquées « (read from PDF) » dans les listes déroulantes ; lien « Open the data card (PDF) » (`adcPdfUrl`, 05b, 15/12/2026) :
+  PDF choisi depuis l'ouverture de la page, sinon PDF joint au dossier de partage (TWD_ADC_FILES, share.py), sinon page ouverte en file://
+  depuis build/dist ; dans les autres cas (port 8822 après rechargement…) un texte dit comment rouvrir le PDF, jamais un lien mort. Une partie gardée garde donc ses fiches lues ; « New game » repart propre (sans elles), comme pour le reste de l'état.
 - Vérifié (11/12/2026, navigateur réel) : lecture d'un PDF via le bouton, aperçu, ajout + assignation à l'avion sélectionné,
   rechargement de la page (la fiche et l'assignation survivent dans la sauvegarde), liste déroulante de l'onglet Aircraft à
   jour ; `window.__twdErrors` vide.

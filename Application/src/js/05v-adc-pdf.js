@@ -35,7 +35,7 @@
     try {
       const rows = await window.FWD_ADC_READER.rowsOfFile(new Uint8Array(await file.arrayBuffer()));
       adcPdfCard = window.FWD_ADC_READER.parseCard(rows);
-      adcPdfCard.file = file.name;
+      adcPdfCard.file = file.name; adcPdfKeep(file); renderAdc();
       $("adcPdfMsg").textContent = "Read " + file.name + ".";
       if (adcPdfBlobUrl) URL.revokeObjectURL(adcPdfBlobUrl);
       // type forcé à "application/pdf" (celui du fichier, selon l'association Windows, peut être vide ou faux : le
