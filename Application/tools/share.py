@@ -73,6 +73,8 @@ def main():
     for a in adcs:
         if a not in lib:
             sys.exit("fiche inconnue : " + a)
+    have = {a["id"] for a in G.get("adcLib") or []}   # la page ne contient aucune fiche (lot 8) : celles qui manquent à la partie y sont ajoutées
+    G["adcLib"] = (G.get("adcLib") or []) + [lib[a] for a in adcs if a not in have]
 
     out = os.path.join(ROOT, "build", "partage", folder)
     if os.path.isdir(out):

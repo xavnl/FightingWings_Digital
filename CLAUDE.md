@@ -1531,6 +1531,8 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
   "ADC/" pour le lien de l'onglet ADC), ADC/<pays>/ = fiches des avions, Manuals/, README.txt (anglais, liste des avions et joueurs),
   et `build/partage/<nom>.zip` à envoyer (Vicious Bees ≈ 3,6 Mo). Prévisualisation : config « partage-vb » (port 8823).
 - Après une correction de la page, relancer share.py pour les dossiers déjà envoyés.
+- Fiches absentes du JSON (Jolly Rogers, plus ancien que le lot 8) : share.py les prend dans build/data/adc.js et les met dans l'adcLib de la
+  page partagée ; le JSON n'est pas modifié. Prévisualisation : config « partage-jr » (port 8828).
 
 ## Scénario TestFW « Over Macho Grande » (15/12/2026)
 

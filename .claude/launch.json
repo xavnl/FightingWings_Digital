@@ -23,6 +23,13 @@
       "autoPort": false
     },
     {
+      "name": "partage-jr",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "8828", "--directory", "Application/build/partage/Jolly Rogers"],
+      "port": 8828,
+      "autoPort": false
+    },
+    {
       "name": "test",
       "runtimeExecutable": "python",
       "runtimeArgs": ["-m", "http.server", "8825", "--directory", "Application/build/dist"],
