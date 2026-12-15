@@ -141,6 +141,9 @@
         hits: Math.max(0, Math.round(+p.hits || 0)), hitsLog: Array.isArray(p.hitsLog) ? p.hitsLog : [],
         ammo: p.ammo && typeof p.ammo === "object" ? p.ammo : {}, gunsOut: Array.isArray(p.gunsOut) ? p.gunsOut.map(String) : [],
         critW: Math.max(0, Math.round(+p.critW || 0)),                   // critiques écrits « nH/mC » dans une ligne collée (absorbNotes)
+        // pilote blessé deux fois : dernier tour où il tient (dis) ; évanouis : dernier tour (glocC), sans oxygène (o2out, depuis o2turn)
+        dis: p.dis && typeof p.dis === "object" ? p.dis : {}, glocC: p.glocC && typeof p.glocC === "object" ? p.glocC : {},
+        o2turn: Math.round(+p.o2turn || 0), o2out: Array.isArray(p.o2out) ? p.o2out.map(Number) : [], killedStep: p.killedStep === "def" ? "def" : "",
         killedTurn: Math.round(+p.killedTurn || 0), mvT: p.mvT && typeof p.mvT === "object" ? p.mvT : null,
         owner: String(p.owner || ""), decl: p.decl && typeof p.decl === "object" ? p.decl : null };   // multijoueur : joueur, tir déclaré (05h)
       q.ctr = p.ctr === "" ? "" : (CTR_BY_ID[p.ctr] ? p.ctr : counterFor(adcLookup(q.adc)) || "");

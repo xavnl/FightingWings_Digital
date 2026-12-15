@@ -383,6 +383,7 @@
     const p = rc.p, old = p.mv, done = p.moved === state.turn;
     if (done) return { done, d: rc.end, diffs: rc.end && lineOf(Object.assign(mergeLine(p, rc.end), { mcarry: p.mcarry })) !== lineOf(p) ? ["already moved: its position will be changed to the one in the report"] : [] };
     p.mv = rc.moves ? planFrom(rc.moves, p) : defaultPlan(p);
+    p.mv.rndPlan = true;                                            // mouvement déjà joué par son joueur : jamais refait au hasard (5.7.1)
     const plan = p.mv, R = simulate(p); p.mv = old;
     const diffs = [], q = Object.assign({}, p, { c: R.endPos && R.endPos.c, r: R.endPos && R.endPos.r, hex2: R.endPos && R.endPos.hex2, head: R.endHead, alt: R.endAlt, speed: R.end, half: R.newHalf, acc: R.rem, pitch: R.endPitch, bank: R.endBank, mcarry: R.carry });
     const played = !!rc.moves && !!R.endPos && R.end !== undefined;
@@ -443,7 +444,7 @@
       Object.assign(p, { mv: null, moved: state.turn, lastV: noExc ? null : R.vTot, flaps: "", gear: "" });
       const cs = parseCarry(p.mcarry), fps = P.samePath ? R.track.filter(q => q.fp) : [];
       p.mvT = { turn: state.turn, seq: state.seq, fps: R.fps, rateMax: R.rateMax, snaps: R.snaps, slip: R.slipKind, et: !!R.et, ng: !!R.ng, fof: cs.turn ? cs.turn.dir : R.lastFaceDir || "",
-        setting: R.setting || "", emer: R.setting === "emer", anyInv: !!R.anyInv || isInv(p.bank), giftedLow: !!R.giftedLow, jink: (R.gUse || []).filter(u => RATES.indexOf(u.rate) >= 2).reduce((t, u) => t + u.n, 0),
+        setting: R.setting || "", emer: R.setting === "emer", pw: P.plan.power, glocRun: 0, anyInv: !!R.anyInv || isInv(p.bank), giftedLow: !!R.giftedLow, jink: (R.gUse || []).filter(u => RATES.indexOf(u.rate) >= 2).reduce((t, u) => t + u.n, 0),
         ooc: !!(R.stall || R.spin || R.comp), pts: fps.length ? fps.map(q => ({ c: q.c, r: q.r, hex2: q.hex2, alt: q.alt, head: q.head, trn: q.trn || "" })) : [Object.assign({}, to, { head: p.head, trn: "" })],
         before: state.planes.filter(q => q !== p && q.moved === state.turn).map(q => q.id) };
       n++;

@@ -22,7 +22,7 @@
         { text: "Defensive fire, return head-on shots allowed." },
         { text: "Strafing, skip bombs, parafrags, CB dispenser drops and torpedo bombing allowed during movement (19 & 21).", empty: "ground attack and torpedo bombing are not handled by the page" },
         { text: "Reactive AAA fire allowed.", empty: "ground anti-aircraft fire is not handled by the page (by hand, if any)" },
-        { text: "Roll for overstress, GLOC and red out checks.", note: "GLOC is only shown as a warning, not enforced" },
+        { text: "Roll for overstress, GLOC and red out checks.", note: "rolled by the page at « Apply end of turn »; an unconscious pilot then flies at random (5.7.1)" },
         { text: "Check for pilot disorientation for cloud or night flying.", empty: "cloud / night disorientation is not handled by the page" }
       ]
     },
@@ -86,7 +86,7 @@
   $("phBar").addEventListener("click", e => {
     if (!e.target.dataset.ph) return;
     if (e.target.dataset.ph === "back") state.phase = nextPh(phStep(), -1);
-    else if (phStep() === PH_ORDER[PH_ORDER.length - 1]) { state.turn++; resetPhStep(); }
+    else if (phStep() === PH_ORDER[PH_ORDER.length - 1]) { advanceTurn(); resetPhStep(); }
     else state.phase = nextPh(phStep(), 1);
     showTab(GROUPS[phStep()].tab);
     const O = e.target.dataset.ph === "next" && state.phase === "M" ? orderOf() : null, up = O && O.list.find(p => p.moved !== state.turn);

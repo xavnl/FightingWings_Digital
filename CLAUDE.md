@@ -69,7 +69,7 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
 
 ## Documents (dans le dossier du projet, jamais modifiés)
 
-- `Exemples de mouvement\FW_Rules_master-385_Final_with_Play_Aids.pdf` (112 p., règles 3e éd. + aides de jeu). Texte lisible
+- `Régles, aides\FW_Rules_master-385_Final_with_Play_Aids.pdf` (112 p., règles 3e éd. + aides de jeu). Texte lisible
   par `pdftotext -layout` (8 400 lignes). `Exemples de mouvement\PBEM move and firing formats.pdf` = le même que pour TW.
 - `Scénarios\Jolly Rogers.pdf` (Whistling Death, rev. 1/27/2026). Positions de départ de l'utilisateur :
   `C:\Users\xhard\Desktop\jolly rogers starting positions.txt` (F4U-1D, 9 Val, 9 Zero, 5 Corsair ; « Moved: » / « UP: » =
@@ -210,8 +210,7 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
   (5.1), même reporté ; ses FPs doivent être « défaits » (autres actions ou roulis en sens inverse, undo) avant un roulis dans l'autre
   sens ; un snap roll ne peut pas être abandonné (7.0). Vérifié : virage reporté puis terminé ou abandonné, roulis reporté terminé,
   abandonné, défait en roulant en sens inverse, snap reporté, slip et skid reportés puis exécutés.
-- Pas fait : hammerhead, flaps, volets de piqué, turn stall (la page refuse le coup illégal), vol au hasard (GLOC : avertissement
-  seulement), +1 bank / slip des avions chargés sous les ailes, MC « continu », HFP de slip perdant 100 ft.
+- Pas fait : hammerhead, flaps, volets de piqué, turn stall (la page refuse le coup illégal), +1 bank / slip des avions chargés sous les ailes, MC « continu », HFP de slip perdant 100 ft.
 - Vérifié le 15/11/2026 (navigateur, JS) : 23 avions sans erreur ; pull HT 2 du F4U #4 (STC → ISTC, RV après le FP 5, decel EZ à 8.0) ;
   NG HT du Zero #6 (IDLE NG1, nez SHD → STD) ; roll vertical L90 ; décrochage, vrille, sortie de vrille du Val ; piqué dangereux et
   compressibilité du F4U à 11.5 ; Apply / Undo.
@@ -1026,7 +1025,7 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
      aussi, contrairement à « Hero, ace or both = −05 » qui ne se cumule pas entre hero et ace).
 - **Délibérément écarté** (hors du champ retenu ci-dessus, documenté plutôt que deviné) :
   - **Vitesse mini de PALIER réduite pour avion fenêtré (5.8, « Minimum Level Speeds »)** : réservé aux avions à fentes
-    (slats), qu'aucune fiche de ce projet ne possède ; `hasSlats()` n'a pas été créé (le seul usage existant de fentes, le
+    (slats) — FAIT au lot 28 (le Bf 109E-3 de TestFW en a) ; à l'époque `hasSlats()` n'a pas été créé (le seul usage existant de fentes, le
     −15 au décrochage/vrille de `stallMods`, ligne 306, reste indépendant et inchangé).
   - **Spin forcé délibérément (4.5, « Deliberate Spins »)** : « Regular, veteran or any gifted pilots may roll to force a
     spin, instead of to avoid one » — une toute NOUVELLE action déclarable (pas seulement un modificateur), ouverte à
@@ -1362,8 +1361,7 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
 - Pas fait (hors de cette demande) : prise de commande par un bombardier/navigateur sans rôle pilote quand PLUS AUCUN pilote
   déclaré ne reste (11.3, jet ≤ 40%) ; qualité de pilote distincte pour le co-pilote (règle 13.2 : « one quality level less
   than the Pilot » à la génération aléatoire, non gérée ici — l'avion garde une seule `p.pq` pour tout l'équipage, comme
-  avant ce lot) ; le bogue DÉJÀ REPÉRÉ en marge du lot 19 (seuil D10 du disabling de pilote, « rules.txt » semble dire
-  ≤6 = tué / >6 = disabled, le code fait l'inverse ≤5 = disabled / ≥6 = tué — pas touché ici, hors de cette demande).
+  avant ce lot). Le « bogue » du seuil D10 (pilote blessé deux fois) noté ici n'en était pas un : ≥ 6 = tué est la règle (lot 28).
 
 ## Prise de commande par un bombardier / navigateur sans pilote (lot 24 ; src/js/05p-combat.js, 03-partie.js, 13/12/2026)
 
@@ -1435,9 +1433,7 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
   régression). Onglet Aircraft réel : champ « Co-pilot quality » affiché et à la bonne valeur pour l'avion à deux pilotes,
   absent pour un avion à un seul pilote (F4U-1D). `window.__twdErrors` vide dans tous les cas.
 - Pas fait (hors de cette demande) : qualité par membre d'équipage au-delà du couple pilote / co-pilote (un 3e pilote
-  théorique, « three pilots », prendrait la qualité du co-pilote, `pilotQty` ne distingue pas au-delà de l'indice 0) ; le
-  bogue déjà repéré en marge du lot 19 (seuil D10 du disabling de pilote) — toujours pas touché, sans rapport avec cette
-  demande.
+  théorique, « three pilots », prendrait la qualité du co-pilote, `pilotQty` ne distingue pas au-delà de l'indice 0).
 
 ## Dégâts de survitesse des volets et du train (lot 26 ; src/js/05d-manoeuvre.js, 05e-onglet-mv.js, 13/12/2026)
 
@@ -1503,6 +1499,29 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
 - Fiches manquantes : 1re ligne du panneau ; « Select ADC folder » (05w) donne maintenant aussi leur fiche, par nom, aux avions DÉJÀ en jeu
   qui n'en ont pas (avant : seulement aux avions créés ensuite).
 - Vérifié (port 8825) : tour PBEM complet (joueur, arbitre, copie sans nom), solo avec un mouvement réel, rechargement, fiches A6M3 / F4U-1D.
+
+## Six points de règles air-air restants (lot 28 ; 05d, 05e, 05g, 05p, 05q, 05r, 03, 05h, 05s, 05t, 15/12/2026)
+
+- Suite d'un audit des règles de vol et de combat air-air (« Oui, corrige les six »).
+- **Becs de bord d'attaque (5.8)** : `hasSlats` (texte de la fiche), `slatLevel`, `lowBenefit`, `stallMin`, `lowExtra`. Virages −0.5 sous la
+  mini sauf vert / recrue non gifted ; palier −0.5 pour vétéran ou gifted, D5 de « wallowing » (`mv.wallow`) sauf vétéran gifted ; +1 decel
+  par 30° ou pas de nez (remplace le forfait du lot 19, aussi pour Gifted), +15 au tir (`R.giftedLow`), sans cumul avec les volets.
+- **Pilote évanoui (5.7, 5.7.1)** : `pilotGone` (vol) / `pilotOutNow` (combat). `randomSim` construit le mouvement avec 3 D10 (`mv.rnd`),
+  réglages verrouillés ; un contrôle par membre d'équipage (`glocC` = dernier tour) ; ni tir, ni largage, ni tailing ; bouge en premier de
+  sa classe. Un mouvement au hasard qui sort de la carte est refusé : décaler les avions (Map › Shift). Texte collé : `mv.rndPlan` (le
+  mouvement écrit est rejoué tel quel).
+- **Pilote blessé deux fois (11.3)** : D10 ≥ 6 tué, sinon valide encore 2 × D10 tours ; `p.dis { indice: dernier tour }`, modificateurs
+  doublés ; échéance dans `advanceTurn()`, SEUL endroit où le tour avance (ne plus écrire `state.turn++`).
+- **Critiques** : manette bloquée (`powerLock`, réglage de `mvT.pw`), câbles (`mv.cab`, impair = TT au plus), gear / flap systems (train
+  qui traîne), synchronisation (D10 ≤ 3 après un tir de nez = hélice perdue), oxygène (`o2turn`, `o2out`, contrôle de fin de tour).
+- **Abattu par le tir défensif (8.3)** : `killedStep = "def"` → plus de tir aux armes fixes ce tour (`canShoot`).
+- **Moteur grippé (11.3)** : `seize` ; plus de puissance, vitesse maxi réduite, hélice en moulinet 2 decel par moteur.
+- `applyLocks` (05h) réactivait les menus Power / Transition / OC verrouillés par `renderMv` : corrigé.
+- Vérifié (port 8825, fiches TestFW) : 21 168 vols au hasard sans erreur ; 60 000 mouvements comparés à la version d'avant (seuls becs et
+  Gifted diffèrent) ; chaque critique, GLOC par les boutons, Undo, oxygène, sauvegarde relue.
+- Pas fait : hélice en drapeau, moteur coupé, vitesse mini avec moteurs dissymétriques, choix du moteur touché (pertes comptées sur un seul),
+  vrille volontaire, décès ultérieur des blessures ; armes de nez d'un monomoteur supposées synchronisées ; un tour entier collé ne lance
+  pas les jets de GLOC.
 
 ## Partage d'une partie (tools/share.py, 5/12/2026, comme Warbirds Digital)
 

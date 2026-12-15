@@ -92,7 +92,7 @@
 
   function refresh() {
     state.planes.forEach(updatePlane); renderPanel(); renderInit(); renderMv(); renderCombat(); renderLog(); renderAdc(); adcPdfRender(); renderDice(); renderWho();
-    drawTrack(currentTab === "mv" && lastR && planOf(selected).lines.length ? lastR.track : null, SIDES[selected.side].color);
+    drawTrack(currentTab === "mv" && lastR && (planOf(selected).lines.length || (lastR.random && !lastR.rndNeed)) ? lastR.track : null, SIDES[selected.side].color);
     drawTrails(); renderMP(); renderMPSetup(); applyLocks(); renderWtd(); save();
   }
   function select(p) { selected = p; refresh(); centerOn(p); }
@@ -188,7 +188,7 @@
 
   // ---- partie : tour, scénarios, export / import / nouvelle partie ----
   $("gmPrev").addEventListener("click", () => { state.turn = Math.max(1, state.turn - 1); resetPhStep(); refresh(); });
-  $("gmNext").addEventListener("click", () => { state.turn++; resetPhStep(); refresh(); });
+  $("gmNext").addEventListener("click", () => { advanceTurn(); resetPhStep(); refresh(); });
   function loadGame(g, msg) {
     const ok = g && cleanGame(clone(g));
     if (!ok) { $("gmMsg").textContent = msg; return false; }

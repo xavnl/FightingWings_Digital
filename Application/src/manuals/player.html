@@ -86,10 +86,12 @@ Initiative modifiers: Recruit −4, Green −2, Veteran, Ace, Hero +1 each, hero
 <p>Each line shows its notation and the hex reached. On the map, the planned path is drawn in dots. Problems are written in red: fix them before going on.
 At the bottom, the page adds up the accel and decel points and shows the <b>End Line</b>: position, speed and carries at the end of the move.</p>
 <h3>Stall, spin, dangerous dive, compressibility</h3>
-<p>When a check is needed, a button appears at the top of the move: stall / spin (% ≥ 60 spins), spin recovery (≤ 50), dangerous dive (≥ 95 destroys), compressibility (≥ 60). The page rolls, with the modifiers shown, and flies the stall or spin move itself. All rolls are kept in <b>Game › Dice rolls</b>.</p>
+<p>When a check is needed, a button appears at the top of the move: stall / spin (% ≥ 60 spins), spin recovery (≤ 50), dangerous dive (≥ 95 destroys), compressibility (≥ 60), jamming control cables (D10: odd = TT rates at most this move), wallowing of a slatted-wing aircraft flown below its minimum speed (D5 decel, 5.8). The page rolls, with the modifiers shown, and flies the stall or spin move itself. All rolls are kept in <b>Game › Dice rolls</b>.</p>
+<p><b>Pilot unconscious</b> (black-out, red-out, no oxygen): click <b class="btn">Random flight (D10)</b>. The page rolls the Random Flight Table (5.7.1) and flies the whole move; he cannot fire, drop stores or tail until he recovers. If the move leaves the map, use Shift in the Map tab first.</p>
+<p><b>Slatted wings</b> (5.8): the page reads them on the data card and allows turns down to 0.5 below the minimum turn speed (not for green pilots and recruits unless gifted), with +1 decel per 30° and +15 to the shots of the turn.</p>
 <h3>Finish</h3>
 <ol>
-  <li>Click <b class="btn">Apply end of turn</b>. If you used ET or NG BT rates (or BT with structural damage), the page rolls the overstress and black-out / red-out checks (5.6, 5.7). <b class="btn">Undo apply</b> goes back if you made a mistake.</li>
+  <li>Click <b class="btn">Apply end of turn</b>. If you used ET or NG BT rates (or BT with structural damage), the page rolls the overstress and black-out / red-out checks (5.6, 5.7), one for each crew member. <b class="btn">Undo apply</b> goes back if you made a mistake.</li>
   <li>If you want, declare your attacks now (next section).</li>
   <li>Click <b class="btn">Done: pass to next aircraft</b> in the bar: the page saves the game file for the next player. Send it.</li>
 </ol>

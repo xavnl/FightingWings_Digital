@@ -7,6 +7,7 @@
     const why = [], mvt = thisMove(p);
     if (!p.bomb) why.push("no stores carried");
     if (p.status) why.push("out of play");
+    else if (pilotOutNow(p)) why.push("pilot unconscious (5.7)");
     if (isInv(p.bank)) why.push("inverted attitude at the end of the move");
     if (mvt && mvt.ng) why.push("negative-G this turn");
     if (parseCarry(p.mcarry).hh && p.moved === state.turn) why.push("hammerhead declared this turn (7.0)");

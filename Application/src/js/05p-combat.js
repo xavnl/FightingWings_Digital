@@ -94,7 +94,9 @@
   const hitsBefore = p => (p.hitsLog || []).filter(x => x.turn < state.turn).reduce((t, x) => t + x.n, 0);
   const severeBefore = p => { const a = adcOf(p); return !!(a && a.dmg && hitsBefore(p) > a.dmg[0]); };
   const thisMove = p => p.mvT && p.mvT.turn === state.turn ? p.mvT : null;
-  const canFire = p => !p.status || p.killedTurn === state.turn;
+  const canFire = p => !p.status || p.killedTurn === state.turn;           // encore une cible, encore là pour les tirs simultanés de son étape
+  //  8.3 : les dégâts d'une étape comptent avant la suivante ; abattu par le tir défensif → plus de tir aux armes fixes ce tour
+  const canShoot = p => canFire(p) && !(p.status && p.killedStep === "def");
   const pad2s = v => (v < 0 ? "-" : "") + pad2(Math.abs(v));
   const modsSumC = L => L.reduce((t, m) => t + m.v, 0);
   const modsTxt = S => S.mods.length ? S.mods.map(m => (m.v > 0 ? "+" : "") + pad2s(m.v) + "(" + m.t + ")").join(", ") + " = " + (S.mod > 0 ? "+" : "") + pad2s(S.mod) : "none";
@@ -142,8 +144,10 @@
     const slip = ov && ov.slip !== undefined ? ov.slip : mvt ? mvt.slip : "";
     M(slip === "slip" ? 15 : slip === "skid" ? 30 : 0, slip);
     M(severeBefore(p) ? 15 : 0, "severely damaged");
-    const mn = perfVal(p, bandOf(p.alt), "min"); M(mn !== null && p.speed < mn ? 15 : 0, "below the adjusted min speed");
-    if (mvt && mvt.giftedLow) M(15, "gifted pilot, turn below the adjusted minimum speed (13.3)");
+    // « at < min. speed or used slats = +15 » : un seul +15 ; becs et volets ensemble : annulé (5.8.1)
+    const mn = perfVal(p, bandOf(p.alt), "min"), low = mn !== null && p.speed < mn && !(flapsBenefit(p) && p.speed >= stallMin(p, bandOf(p.alt)));
+    if (low) M(15, "below the adjusted min speed");
+    else if (mvt && mvt.giftedLow) M(15, (hasSlats(p) ? "slats used" : "gifted pilot") + " below the adjusted minimum speed this turn (5.8, 13.3)");
     const snaps = ov && ov.snaps !== undefined ? +ov.snaps : mvt ? mvt.snaps : 0; M(10 * snaps, snaps + " snap roll" + (snaps > 1 ? "s" : ""));
     M({ Recruit: 30, Green: 15, Veteran: -5 }[p.pq] || 0, p.pq.toLowerCase() + " crew");
     M(p.hero ? -5 : 0, "hero"); M(p.ace ? -10 : 0, "ace"); M(p.crack ? -10 : 0, (p.crack === 2 ? "double " : "") + "crack shot");
@@ -158,6 +162,7 @@
     const ta = adcOf(tg); if (!ta) { S.errs.push("no data card for the target"); return S; }
     const mvt = thisMove(sh), I = initOf(), burst = opt.burst || (opt.lb ? "long" : "normal");
     if (!canFire(sh)) S.errs.push(callsign(sh) + " is out of play");
+    else if (!canShoot(sh)) S.errs.push(callsign(sh) + " was shot down by defensive fire, resolved before the fixed gun attacks (8.3)");
     if (tg.status && tg.killedTurn !== state.turn) S.errs.push(callsign(tg) + " is out of play");
     if (mvt && mvt.et) S.errs.push("ET rate used this turn: no gun fire (5.2)");
     if (mvt && mvt.ooc) S.errs.push("stalled, spinning or in compressibility: no attacks (4.5, 4.7)");
@@ -165,6 +170,7 @@
     if (I.fixed && I.fixed[sh.id]) S.errs.push("started the turn in fixed formation: no fixed gun fire (8.5.1)");
     if (I.unsighted && I.unsighted[tg.id]) S.errs.push(callsign(tg) + " started the turn unsighted: no attack (8.1.2)");
     if (activePilot(sh) === undefined) S.errs.push("pilot out of action");
+    else if (pilotOutNow(sh)) S.errs.push("pilot unconscious: no combat action (5.7)");
     // ---- position : même hex → l'avion arrivé en dernier est reculé d'un hex le long de son cap (8.2, 10.2) ----
     const h0 = rangeHex(sh, tg);
     let from = { c: sh.c, r: sh.r, hex2: sh.hex2 }, to = { c: tg.c, r: tg.r, hex2: tg.hex2 };
@@ -237,7 +243,8 @@
     // ---- modificateurs du LH (Combat Tables page 1 ; un LH plus BAS est meilleur) ----
     const M = (v, t) => { if (v) S.mods.push({ v, t }); };
     universalMods(sh, M, opt);
-    M(sh.wia ? 20 : 0, "pilot wounded");
+    M(wiaMod(sh), "pilot wounded" + (wiaMod(sh) > 20 ? " twice (doubled, 11.3)" : ""));
+    if (syncRisk(sh, use)) S.warns.push("gun synchronization failed: after this shot, D10 ≤ 3 = propeller shot off, engine out (Combat Tables page 2)");
     M(-5 * (ta.size || 0), "target size " + (ta.size > 0 ? "+" : "") + ta.size);
     if (S.odds && S.odds.col >= 3) { const e = S.odds.excess, d = S.ds; M(e >= 2 / 3 * d ? -15 : e >= d / 2 ? -10 : e >= d / 3 ? -5 : 0, "excess firepower " + num(e) + " of " + d); }
     if (S.odds && S.odds.under) M(5 * S.odds.under, "odds under 1-6");
@@ -337,11 +344,35 @@
   //  qualité du pilote à l'indice donné : le pilote principal garde p.pq ; un co-pilote a sa propre qualité (p.pq2, un
   //  niveau de moins que le pilote par défaut, 13.2) — utilisée dès qu'il devient le seul pilote capable de voler (11.3)
   const pilotQty = (p, idx) => idx === 0 ? (PQ.includes(p.pq) ? p.pq : "Regular") : (PQ.includes(p.pq2) ? p.pq2 : PQ[Math.max(0, PQ.indexOf(PQ.includes(p.pq) ? p.pq : "Regular") - 1)]);
+  //  modificateur du pilote aux commandes : blessé +20, doublé après la 2e blessure tant qu'il tient encore (p.dis { indice: dernier tour }, 11.3)
+  const wiaMod = p => { const i = activePilot(p); return i === undefined ? (p.wia ? 20 : 0) : crewSt(p)[i] === "WIA" ? ((p.dis || {})[i] ? 40 : 20) : 0; };
+  //  évanouis (5.7) : outN { indice: nombre de tours }, à partir du tour suivant ; plus aucun pilote conscient → report « GLOCn » dans
+  //  la ligne de position (vol au hasard, 5.7.1), n = le premier pilote qui revient à lui. Renvoie les reports.
+  function knockOut(p, outN, carry) {
+    p.glocC = Object.assign({}, p.glocC);
+    Object.keys(outN).forEach(i => { p.glocC[i] = Math.max(p.glocC[i] || 0, state.turn + outN[i]); });
+    const P = livePilots(p), left = P.filter(i => !(p.o2out || []).includes(i)).map(i => (p.glocC[i] || 0) - state.turn);
+    if (!left.length || left.some(n => n <= 0)) return carry;
+    const cs = parseCarry(carry); cs.gloc = Math.max(cs.gloc || 0, Math.min(...left)); return carryText(cs);
+  }
+  //  synchronisation des armes perdue (monomoteur, armes de nez) : risque à chaque tir
+  const syncRisk = (p, use) => count(p, "Gun synchronization failed") > 0 && engCount(p) === 1 && !dmgOf(p).allOut && use.some(g => /^N/.test(g.id));
+  //  un moteur s'arrête (11.3) : ses pas de puissance ou ses fuites, cause de l'arrêt, ne comptent plus pour les autres moteurs
+  function seize(p, by) {
+    const n = engCount(p); if (count(p, "Engine seizes") >= n) return false;
+    if (n > 1 && by) p.crits = p.crits.filter(c => by === "power" ? c !== "Power loss" : c !== "Coolant leak" && c !== "Oil leak");
+    p.crits = (p.crits || []).concat("Engine seizes");
+    if (n === 1) ((adcOf(p) || {}).guns || []).filter(g => /^N/.test(g.id) && !gunOut(p, g)).forEach(g => { p.gunsOut = (p.gunsOut || []).concat(g.id); });
+    return true;
+  }
+  //  oxygène (11.3) : classe H, le premier coup est sans effet (circuit de secours) ; délai compté à partir de p.o2turn
+  function loseO2(p) { p.crits = (p.crits || []).concat("Oxygen out"); const ok = count(p, "Oxygen out") >= (clsOf(p) === "H" ? 2 : 1); if (ok && !p.o2turn) p.o2turn = state.turn; return ok; }
+  const o2Limit = p => 15 - 5 * Math.max(0, bandIdx(bandOf(p.alt)) - 2);
   const radial = a => /radial/i.test((a && a.enginePower) || "");
   const destroysAt = (p, k) => ["M", "H"].includes(clsOf(p)) ? 3 : 2;            // deux longerons / queues : F, L ; trois : M et plus
   function shotDown(tg, sh, why, L) {
     if (tg.status) return;
-    tg.status = "destroyed"; tg.killedTurn = state.turn; L.push(callsign(tg) + " is shot down (" + why + ")");
+    tg.status = "destroyed"; tg.killedTurn = state.turn; tg.killedStep = ""; L.push(callsign(tg) + " is shot down (" + why + ")");
     if (sh && sh.side !== tg.side) { state.boost = Object.assign({}, state.boost, { [sh.side]: state.turn + 2 }); L.push(SIDES[sh.side].name + " side: +2 to initiative rolls for the next two game turns (8.1)"); }
   }
   // un critique : zone (D10 + mods), puis effet ; ctx = { sh, defl, on12, beam, range, crack, area, dc (double crack), def (tir défensif), frontArc, rearArc }
@@ -367,17 +398,16 @@
       const d = d10("critical effect (engine)"), r = d + m; tg.engHits = prior + 1;
       out("engine D10 " + d + modTxt(m) + " = " + r);
       const leak = () => { const liq = !radial(ta); add(liq ? "Coolant leak" : "Oil leak"); out(liq ? "coolant leak (white smoke)" : "oil leak (white smoke)");
-        if ((liq && has("Coolant leak") + has("Oil leak") >= 2) || (!liq && has("Oil leak") >= 3)) { add("Engine seizes"); out("too many leaks: engine seized"); } };
-      if (r <= 1) { add("Engine seizes"); out("engine seized: no power, synchronized guns lost");
-        if (engines(ta) === 1) ta.guns.filter(g => /^N/.test(g.id) && !gunOut(tg, g)).forEach(g => { tg.gunsOut = (tg.gunsOut || []).concat(g.id); }); }
+        if ((liq && has("Coolant leak") + has("Oil leak") >= 2) || (!liq && has("Oil leak") >= 3)) { if (seize(tg, "leak")) out("too many leaks: engine seized"); } };
+      if (r <= 1) { if (seize(tg)) out("engine seized: no power, windmilling propeller (2 decel per turn), synchronized guns lost"); else out("engine already out: no more effect"); }
       else if (r <= 3) leak();
       else if (r === 4) { add("Minor fire"); out("minor fire breaks out"); }
       else if (r <= 6) { add("Power loss"); out("lose 1 step of power"); }
       else if (r === 7) { const e = d10("engine: odd minor fire, even 2 power steps"); if (e % 2) { add("Minor fire"); out("D10 " + e + ": minor fire"); } else { add("Power loss"); add("Power loss"); out("D10 " + e + ": lose 2 steps of power"); } }
       else if (r === 8) { add("Oil leak"); const e = d10("oil leak: odd oil on canopy, even smoldering oil"); if (e % 2 && engines(ta) === 1) { add("Oil on canopy"); out("oil leak, D10 " + e + ": oil on canopy (no tailing, gunsight useless, −2 initiative)"); } else { add("Smoldering oil"); out("oil leak, D10 " + e + ": smoldering oil"); }
-        if (radial(ta) && has("Oil leak") >= 3) { add("Engine seizes"); out("third oil leak: engine seized"); } }
+        if (radial(ta) && has("Oil leak") >= 3 && seize(tg, "leak")) out("third oil leak: engine seized"); }
       else { const e = d10("engine: odd 1 power step, even no effect"); if (e % 2) { add("Power loss"); out("D10 " + e + ": lose 1 step of power"); } else out("D10 " + e + ": no effect"); }
-      if (has("Power loss") >= 5 && !has("Engine seizes")) { add("Engine seizes"); out("five power steps lost: engine disabled"); }
+      if (has("Power loss") >= 5 && seize(tg, "power")) out("five power steps lost: engine disabled");
       return;
     }
     if (area === "Fuel tanks") {
@@ -421,12 +451,13 @@
       out("equipment D10 " + d);
       if (d === 1) crewHit(tg, "WIA", ctx, L);
       else if (d === 2) { add("Landing gear damaged"); out("landing gear jammed / damaged"); }
-      else if (d === 3) { add("Gear / flap systems hit"); out("gear / flap systems hit (fixed gear damaged)"); }
+      else if (d === 3) { if (!hasGear(tg)) add("Landing gear damaged"); add("Gear / flap systems hit");
+        out("gear / flap systems hit: " + (!hasGear(tg) ? "fixed gear damaged" : gearTrail(tg) ? "landing gear trails down (−1/3 max attainable speed, 1/2 start speed in decel)" : "landing gear already jammed") + (hasFlaps(tg) ? ", flaps jam in place" : "")); }
       else if (d === 4) { add("Gunsight lost"); out("fixed gunsight lost (+40 to its shots)"); }
-      else if (d === 5) { const e = d10("equipment: odd oxygen, even radios"); if (e % 2) { add("Oxygen out"); out("D10 " + e + ": oxygen out"); } else { add("Radio out"); tg.noRadio = true; out("D10 " + e + ": radios and radar lost"); } }
-      else if (d === 6) { if (ta.guns.some(g => /^N/.test(g.id))) { add("Gun synchronization failed"); out("gun synchronization fails: if the nose guns are fired, D10 ≤ 3 = propeller shot off, engine out"); } else crewHit(tg, "WIA", Object.assign({}, ctx, { nonPilot: true }), L); }
+      else if (d === 5) { const e = d10("equipment: odd oxygen, even radios"); if (e % 2) out("D10 " + e + ": oxygen out" + (loseO2(tg) ? "" : " (back-up system: no effect)"));  else { add("Radio out"); tg.noRadio = true; out("D10 " + e + ": radios and radar lost"); } }
+      else if (d === 6) { if (engines(ta) === 1 && ta.guns.some(g => /^N/.test(g.id))) { add("Gun synchronization failed"); out("gun synchronization fails: if the nose guns are fired, D10 ≤ 3 = propeller shot off, engine out"); } else crewHit(tg, "WIA", Object.assign({}, ctx, { nonPilot: true }), L); }
       else if (d === 7) { add("Flight instruments out"); out("flight instruments out"); }
-      else if (d === 8) { const g = ta.guns.find(x => !gunOut(tg, x)); if (g) { tg.gunsOut = (tg.gunsOut || []).concat(g.id); out(g.id + " disabled"); } else { add("Oxygen out"); out("no weapon: oxygen out"); } }
+      else if (d === 8) { const g = ta.guns.find(x => !gunOut(tg, x)); if (g) { tg.gunsOut = (tg.gunsOut || []).concat(g.id); out(g.id + " disabled"); } else out("no weapon: oxygen out" + (loseO2(tg) ? "" : " (back-up system: no effect)")); }
       else if (d === 9) { add("Radio out"); tg.noRadio = true; out("navigation instruments, radios and radar knocked out"); }
       else { add("Exit jammed"); out("one exit / canopy jammed (+30 to bail out)"); }
       return;
@@ -440,7 +471,8 @@
       else if (r === 4) { if (has("Rudder out") || has("Elevators")) tail(); else { add("Rudder out"); out("rudder knocked out: no snap rolls, slips, skids or spin recovery"); } }
       else if (r === 5) { if (has("Rudder out") || has("Elevators")) tail(); else { add("Elevators"); out("elevators hit: TT rates or less"); } }
       else if (r === 6) { add("+1 Bank / Slip"); out("ailerons hit: +1 bank and slip / skid FPs, no snap rolls"); }
-      else if (r === 7) { const e = d10("throttle: odd cruise, even jammed"); add(e % 2 ? "Throttle: cruise max" : "Throttle jammed"); out("D10 " + e + ": " + (e % 2 ? "engine limited to cruise power or less" : "throttle jammed in place")); }
+      else if (r === 7) { const e = d10("throttle: odd cruise, even jammed"), c = e % 2 ? "Throttle: cruise max" : "Throttle jammed", n = engines(ta); add(c); out("D10 " + e + ": " + (e % 2 ? "engine limited to cruise power or less" : "throttle jammed in place") + (n > 1 ? " (one engine)" : ""));
+        for (let k = has(c); k < n; k++) { const f = d10("throttle: odd = another engine too (11.3)"); if (f % 2 === 0) { out("D10 " + f + ": no other engine affected"); break; } add(c); out("D10 " + f + ": another engine, same effect"); } }
       else if (r === 8) { add("Cables jamming"); out("control cables jamming: D10 at the start of each move, odd = TT rates or less"); }
       else if (r === 9) { add("Sluggish controls"); out("controls sluggish: allowed rates reduced by one (EZ always)"); }
       else { const g = ta.guns.find(x => !gunOut(tg, x) && (isDefGun(x) || /^W/.test(x.id))); if (g) { tg.gunsOut = (tg.gunsOut || []).concat(g.id); out(g.id + " disabled"); } else out("no defensive or wing gun: no effect"); }
@@ -454,37 +486,58 @@
   //  toutes les restrictions 13.1 du recrue et le +20 blessé s'appliquent alors via p.pq / p.wia, sans code séparé) ; les
   //  qualités propres au PILOTE d'origine (as, héros, crack shot, gifted) ne s'appliquent plus à lui ; échec = abattu comme
   //  si personne n'avait tenté. Un avion sans bombardier ni navigateur vivant, ou qui a déjà tenté et raté, est abattu direct.
+  function noPilotLeft(tg, sh, why, L) {
+    const names = crewNames(tg), act = activePilot(tg);
+    if (act !== undefined) {
+      const q = pilotQty(tg, act);
+      if (act > 0 && tg.pq !== q) { tg.pq = q; tg.ace = tg.hero = tg.gifted = false; tg.crack = 0; L.push("    " + (names[act] || "co-pilot") + " takes the controls (" + q.toLowerCase() + ", 13.2)"); }
+      return;
+    }
+    if (tg.bnRoll) { shotDown(tg, sh, why, L); return; }
+    const bn = bombNavIdx(tg);
+    if (bn === undefined) { shotDown(tg, sh, why, L); return; }
+    tg.bnRoll = true;
+    const d = dieRoll(100, "bombardier/navigator takes over (11.3)", sh);
+    if (d <= 40) { tg.pq = "Recruit"; tg.wia = true; tg.ace = tg.hero = tg.gifted = false; tg.crack = 0;
+      L.push("    " + (names[bn] || "crew " + (bn + 1)) + " takes over the controls: % " + pad2(d) + " ≤ 40, flies the rest of the game as a WIA recruit pilot (11.3)"); }
+    else { L.push("    no pilot left: % " + pad2(d) + " > 40, " + (names[bn] || "crew " + (bn + 1)) + " fails to take over"); shotDown(tg, sh, why, L); }
+  }
+  // ---- passage au tour suivant (tous les boutons « Next game turn ») : pilotes blessés deux fois au bout de leur délai (11.3),
+  //  retour à la conscience sous la bande ML des hommes privés d'oxygène (1 + D5 tours, 5.7, 11.3) ; texte dans Combat › contrôles ----
+  function advanceTurn() {
+    const L = [];
+    alive().forEach(p => {
+      const C = crewSt(p), N = crewNames(p), D = p.dis || {};
+      Object.keys(D).filter(i => D[i] <= state.turn).forEach(i => {
+        p.dis = Object.assign({}, p.dis); delete p.dis[i];
+        if (C[i] !== "WIA" || p.status) return;
+        C[i] = "OUT"; L.push(callsign(p) + ": " + (N[i] || "pilot") + ", wounded twice, is now disabled (11.3)");
+        noPilotLeft(p, planeById(((p.hitsLog || []).slice(-1)[0] || {}).by) || null, "pilot disabled", L);
+      });
+      if (!p.status && (p.o2out || []).length && bandIdx(bandOf(p.alt)) < 2) {
+        const out = {}; p.o2out.forEach(i => { out[i] = Math.ceil(dieRoll(10, "recovery from oxygen loss, D5 (11.3)", p) / 2); L.push(callsign(p) + ": " + (N[i] || "crewman") + " below the ML band, recovers after " + (1 + out[i]) + " turns (11.3)"); out[i]++; });
+        p.o2out = []; p.mcarry = knockOut(p, out, p.mcarry);
+      }
+    });
+    state.turn++;
+    if (L.length) state.checks = (state.checks || []).concat({ turn: state.turn, key: "turn:" + state.turn, text: L.join("\n") });
+  }
   function crewHit(tg, kind, ctx, L) {
     const C = crewSt(tg), names = crewNames(tg), pilots = pilotIdxs(tg);
     const alive = C.map((s, i) => i).filter(i => C[i] !== "KIA" && !(ctx.nonPilot && pilots.includes(i)));
     if (!alive.length) { L.push("    no living crew member: no effect"); return; }
     const i = alive.length > 1 ? alive[dieRoll(alive.length, "which crew member", ctx.sh) - 1] : alive[0], who = names[i] || "crew " + (i + 1);
     const isPilot = pilots.includes(i);
-    const downIfNoPilot = why => {
-      const act = activePilot(tg);
-      if (act !== undefined) {
-        const q = pilotQty(tg, act);
-        if (act > 0 && tg.pq !== q) { tg.pq = q; tg.ace = tg.hero = tg.gifted = false; tg.crack = 0; L.push("    " + (names[act] || "co-pilot") + " takes the controls (" + q.toLowerCase() + ", 13.2)"); }
-        return;
-      }
-      if (tg.bnRoll) { shotDown(tg, ctx.sh, why, L); return; }
-      const bn = bombNavIdx(tg);
-      if (bn === undefined) { shotDown(tg, ctx.sh, why, L); return; }
-      tg.bnRoll = true;
-      const d = dieRoll(100, "bombardier/navigator takes over (11.3)", ctx.sh);
-      if (d <= 40) { tg.pq = "Recruit"; tg.wia = true; tg.ace = tg.hero = tg.gifted = false; tg.crack = 0;
-        L.push("    " + (names[bn] || "crew " + (bn + 1)) + " takes over the controls: % " + pad2(d) + " ≤ 40, flies the rest of the game as a WIA recruit pilot (11.3)"); }
-      else { L.push("    no pilot left: % " + pad2(d) + " > 40, " + (names[bn] || "crew " + (bn + 1)) + " fails to take over"); shotDown(tg, ctx.sh, why, L); }
-    };
-    if (kind === "KIA" || (!isPilot && C[i]) || (isPilot && C[i] === "OUT")) {
-      C[i] = "KIA"; L.push("    " + who + " killed" + (kind === "WIA" ? " (second wound)" : ""));
+    const downIfNoPilot = why => noPilotLeft(tg, ctx.sh, why, L);
+    if (kind === "KIA" || (!isPilot && C[i]) || (isPilot && (C[i] === "OUT" || (tg.dis || {})[i]))) {
+      C[i] = "KIA"; L.push("    " + who + " killed" + (kind === "WIA" ? " (" + (isPilot ? "third" : "second") + " wound)" : ""));
       if (isPilot) downIfNoPilot("pilot killed");
       return;
     }
     if (isPilot) {
       if (C[i] === "") { C[i] = "WIA"; tg.wia = true; L.push("    " + who + " wounded (+20 to his shots and stall / spin rolls)"); return; }
       const d = dieRoll(10, "disabled pilot", ctx.sh);
-      if (d <= 5) { C[i] = "OUT"; L.push("    " + who + " wounded again and disabled: D10 " + d + " → can fly " + 2 * d + " more combat turns"); downIfNoPilot("pilot disabled"); }
+      if (d <= 5) { tg.dis = Object.assign({}, tg.dis, { [i]: state.turn + 2 * d }); L.push("    " + who + " wounded again: D10 " + d + " → functions " + 2 * d + " more combat turns (until the end of turn " + (state.turn + 2 * d) + "), wound modifiers doubled, then disabled (11.3)"); }
       else { C[i] = "KIA"; L.push("    " + who + " wounded again: D10 " + d + " ≥ 6, killed"); downIfNoPilot("pilot killed"); }
       return;
     }
@@ -536,6 +589,11 @@
       sh.gunsOut = (sh.gunsOut || []).concat(g.id); L.push("Gun jam (roll " + R.txt + "): " + g.id + " jammed (10.1)");
     }
     L.push("Ammo after the shot: " + a.guns.filter(g => !isDefGun(g)).map(g => g.id + " " + num(ammoLeft(sh, g)) + (gunOut(sh, g) ? " (out)" : "")).join(", "));
+    if (syncRisk(sh, S.use)) {
+      const d = dieRoll(10, "gun synchronization failed: propeller shot off ≤ 3", sh);
+      L.push("Gun synchronization failed: D10 " + d + (d <= 3 ? " ≤ 3: " + callsign(sh) + " shoots off its own propeller, engine out" : ": the propeller holds"));
+      if (d <= 3) { seize(sh); sh.crits = sh.crits.concat("Propeller shot off"); }
+    }
     if (hits) applyHits(tg, sh, hits, S.use.map(g => g.crit), { sh, front: S.defl.fin >= 150, rear: S.defl.fin <= 30, on12: S.on12, beam: S.beam, range: S.range, crack: opt.crack, area: opt.area }, L);
     const rec = { turn: state.turn, sh: sh.id, tg: tg.id, text: L.join("\n"), range: S.range, tail: !!opt.tail, ts: S.ts };
     logShot(sh, rec);
@@ -637,9 +695,9 @@
   }
   //  membre d'équipage de l'arme (gunnerIdx) hors de combat ?
   function gunnerOut(p, g) {
-    const C = crewSt(p), i = gunnerIdx(p, g);
-    if (i > 0) return C[i] === "KIA" || C[i] === "OUT" ? crewNames(p)[i] : null;
-    return C.length > 1 && C.slice(1).every(s => s === "KIA" || s === "OUT") ? "gunner" : null;
+    const C = crewSt(p), i = gunnerIdx(p, g), off = k => C[k] === "KIA" || C[k] === "OUT" || asleep(p, k);
+    if (i > 0) return off(i) ? crewNames(p)[i] : null;
+    return C.length > 1 && C.slice(1).every((s, k) => off(k + 1)) ? "gunner" : null;
   }
   const gunnerWia = (p, g) => { const C = crewSt(p), i = gunnerIdx(p, g); return i > 0 ? C[i] === "WIA" : C.slice(1).some(s => s === "WIA"); };
   const firedDef = (p, g) => (state.shots || []).some(s => s.turn === state.turn && s.def && (s.guns || []).includes(p.id + ":" + g.id));
@@ -777,7 +835,9 @@
       if (g.mags && p.ammo[g.id] > 0 && (g.ammo - p.ammo[g.id]) % g.mags[1] === 0) { const d = Math.ceil(dieRoll(10, "reload time D5 (" + g.id + ")", p) / 2); p.reload = Object.assign({}, p.reload, { [g.id]: state.turn + d }); L.push(callsign(p) + " " + g.id + ": drum empty, reloading " + d + " turn" + (d > 1 ? "s" : "") + " (10.6)"); }
     });
     if (R.r !== 100 && R.r >= 98) { const x = S.parts[dieRoll(S.parts.length, "defensive gun jam: which gun", ps) - 1]; x.p.gunsOut = (x.p.gunsOut || []).concat(x.g.id); x.p.jamDef = Object.assign({}, x.p.jamDef, { [x.g.id]: state.turn }); L.push("Gun jam (roll " + R.txt + "): " + callsign(x.p) + " " + x.g.id + " jammed; recharge D10 ≤ 7 at the end of the turn (10.1)"); }
+    const wasUp = !target.status;
     if (hits) applyHits(target, ps, hits, [S.crit], { sh: ps, front: S.front, rear: S.rear, on12: S.on12, beam: false, range: S.range, def: true }, L);
+    if (wasUp && target.status) { target.killedStep = "def"; L.push(callsign(target) + " is out before the fixed gun attacks of this turn (8.3)"); }
     const rec = { turn: state.turn, sh: ps.id, tg: target.id, text: L.join("\n"), range: S.range, def: true, crit: S.crit, guns: S.parts.map(x => x.p.id + ":" + x.g.id) };
     logShot(ps, rec);
     return rec;
@@ -790,6 +850,7 @@
       ["Minor fire", "Major fire", "Fuel fire"].forEach(f => { if (count(p, f) && !(p.fireNew || {})[f + state.turn]) out.push({ kind: "fire", p, f }); });
       const mvt = thisMove(p);
       if ((count(p, "Oil leak") || count(p, "Coolant leak")) && !(mvt && ["cruise", "idle"].includes(mvt.setting))) out.push({ kind: "leak", p, f: "leak" });
+      if (p.o2turn && bandIdx(bandOf(p.alt)) >= 2 && state.turn > p.o2turn + o2Limit(p) && crewSt(p).some((s, i) => flyable(p.crew, i) && !asleep(p, i))) out.push({ kind: "o2", p, f: "oxygen" });
       Object.keys(p.jamDef || {}).forEach(g => { if (p.jamDef[g] === state.turn) out.push({ kind: "recharge", p, f: g }); });
     });
     // empilements (3.2) : même position, même altitude ; limites sûres selon la formation et la classe
@@ -852,7 +913,18 @@
     } else if (c.kind === "leak") {
       const d = dieRoll(10, "extra leakage", p);
       L.push(callsign(p) + " leak check: D10 " + d + (d <= 2 ? " ≤ 2: another leak" : ": no change"));
-      if (d <= 2) { const liq = !radial(adcOf(p)); p.crits.push(liq ? "Coolant leak" : "Oil leak"); if ((liq && count(p, "Coolant leak") + count(p, "Oil leak") >= 2) || (!liq && count(p, "Oil leak") >= 3)) { p.crits.push("Engine seizes"); L.push("  → engine seized"); } }
+      if (d <= 2) { const liq = !radial(adcOf(p)); p.crits.push(liq ? "Coolant leak" : "Oil leak"); if (((liq && count(p, "Coolant leak") + count(p, "Oil leak") >= 2) || (!liq && count(p, "Oil leak") >= 3)) && seize(p, "leak")) L.push("  → engine seized"); }
+    } else if (c.kind === "o2") {
+      // sans oxygène (11.3) : D5 (+1 par bande au-dessus de ML) > D10 → la différence = membres tirés au sort, D10 impair = évanoui
+      const a5 = Math.ceil(dieRoll(10, "oxygen loss, D5", p) / 2), up = bandIdx(bandOf(p.alt)) - 2, d = dieRoll(10, "oxygen loss, D10", p), N = crewNames(p);
+      let n = a5 + up - d;
+      L.push(callsign(p) + " without oxygen: D5 " + a5 + modTxt(up) + " against D10 " + d + (n > 0 ? ": " + n + " crew to test" : ": no effect"));
+      const A = crewSt(p).map((s, i) => i).filter(i => flyable(p.crew, i) && !asleep(p, i));
+      for (; n > 0 && A.length; n--) {
+        const i = A.splice(A.length > 1 ? dieRoll(A.length, "oxygen loss: which crew member", p) - 1 : 0, 1)[0], e = dieRoll(10, "oxygen loss: odd unconscious (" + N[i] + ")", p);
+        L.push("  " + N[i] + ": D10 " + e + (e % 2 ? ", unconscious until the aircraft is below the ML band" : ", holds on"));
+        if (e % 2) p.o2out = (p.o2out || []).concat(i);
+      }
     } else if (c.kind === "recharge") {
       const d = dieRoll(10, "recharge " + c.f, p);
       L.push(callsign(p) + " recharge " + c.f + ": D10 " + d + (d <= 7 ? " ≤ 7: back in action" : ": jammed until landing"));

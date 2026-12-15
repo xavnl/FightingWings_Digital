@@ -44,12 +44,40 @@
   //  manette des gaz (cruise au plus) ; peau déchirée « +1 Decel » ; plus d'un pas de puissance perdu : pas d'urgence (11.3)
   function dmgOf(p) {
     const sev = isSevere(p), pl = count(p, "Power loss"), L = loadOf(p), bs = count(p, "+1 Bank / Slip"), rud = count(p, "Rudder out") > 0;
-    return { sev, L, minAdd: (sev ? 0.5 : 0) + L.min, maxAdd: (sev ? -1 : 0) - 0.5 * pl + L.max,
+    // moteurs (11.3) : engOff = moteurs arrêtés (grippés, ou 5 pas de puissance perdus) ; un moteur arrêté = 5 pas perdus, un moteur
+    //  bloqué en cruise = 2 ; vitesse maxi −0.5 par pas (monomoteur) ou par groupe de « 2 à N » pas (N moteurs)
+    const n = engCount(p), engOff = Math.min(n, Math.max(count(p, "Engine seizes"), pl >= 5 ? 1 : 0)), rest = pl >= 5 ? 0 : pl;
+    const thr = Math.min(n - engOff, count(p, "Throttle: cruise max")), steps = 5 * engOff + rest + (n > 1 ? 2 * thr : 0);
+    const slow = n === 1 ? (engOff ? 0 : rest) : Math.floor(steps / n) + (steps % n >= 2 ? 1 : 0);
+    return { sev, L, n, engOff, thr, allOut: engOff >= n, windmill: Math.max(0, engOff - count(p, "Propeller shot off")),
+      jammed: n > engOff && count(p, "Throttle jammed") >= n - engOff, cables: count(p, "Cables jamming") > 0,
+      minAdd: (sev ? 0.5 : 0) + L.min, maxAdd: (sev ? -1 : 0) - 0.5 * slow + L.max,
       diveAdd: (sev ? -1 : 0) + L.dive - count(p, "Wing spar") - count(p, "Tail structure"),
       bankAdd: bs + (sev ? 1 : 0) + L.bank, slipAdd: bs + (sev ? 1 : 0) + L.bank, decel: count(p, "+1 Decel"),
-      noBT: count(p, "No BTs, ETs") > 0, powerLoss: pl, seized: count(p, "Engine seizes") > 0,
+      noBT: count(p, "No BTs, ETs") > 0, powerLoss: rest, seized: engOff > 0,
       noSnap: bs > 0 || rud, noSlip: rud, rudder: rud, maxRate: count(p, "Elevators") ? 1 : 4, sluggish: count(p, "Sluggish controls") > 0,
-      cruiseOnly: count(p, "Throttle: cruise max") > 0, noEmer: pl > 1 };
+      cruiseOnly: thr > 0 && thr >= n - engOff, noEmer: pl > 1 };
+  }
+  //  dans l'ordre de réception : « Gear / flap systems hit » (Combat Tables page 2) coince les volets et laisse pendre le train
+  //  rentrant (traînée du train sorti, 16.3.1), sauf si un résultat précédent l'avait déjà bloqué
+  const gearTrail = p => { const C = p.crits || [], i = C.indexOf("Gear / flap systems hit"), k = C.indexOf("Landing gear damaged"); return i >= 0 && hasGear(p) && (k < 0 || k > i); };
+  // ---- pilote évanoui (5.7) ou sans oxygène (11.3) : personne ne tient l'avion → vol au hasard (5.7.1), aucune action de combat ----
+  //  par membre d'équipage : p.o2out [indices] (sans oxygène), p.glocC { indice: dernier tour sans lui } (black / red out)
+  const asleep = (p, i) => (p.o2out || []).includes(i) || ((p.glocC || {})[i] || 0) >= state.turn;
+  const livePilots = p => { const C = crewSt(p); return pilotIdxs(p).filter(i => flyable(C, i)); };
+  const pilotGone = p => {
+    if (parseCarry(p.mcarry).gloc > 0) return true;
+    const P = livePilots(p); return P.some(i => (p.o2out || []).includes(i)) && P.every(i => asleep(p, i));
+  };
+  //  pour le combat de ce tour : le report « GLOCn » est déjà compté par le mouvement, p.glocC dit si le tour est encore perdu
+  const pilotOutNow = p => { const P = livePilots(p); return pilotGone(p) || (P.length > 0 && P.every(i => asleep(p, i))); };
+  // puissance imposée (celle du dernier mouvement) : manette bloquée (Combat Tables page 2) ou pilotes hors de combat (5.7.1) ; null = libre
+  function powerLock(p) {
+    const D = dmgOf(p); if (!D.jammed && !pilotGone(p)) return null;
+    if (parseCarry(p.mcarry).idle) return "idle";
+    const m = p.mvT || {}, third = String(fvt(powerMax(p, bandOf(p.alt), p.speed) || 0, 1));
+    const v = m.pw !== undefined && m.pw !== null ? m.pw : ({ idle: "idle", emer: "emer", cruise: third })[m.setting] || "max";
+    return D.cruiseOnly && v !== "idle" && !(+v <= +third) ? third : v;
   }
   // valeur de la fiche à la bande, ajustée de la charge et des dégâts (4.3.1) : mini et virages, maxi, piqué maxi
   const perfRaw = (p, band, k) => { const a = adcOf(p); return a && a.perf[band] ? cellVal(p, a.perf[band][k]) : null; };
@@ -75,10 +103,11 @@
     const x = a.power[band][i];
     let v = emer && x && x.emer !== undefined && !dmgOf(p).noEmer ? x.emer : cellVal(p, x); if (v === null) return null;
     const D = dmgOf(p), n = engCount(p);
-    // multimoteur (4.1) : accel listée PAR MOTEUR ; les pertes de puissance des critiques sont comptées sur un seul moteur
-    const one = D.seized || D.powerLoss >= 5 ? 0 : D.powerLoss ? fvt(v, [3, 2, 1, 0][D.powerLoss - 1]) : v;
-    if (n === 1 && one === 0) return 0;
-    v = v * (n - 1) + one;
+    // multimoteur (4.1) : accel listée PAR MOTEUR ; les pertes de puissance des critiques sont comptées sur un seul moteur ; un moteur
+    //  dont la manette est touchée ne donne que la puissance de cruise (multimoteur ; monomoteur : réglage limité, simulate)
+    if (D.allOut) return 0;
+    const one = D.powerLoss ? fvt(v, [3, 2, 1, 0][D.powerLoss - 1]) : v, run = n - D.engOff, thr = n > 1 ? Math.min(run - 1, D.thr) : 0;
+    v = v * (run - 1 - thr) + one + thr * fvt(v, 1);
     if (D.sev) v = v - fvt(v, 0);
     if (D.L.pw >= 0) v = fvt(v, D.L.pw);
     return v;
@@ -88,7 +117,7 @@
   function maxAttain(p, band, setting) {
     const listed = perfRaw(p, band, "max"); if (listed === null) return null;
     const att = listed + dmgOf(p).maxAdd, cls = (adcOf(p) || {}).cls || "F";
-    let v = setting === "idle" ? fvt(listed, 2) :
+    let v = setting === "idle" || dmgOf(p).allOut ? fvt(listed, 2) :
       setting === "cruise" ? (/^(F|MF)/.test(cls) ? att - (["HI", "VH", "EH", "UH"].includes(band) ? 1 : 1.5) : Math.min(att - 0.5, listed - 1)) : att;
     if (gearActive(p)) v -= fvt(v, 1);   // 16.3.1 : train sorti ou en transit, −1/3 vitesse maxi atteignable
     return v;
@@ -124,15 +153,14 @@
   const flapEffLv = p => Math.min(flapLv(p.flaps || ""), flapLv(flapTarget(p)));
   //  volets endommagés par survitesse (16.3.1, dégâts « Flaps jammed », posés plus bas dans simulate() ou par un critique de
   //  combat, 05p-combat.js) : coincés tels quels, PLUS AUCUN bénéfice (virage ni palier), mais le decel normal reste dû
-  const flapsJammed = p => count(p, "Flaps jammed") > 0;
+  const flapsJammed = p => count(p, "Flaps jammed") + count(p, "Gear / flap systems hit") > 0;
   const flapsBenefit = p => flapEffLv(p) >= 1 && !flapsJammed(p);        // −0.5 vitesse mini de virage (5.8.1 ; mvr OU land)
-  const gearTarget = p => hasGear(p) ? (p.mv && p.mv.gear) || "" : "";
-  const gearActive = p => !!(p.gear === "down" || gearTarget(p) === "down");   // sorti OU en transit (16.3.1)
+  const gearTarget = p => gearTrail(p) ? p.gear || "" : hasGear(p) ? (p.mv && p.mv.gear) || "" : "";
+  const gearActive = p => !!(p.gear === "down" || gearTarget(p) === "down" || gearTrail(p));   // sorti, en transit (16.3.1) ou pendant (critique)
   // plancher propre à une fiche (texte libre, ex. Gladiator Mk.II : « landing setting cannot reduce minimum speed to < 1.0 »)
   const flapMinFloor = p => { const m = /landing setting cannot reduce (?:adjusted )?minimum speed to\s*<\s*(\d+(?:\.\d+)?)/i.exec((adcOf(p) || {}).notes || ""); return m ? +m[1] : null; };
   const noFI = p => /No\s*F\.?\s*I/i.test((adcOf(p) || {}).engine || "");
   const engCount = p => { const m = /^(One|Two|Three|Four|Six)\b/i.exec((adcOf(p) || {}).engine || ""); return m ? ({ one: 1, two: 2, three: 3, four: 4, six: 6 })[m[1].toLowerCase()] : 1; };
-  const crewOf = p => Math.max(1, String((adcOf(p) || {}).crew || "Pilot").split(/,|\band\b/).filter(x => x.trim()).length);
 
   // ---- FATT (6.1, Flight Tables page 4) : cercle des 12 attitudes dans le sens « pull » (nez vers le haut pour le pilote) ----
   //  0 LVL, 1 SHC, 2 STC, 3 VC / (VC), 4 (STC), 5 (SHC), 6 (INV), 7 (SHD), 8 (STD), 9 VD / (VD), 10 STD, 11 SHD ; « ( ) » = inversé.
@@ -228,13 +256,26 @@
     const x = fvt(fps, FRACS[m[1]]); return m[2] === "-" ? dn1(x) : up1(x);
   }
   const rvText = rv => "RV " + rv.when + (rv.f ? " " + rv.f : "");
-  // pilote Gifted (13.3) : HT, BT ou ET sous la vitesse mini (−0.5, avion non fenêtré — aucune fiche de ce projet n'a de
-  //  fentes, 5.8 non implémenté) ; jamais en NG (5.9) ; jamais cumulé avec les volets (max −0.5 au total, 5.8.1)
-  const giftedBenefit = rate => RATES.indexOf(rate) >= 2;
+  // ---- becs de bord d'attaque (« Slatted wings » dans les notes de la fiche, 5.8) et pilote Gifted (13.3) ----
+  //  Vitesse mini des rythmes −0.5, virages et transitions « pull » en G positifs (jamais NG, 5.9) : avec becs, regular et veteran
+  //  en HT+, gifted en TT+ ; sans becs, gifted en HT+. Coût : +1 decel par 30° ou pas de transition, +15 au tir ; les volets
+  //  sortis suffisent seuls (jamais plus de −0.5, ni ce decel ni ce +15, 5.8.1).
+  //  Vitesse de palier : veteran, ou gifted de toute qualité, avec becs → vole jusqu'à 0.5 sous la mini ajustée sans décrocher ;
+  //  +1 au decel EZ par 30° / pas, +15 au tir, D5 decel (« wallowing ») sauf veteran ET gifted ; volets d'atterrissage d'abord.
+  const hasSlats = p => /\bslat/i.test((adcOf(p) || {}).notes || "");
+  const lowBenefit = (p, rate, push) => { const i = RATES.indexOf(rate); return hasSlats(p) ? !push && (p.gifted ? i >= 1 : i >= 2 && (p.pq === "Regular" || p.pq === "Veteran")) : !!p.gifted && i >= 2; };
+  const slatLevel = p => hasSlats(p) && (p.pq === "Veteran" || !!p.gifted) && !(p.flaps === "land" && !flapsJammed(p));
+  const stallMin = (p, band) => { const v = perfVal(p, band, "min"); return v === null ? null : v - (slatLevel(p) ? 0.5 : 0); };
+  // decel en plus par 30° / pas à ce rythme et cette vitesse de départ : 0 ou 1
+  function lowExtra(p, band, rate, s, push) {
+    const v = perfVal(p, band, rate === "EZ" ? "min" : rate); if (v === null || s >= v) return 0;
+    if (rate === "EZ") return slatLevel(p) && !push && s >= stallMin(p, band) && !(p.gifted && flapsBenefit(p)) ? 1 : 0;
+    return !flapsBenefit(p) && lowBenefit(p, rate, push) ? 1 : 0;
+  }
   // vitesse mini d'un rythme (4.4, 5.2) ; NG : celle du rythme au-dessus (sinon le plus haut listé + 1.0, 6.5) ; Free et EZ : toujours
-  function rateMin(p, band, rate, ng) {
+  function rateMin(p, band, rate, ng, push) {
     if (rate === "Free" || (rate === "EZ" && !ng)) return 0;
-    if (!ng) { const v = perfVal(p, band, rate); return v === null ? null : Math.max(0, v - ((flapsBenefit(p) || (p.gifted && giftedBenefit(rate))) ? 0.5 : 0)); }
+    if (!ng) { const v = perfVal(p, band, rate); return v === null ? null : Math.max(0, v - (flapsBenefit(p) || lowBenefit(p, rate, push) ? 0.5 : 0)); }
     const i = RATES.indexOf(rate), up = RATES[i + 1], v = up ? perfVal(p, band, up) : null;
     if (v !== null) return v;
     const hi = RATES.slice(1).reverse().map(r => perfVal(p, band, r)).find(x => x !== null);
@@ -244,7 +285,8 @@
   // rythme le plus haut permis par les dégâts (index de RATES) : profondeur TT ; commandes molles : un de moins que la vitesse permet
   function rateCap(p, band, s) {
     const D = dmgOf(p); let cap = D.maxRate;
-    if (D.sluggish) { let hi = 0; RATES.forEach((r, i) => { const m = i ? perfVal(p, band, r) : 0; if (m !== null && s >= m) hi = i; }); cap = Math.min(cap, Math.max(0, hi - 1)); }
+    if (D.sluggish) { let hi = 0; RATES.forEach((r, i) => { const m = i ? rateMin(p, band, r, false) : 0; if (m !== null && s >= m) hi = i; }); cap = Math.min(cap, Math.max(0, hi - 1)); }
+    if (D.cables && p.mv && p.mv.cab % 2 === 1) cap = Math.min(cap, 1);   // câbles qui coincent : D10 impair au début du mouvement = TT au plus
     return cap;
   }
   function fattOptions(p, s, fps, band) {
@@ -254,12 +296,12 @@
       String(FATT[dir][attKey(sPos, sInv)] || "").split("|").map(x => parseFatt(x)).filter(Boolean).forEach(e => {
         const endPos = dir === "pull" ? (sPos + e.steps) % 12 : (sPos - e.steps + 12) % 12;
         const o = { id: dir + ":" + (e.ng ? "NG" : "") + e.rate + ":" + e.steps, dir, e, endPos, rule: fattRule(e, fps, low), ok: true, why: "" };
-        const m = rateMin(p, band, e.rate, e.ng);
+        const m = rateMin(p, band, e.rate, e.ng, dir === "push");
         if (m === null) { o.ok = false; o.why = (e.ng ? "NG " : "") + e.rate + " rate: none on the data card at this band"; }
         else if (s < m) { o.ok = false; o.why = (e.ng ? "NG " : "") + e.rate + " transition needs speed " + fmt1(m) + " (start speed " + fmt1(s) + ", " + (e.ng ? "6.5" : "6.1") + ")"; }
         else if (e.rate === "ET" && p.pq === "Recruit") { o.ok = false; o.why = "recruits may not use the ET rate (13.1)"; }
         else if ((e.rate === "BT" || e.rate === "ET") && dmgOf(p).noBT) { o.ok = false; o.why = "critical hit « No BTs, ETs »"; }
-        else if (e.rate !== "Free" && RATES.indexOf(e.rate) + (e.ng ? 1 : 0) > rateCap(p, band, s)) { o.ok = false; o.why = (e.ng ? "NG " : "") + e.rate + " rate: not allowed by the damage (elevators: TT at most; sluggish controls: one rate less)"; }
+        else if (e.rate !== "Free" && RATES.indexOf(e.rate) + (e.ng ? 1 : 0) > rateCap(p, band, s)) { o.ok = false; o.why = (e.ng ? "NG " : "") + e.rate + " rate: not allowed by the damage (elevators or jamming cables: TT at most; sluggish controls: one rate less)"; }
         else if (/^(M|H)/.test(cls) && !/^MF/.test(cls) && (invSide(endPos) || endPos === 3 || (endPos === 9 && !/^MD/.test(cls)))) { o.ok = false; o.why = "M and H class: no inverted or vertical attitudes (6.1.4)"; }
         else if (/^MF/.test(cls) && (endPos === 3 || endPos === 9) && !(p.pq === "Veteran" || p.gifted)) { o.ok = false; o.why = "MF class: vertical attitudes need a veteran or gifted pilot (6.1.4, 13.3)"; }
         out.push(o);
@@ -330,14 +372,14 @@
   function stallMods(p, mv, cs, spinning) {
     const M = [], add = (v, t) => { if (v) M.push({ v, t }); }, a = adcOf(p) || {}, multi = engCount(p) > 1;
     if (!spinning && cs.turn) add(5, "turn carry");
-    if (/slat/i.test(a.notes || "")) add(-15, "slatted wings");
+    if (hasSlats(p)) add(-15, "slatted wings");
     if (/contra/i.test(a.notes || "")) add(-15, "contra-rotating props");
     const pw = mv.power === "emer" ? "emer" : mv.power === "idle" ? "idle" : mv.power === "max" || +mv.power > fvt(powerMax(p, bandOf(p.alt), p.speed) || 0, 1) ? "mil" : "cruise";
     if (pw === "mil") add(multi ? 5 : 10, (multi ? "multi" : "single") + "-engine, military power");
     if (pw === "emer") add(multi ? 10 : 15, (multi ? "multi" : "single") + "-engine, emergency power");
     add({ Recruit: 10, Green: 5, Veteran: -10 }[p.pq] || 0, p.pq.toLowerCase() + " pilot");
     if (p.gifted) add(-10, "gifted pilot");
-    if (p.wia) add(20, "pilot wounded");
+    add(wiaMod(p), "pilot wounded" + (wiaMod(p) > 20 ? " twice (doubled, 11.3)" : ""));
     if (spinning && dmgOf(p).rudder) add(30, "rudder knocked out");
     if (isSevere(p)) add(10, "severe damage");
     return M;
@@ -384,6 +426,7 @@
     const ncs = { spin: { n, dir }, notes: cs.notes.slice(), gloc: cs.gloc ? cs.gloc - 1 : 0 };
     Object.assign(R, { endPos: pos, endHead: head, endAlt: alt, endPitch: -3, endBank: side, vChange: -fall, carry: carryText(ncs), powerTxt: "-", transTxt: "Spin, turn " + n + " of spin" });
     if (!cs.spin) R.notes.push("Stall: spin check % " + ooc.d + modTxt(ooc.mod) + " = " + (ooc.d + ooc.mod) + " ≥ 60: spin (4.5); direction D10 " + ooc.dirRoll + " = " + (dir === "L" ? "left (odd)" : "right (even)"));
+    else if (ooc.noPilot) R.notes.push("Pilot unconscious: no spin recovery attempt, still spinning (5.7, 4.5.2)");
     else R.notes.push("Spin recovery: % " + ooc.d + modTxt(ooc.mod) + " = " + (ooc.d + ooc.mod) + " > 50: still spinning (4.5.2)");
     R.lines.push({ h: 0, v: 0, act: "spin", errs: [], txt: "", pos, head, alt,
       note: "Spin " + dir + " " + (30 * ooc.fac) + " (D10 " + ooc.fac + ") to " + HEADINGS[head] + ", fall " + n + "×" + Math.ceil(minL) + " + " + d5 + " (D5) = " + fall + " ft (" + posName(pos) + ")" });
@@ -391,7 +434,65 @@
     return R;
   }
 
+  // ---- vol au hasard (5.7.1, Random Flight Table, Flight Tables page 2) ----
+  //  p.mv.rnd = { att, bank, turn } (un D10 chacun ; turn seulement si l'avion commence banké). La page bâtit le plan : transition EZ
+  //  ou Free d'un pas par rapport au sol, roulis d'un pas au rythme normal, un virage de 30°, VFPs maxi, OC maxi (vers le bas en
+  //  palier) ; un élément impossible est laissé de côté (« if not able, then no change »). Puissance, volets et train : inchangés.
+  function randomSim(p) {
+    const o = planOf(p), lock = powerLock(p), r = o.rnd, cs = parseCarry(p.mcarry);
+    const base = Object.assign(defaultPlan(p), { ooc: o.ooc, dd: o.dd, comp: o.comp, wallow: o.wallow, cab: o.cab, hhRoll: o.hhRoll, hhBank: o.hhBank, rec: o.rec,
+      power: lock === null ? "max" : lock, flaps: p.flaps || "", gear: p.gear || "", rndPlan: true });
+    const run = m => { const q = Object.assign({}, base, m), R = simulate(Object.assign({}, p, { mv: q })); R.mvUsed = q; R.random = true; return R; };
+    const R0 = run({});
+    if (cs.spin || cs.hh || R0.oocNeed || R0.comp || (R0.compNeed && !base.comp)) return R0;   // décrochage, vrille, compressibilité : joués comme d'habitude
+    const others = R0.errs.filter(e => !/^the lines use|FPs, the lines have/.test(e));
+    if (!r) { R0.rndNeed = true; R0.errs = others.concat("pilot unconscious: roll on the Random Flight Table before moving (5.7.1)"); return R0; }
+    const inv = isInv(p.bank), vert = Math.abs(p.pitch) === 3, up = r.att >= 8, down = r.att <= 5, rate = r.att === 4 || r.att === 5 ? "Free" : "EZ";
+    let tr = null;
+    if ((up && p.pitch < 3) || (down && p.pitch > -3)) {
+      const dir = vert ? "pull" : up === inv ? "push" : "pull";
+      tr = (R0.opts || []).find(x => x.ok && x.dir === dir && x.e.rate === rate && x.e.steps === 1) || null;
+    }
+    const snap = !!(cs.roll && cs.roll.snap), rdir = snap ? cs.roll.dir : r.bank <= 3 ? "L" : r.bank >= 8 ? "R" : "";   // un snap roll commencé se finit (7.0)
+    const target = rdir ? norm6(p.bank + (rdir === "L" ? -1 : 1)) : p.bank, side = p.bank < 0 ? "L" : p.bank > 0 && p.bank < 3 ? "R" : "", level = target === 0 || target === 3;
+    const trate = side && !level && r.turn ? (r.turn <= 3 ? "EZ" : r.turn <= 5 ? "TT" : "") : "";
+    const plan = (t, roll, rt) => {
+      const T = t ? t.id : "keep", R1 = run({ trans: T }), n = R1.fps, vHi = R1.rule ? R1.rule.vHi : 0, first = R1.rule && R1.rule.first && R1.rule.first.type === "V" ? R1.rule.first.n : 0;
+      let H = n - vHi, V = vHi; const lines = [], pureV = vert && Math.abs(R1.endPitch) === 3 && !H;
+      const take = (k, L) => { k = Math.min(k, H + V); const h = Math.min(H, k), v = k - h; H -= h; V -= v; if (k) lines.push(Object.assign({ h, v }, L)); };
+      if (first) { V -= first; lines.push({ h: 0, v: first, act: "fly" }); }
+      const left = () => H + V, carr = !first;
+      const nr = roll ? Math.max(1, bankNeed(p, R1.s, rdir) - (snap ? 1 : 0) - (carr && cs.roll && cs.roll.dir === rdir ? cs.roll.fps : 0)) : 0;
+      const E = rt && !pureV ? chartEntry(R1.chartS, rt) : null, same = carr && cs.turn && !cs.turn.ng && cs.turn.rate === rt && cs.turn.dir === side;
+      const nt = E ? Math.max(1, (E.deg ? 1 : E.req[same && cs.turn.second && E.req.length > 1 ? 1 : 0]) - (same ? cs.turn.fps : 0)) : 0;
+      const act = (snap ? "snap" : "roll") + rdir;
+      if (nr && nt && !snap) {                                      // 5.2 : roulis et virage sur les mêmes FPs
+        if (nr >= nt) take(nr, { act, rate: rt, tfac: left() >= nt ? 1 : 0 });
+        else if (left() > nr) take(nt, { act, rate: rt, rn: -nr, tfac: left() >= nt ? 1 : 0 });
+        else take(nr, { act, rate: rt });
+      } else {
+        if (nr) take(nr, Object.assign({ act }, pureV && left() >= nr && !(cs.roll && carr) ? { fac: 2 } : {}));
+        if (nt && left()) take(nt, { act: "turn", rate: rt, fac: left() >= nt ? 1 : 0 });
+      }
+      if (left()) take(left(), { act: "fly" });
+      if (t && t.e.rv) lines.push({ h: 0, v: 0, act: "rv", fac: level ? 6 : 5 });
+      const m = { trans: T, lines }, R2 = run(m);
+      return run(Object.assign(m, { oc: R2.endPitch > 0 ? R2.ocUp : -R2.ocDn }));
+    };
+    const tries = [];
+    [tr, null].forEach(t => [rdir, ""].forEach(b => { if (trate) { tries.push([t, b, trate]); if (trate !== "EZ") tries.push([t, b, "EZ"]); } tries.push([t, b, ""]); }));
+    let R = null, used = null;
+    for (const x of tries) { R = plan(...x); used = x; if (R.errs.every(e => others.includes(e))) break; }
+    const did = [];
+    did.push("attitude D10 " + r.att + " = " + (up ? "raise nose, EZ rate" : down ? "lower nose, " + (rate === "Free" ? "free" : "EZ") + " rate" : "no change") + ((up || down) && !used[0] ? " (not able: no change)" : ""));
+    did.push("bank D10 " + r.bank + " = " + (r.bank <= 3 ? "roll left" : r.bank >= 8 ? "roll right" : "no change") + (snap ? " (the snap roll in progress is finished first, 7.0)" : rdir && !used[1] ? " (not able)" : ""));
+    if (side) did.push("turn D10 " + r.turn + " = " + (r.turn <= 3 ? "EZ" : r.turn <= 5 ? "TT" : "no turn") + (r.turn <= 5 && level ? " (rolling toward LV / IV: no turn)" : trate && !used[2] ? " (not able)" : trate && vert && !R.hTot ? " (pure vertical flight: no turn)" : trate && used[2] !== trate ? " (TT not possible: EZ)" : ""));
+    R.notes.unshift("Pilot unconscious, random flight (5.7.1): " + did.join("; ") + "; max VFPs and OC, power setting unchanged");
+    return R;
+  }
+
   function simulate(p) {
+    if (adcOf(p) && pilotGone(p) && !planOf(p).rndPlan) return randomSim(p);
     const a = adcOf(p), R = { errs: [], warns: [], lines: [], acc: [], dec: [], notes: [], track: [], gUse: [] };
     let mv = planOf(p);
     const err = t => R.errs.push(t), warn = t => R.warns.push(t);
@@ -399,7 +500,9 @@
     const band = bandOf(p.alt), cs = parseCarry(p.mcarry), ooc = mv.ooc || null;
     R.band = band;
     if (!a) err("no data card: choose one in the Aircraft tab");
-    if (cs.gloc) warn("crew incapacitated (black / red out, " + cs.gloc + " turn" + (cs.gloc > 1 ? "s" : "") + " left): random flight, Random Flight Table (5.7.1) — no combat actions");
+    if (a && pilotGone(p)) warn("pilot unconscious (" + (cs.gloc ? "black / red out, " + cs.gloc + " turn" + (cs.gloc > 1 ? "s" : "") + " left" : "no oxygen") + "): random flight (5.7.1), no combat action");
+    const lockPw = a ? powerLock(p) : null;
+    if (lockPw !== null) { mv = Object.assign({}, mv, { power: lockPw }); R.powerLock = lockPw; if (dmgOf(p).jammed) R.notes.push("Throttle jammed in place: same power setting as the last move"); }
     // ---- vrille en cours (4.5.2) : jet de sortie ; sorti → STD ou VD au choix, bank LV, vitesse mini ajustée + 0.5, puis vol normal ----
     if (cs.spin) {
       if (ooc && ooc.kind === "recover") {
@@ -431,7 +534,7 @@
           return R0;
         }
         const m1 = Math.max(0, m0 - 0.5);
-        const p0 = Object.assign({}, p, { speed: m1, acc: 0, half: false, mcarry: carryText({ notes: cs.notes, gloc: cs.gloc }), mv: Object.assign({}, mv) });
+        const p0 = Object.assign({}, p, { speed: m1, acc: 0, half: false, mcarry: carryText({ notes: cs.notes, gloc: cs.gloc }), mv: Object.assign({}, mv, { forceStall: true }) });
         const R0 = simulate(p0);
         R0.notes.unshift("Hammerhead: % " + r.d + modTxt(r.mod) + " = " + (r.d + r.mod) + " > 60: failure — facing and attitude kept, speed " + fmt1(m1) + ", stall / spin procedure (7.0)");
         R0.hammerhead = "failure";
@@ -449,8 +552,9 @@
       return R;
     }
     // ---- A. puissance (4.1, 4.3.1) : Idle, Cruise (0 à 1/3 de la militaire), Military (> 1/3 à toute), Emergency (toute l'urgence) ----
-    const idle = mv.power === "idle";
-    if (dmgOf(p).cruiseOnly && (mv.power === "max" || mv.power === "emer" || (+mv.power > fvt(powerMax(p, bandOf(p.alt), p.speed) || 0, 1)))) err("throttle hit: cruise power or less (Combat Tables page 2)");
+    const allOut = dmgOf(p).allOut, idle = mv.power === "idle" || allOut;   // 11.3 : plus aucun moteur → vitesse maxi et effets de l'idle
+    if (allOut) R.notes.push("No engine running: idle power effects and max attainable speed (11.3)");
+    if (!idle && dmgOf(p).cruiseOnly && (mv.power === "max" || mv.power === "emer" || (+mv.power > fvt(powerMax(p, bandOf(p.alt), p.speed) || 0, 1)))) err("throttle hit: cruise power or less (Combat Tables page 2)");
     if (cs.idle && !idle) err("No F.I. engine: idle power is forced this turn (negative-G effects last turn, 4.3.1)");
     const s = Math.max(0, p.speed - (idle ? 0.5 : 0));        // vitesse de départ pour tout le tour (idle : −0.5 avant de bouger)
     R.s = s;
@@ -471,11 +575,24 @@
     if (above) warn("above the " + (dmgOf(p).L.k || "normal") + " ceiling (" + ceil + " ft): power halved, climb / turn / maneuver decel doubled (6.3)");
     // ---- B. contrôle : décrochage (4.5), piqué dangereux et compressibilité (4.7) ----
     let stall = false, comp = 0;
-    if (minS !== null && s < minS) {
+    const stallS = stallMin(p, band);                          // becs (5.8) : 0.5 sous la mini ajustée sans décrocher
+    if (minS !== null && (s < stallS || mv.forceStall)) {
       R.oocNeed = "stall";
       if (!ooc || !["stall", "spin"].includes(ooc.kind)) err("start speed " + fmt1(s) + " below the adjusted minimum speed " + fmt1(minS) + ": roll the stall / spin check before moving (4.5)");
       else if (ooc.kind === "spin") return spinMove(p, R, ooc, cs);
       else stall = true;
+    }
+    const slatLow = !R.oocNeed && minS !== null && s < minS;
+    if (slatLow) {
+      R.slatLow = true;
+      const free = p.pq === "Veteran" && p.gifted;
+      R.notes.push("Slatted wings: level flight at 0.5 below the adjusted minimum speed, +1 to EZ decel, +15 to shots this turn" + (free ? "" : ", D5 wallowing decel") + " (5.8)");
+      if (!free) { R.wallowNeed = true; if (mv.wallow) addD(mv.wallow, "wa", "wallowing at low speed on the slats, D5 (5.8)"); else err("slats used below the adjusted minimum speed: roll the D5 wallowing decel (5.8)"); }
+    }
+    if (dmgOf(p).cables && !R.oocNeed) {
+      R.cabNeed = true;
+      if (!mv.cab) err("control cables jamming: roll D10 before moving (odd = TT rates or less, Combat Tables page 2)");
+      else R.notes.push("Control cables jamming: D10 " + mv.cab + (mv.cab % 2 ? ", odd: TT rates or less this move" : ", even: no effect this move"));
     }
     if (maxD !== null && s > maxD) {
       R.ddNeed = true; R.ddMods = ddMods(p, s, maxD, cs);
@@ -538,8 +655,9 @@
       // 6.1.4 : vers une attitude moins raide, pas besoin de plus de VFPs qu'au tour précédent
       if (Math.abs(endPitch0) < Math.abs(p.pitch) && p.lastV !== null && p.lastV !== undefined && rule.vLo > p.lastV) { R.notes.push("Transition VFP exception: " + p.lastV + " VFP" + (p.lastV > 1 ? "s" : "") + " last turn (6.1.4)"); rule.vLo = p.lastV; }
       if (e.rate !== "Free") {
-        const r2 = decelRate(e.rate, s), d = turnDecel(p, r2) * e.steps * k2;
-        addD(d, pull ? "pt" : "pu", (e.ng ? "NG " : "") + e.rate + " transition, " + e.steps + " step" + (e.steps > 1 ? "s" : "") + " × " + num(turnDecel(p, r2)) + (r2 !== e.rate ? " (" + r2 + " decel at speed " + fmt1(s) + ", 5.5.1)" : "") + " (4.2, 6.1.4)");
+        const x1 = e.ng ? 0 : lowExtra(p, band, e.rate, s, !pull); if (x1) R.giftedLow = true;
+        const r2 = decelRate(e.rate, s), d = (turnDecel(p, r2) + x1) * e.steps * k2;
+        addD(d, pull ? "pt" : "pu", (e.ng ? "NG " : "") + e.rate + " transition, " + e.steps + " step" + (e.steps > 1 ? "s" : "") + " × " + num(turnDecel(p, r2) + x1) + (x1 ? " (+1 below the minimum speed, 5.8)" : "") + (r2 !== e.rate ? " (" + r2 + " decel at speed " + fmt1(s) + ", 5.5.1)" : "") + " (4.2, 6.1.4)");
         R.transDecel = d;
       }
       R.gUse.push({ rate: e.rate === "Free" ? "EZ" : e.rate, ng: e.ng, n: e.steps });
@@ -565,6 +683,8 @@
     // ---- attitude de départ : decel de montée / accel de piqué de la fiche (4.1, 4.2) ----
     if (p.pitch > 0 && a) addD(a.climbDecel * k2, "ca", "start attitude is a climb: ADC climb decel (4.2)");
     if (p.pitch < 0 && a) addA(a.diveAccel, "da", "start attitude is a dive: ADC dive accel (4.1)");
+    const wm = dmgOf(p).windmill;
+    if (wm) addD(2 * wm, "wm", "engine out: windmilling propeller" + (wm > 1 ? "s, 2 × " + wm : "") + " (11.3)");
     if (+mv.brakes && /dive brakes/i.test((a && a.notes) || "")) addD(clamp(+mv.brakes, 5, 10), "db", "dive brakes (4.2)");
     // ---- configuration (16.3.1) : un seul des deux systèmes par tour ; decel selon le changement de réglage des volets
     //  (manœuvre : 1 ; atterrissage, en gardant ou en sortant : 1 + 1/2 vitesse de départ ; en y entrant : 1) et du train
@@ -590,7 +710,7 @@
       }
     }
     if (gearActive(p)) {
-      const gd = fvt(s, 2); if (gd) addD(gd * k2, "gr", "landing gear down or in transit: 1/2 start speed in decel (16.3.1)");
+      const gd = fvt(s, 2); if (gd) addD(gd * k2, "gr", "landing gear " + (gearTrail(p) ? "trailing (gear / flap systems hit)" : "down or in transit") + ": 1/2 start speed in decel (16.3.1)");
       // ---- survitesse (16.3.1) : train endommagé si la vitesse de départ dépasse la vitesse mini listée + 3.0 (landing
       //  incident, pas modélisé) ; même principe que R.flapsOverspeed ci-dessus, posé en vrai seulement à l'Apply.
       if (!count(p, "Landing gear damaged")) {
@@ -647,8 +767,10 @@
     //  nombre de FPs requis vient de la lecture au TURN_CHART à vitesse −1.0 (chartS), pas de la vitesse réelle du tour.
     const chartPfx = R.chartPfx || "";
     const cap = rateCap(p, band, s);
+    const capped = (r, ngT) => RATES.indexOf(r) + (ngT ? 1 : 0) > cap && !(r === "EZ" && !ngT);
+    const capTxt = r => r + " rate not allowed: flight controls damaged, " + RATES[cap] + " at most this move (Combat Tables page 2)";
     const legalRate = (r, ngT) => {
-      if (RATES.indexOf(r) + (ngT ? 1 : 0) > cap && !(r === "EZ" && !ngT)) return false;
+      if (capped(r, ngT)) return false;
       if (r === "EZ" && !ngT) return true;
       if ((r === "BT" || r === "ET") && dmgOf(p).noBT) return false;
       const m = rateMin(p, band, r, ngT); return m !== null && s >= m && !!chartEntry(chartS, r);
@@ -658,6 +780,8 @@
       R.notes.push("Carried " + turn.rate + " turn: rate not allowed at the new speed, continued at " + lower); turn.rate = lower;
     }
     const sideOf = d => d === "L" ? -1 : 1;
+    const lowX = r => { const x = lowExtra(p, band, r, s, false); if (x) R.giftedLow = true; return x; };   // +1 decel par 30° sous la mini (5.8, 13.3)
+    const lowTxt = r => lowExtra(p, band, r, s, false) ? " +1 below the minimum speed (5.8, 13.3)" : "";
     const bankDir = () => bank < 0 ? "L" : bank > 0 && bank < 3 ? "R" : "";   // 5.1 : IL / LB à gauche, RB / IR à droite, LV / IV : pas de virage
     function abandonTurn(why) {
       if (!turn || (!turn.prog && !turn.paid)) { turn = null; return; }
@@ -698,7 +822,7 @@
       const turning = act === "turn" ? bankDir() : act === "ngturn" ? (bankDir() ? (bankDir() === "L" ? "R" : "L") : "") : "";
       for (let k = 0; k < h; k++) {
         const nx = stepFrom(pos, scr(head));
-        if (!nx) { lerr("off the map"); break; }
+        if (!nx) { lerr("off the map" + (pilotGone(p) ? " (random flight: bring all aircraft back first, Map tab, Shift)" : "")); break; }
         pos = nx; seq.push("H"); R.track.push({ c: pos.c, r: pos.r, hex2: pos.hex2, alt, head, fp: true, trn: turning, b: bank });
       }
       if (v) {
@@ -748,14 +872,15 @@
           if (pureV) lerr("pure vertical flight: no turning, only vertical rolls (5.3)");
           else if (ng) lerr("positive-G turns are not allowed with an NG transition (6.5)");
           else if (L.rate === "ET" && p.pq === "Recruit") lerr("recruits may not use the ET rate (13.1)");
+          else if (capped(L.rate, false)) lerr(capTxt(L.rate));
           else if (!legalRate(L.rate, false)) lerr(L.rate + " rate not allowed at speed " + fmt1(s) + " in band " + band + (L.rate === "EZ" ? "" : " (minimum " + (rateMin(p, band, L.rate, false) === null ? "–" : fmt1(rateMin(p, band, L.rate, false))) + ", 5.2)"));
           else turn = { rate: L.rate, dir: bankDir(), ng: false, prog: 0, paid: false, second: false };
         }
         if (turn && !(sameSideRoll && !snap && !turn.ng && turn.dir === bankDir())) abandonTurn(target === 0 || target === 3 ? "rolling toward " + BANKS[target] : "rolled");
         else if (turn) {
           if (!turn.paid) {                                        // virage déclenché par ce roulis : payer son decel maintenant
-            const dr = decelRate(turn.rate, s), dd = turnDecel(p, dr) * k2, key = turn.rate.toLowerCase();
-            turnTot.pos += chargeTurn(dd, key, turn.rate + " turn, 30°, started by rolling" + (dr !== turn.rate ? " (" + dr + " decel at speed " + fmt1(s) + ", 5.5.1)" : "") + " (4.2, 5.2)");
+            const dr = decelRate(turn.rate, s), dd = (turnDecel(p, dr) + lowX(turn.rate)) * k2, key = turn.rate.toLowerCase();
+            turnTot.pos += chargeTurn(dd, key, turn.rate + " turn, 30°, started by rolling" + (dr !== turn.rate ? " (" + dr + " decel at speed " + fmt1(s) + ", 5.5.1)" : "") + lowTxt(turn.rate) + " (4.2, 5.2)");
             turn.paid = true; posTurns++; R.rateMax = Math.max(R.rateMax, RATES.indexOf(turn.rate));
           }
           turn.prog += n;                                          // 5.2 : roulis entre LB et IL (ou RB et IR) compté pour le virage
@@ -791,7 +916,7 @@
             const vf = Math.max(0, Math.round(+L.fac || 0));
             if (vertical && vf) {
               const maxF = roll.v === 0 ? 1 : roll.h === 0 ? 3 : 2, fdir = endPitch0 > 0 ? (roll.dir === "L" ? "R" : "L") : roll.dir;
-              if (p.pq === "Recruit") lerr("recruits may not do vertical rolls (13.1)");
+              if (p.pq === "Recruit" && !mv.rndPlan) lerr("recruits may not do vertical rolls (13.1)");
               else if (roll.carried) lerr("normal roll carry may not be used for a vertical roll (5.3)");
               else if (vf > maxF) lerr("vertical roll: " + (maxF * 30) + "° at most (" + (maxF === 1 ? "only HFPs" : maxF === 2 ? "HFPs and VFPs" : "only VFPs") + " in the roll, 5.3)");
               else if (intoVertBad && roll.start < halfUp) lerr("transitioned to vertical at Free / EZ rate or with more than one step: no vertical roll FPs in the first half of the move (first " + halfUp + " FPs, 5.3)");
@@ -815,10 +940,10 @@
           //  Maneuver)
           const tfac = Math.max(0, Math.round(+L.tfac || 0));
           if (tfac && E && req !== null && turn.prog >= req) {
-            const maxFac = E.deg ? E.deg / 30 : 1, dr2 = decelRate(turn.rate, s), dd2 = turnDecel(p, dr2) * k2, key2 = turn.rate.toLowerCase();
+            const maxFac = E.deg ? E.deg / 30 : 1, dr2 = decelRate(turn.rate, s), dd2 = (turnDecel(p, dr2) + lowX(turn.rate)) * k2, key2 = turn.rate.toLowerCase();
             if (tfac > maxFac) lerr(E.deg ? "at most " + E.deg + "° per FP at this rate and speed (5.2)" : "one 30° facing per " + req + " FP" + (req > 1 ? "s" : "") + ": put the next one on another line (5.2)");
             else {
-              for (let k = 1; k < tfac; k++) turnTot.pos += chargeTurn(dd2, key2, turn.rate + " turn, extra 30° (4.2)");
+              for (let k = 1; k < tfac; k++) turnTot.pos += chargeTurn(dd2, key2, turn.rate + " turn, extra 30°" + lowTxt(turn.rate) + " (4.2)");
               if (isInv(bank)) invPosFac += tfac;
               face(tfac, dir);
               R.gUse.push({ rate: turn.rate, ng: false, n: tfac });
@@ -844,6 +969,7 @@
         else if (isNG && (p.pq === "Recruit" || p.pq === "Green")) lerr("only regular or veteran pilots may do NG turns (5.9, 13.1)");
         else if (isNG && !/^(F|L|MF)/.test(cls)) lerr("NG turns: F, L or MF class only (5.9)");
         else if (isNG && rate === "ET") lerr("NG turns: up to the BT rate (5.9)");
+        else if (capped(rate, isNG)) lerr(capTxt(rate));
         else if (!legalRate(rate, isNG)) lerr((isNG ? "NG " : "") + rate + " rate not allowed at speed " + fmt1(s) + " in band " + band + (rate === "EZ" && !isNG ? "" : " (minimum " + (rateMin(p, band, rate, isNG) === null ? "–" : fmt1(rateMin(p, band, rate, isNG))) + (isNG ? ", one rate higher for NG" : "") + ", 5.2)"));
         else if (p.pq === "Recruit" && rate === "ET") lerr("recruits may not use the ET rate (13.1)");
         else {
@@ -870,8 +996,8 @@
             if (tiffLeft > 0) { tiffLeft--; freeDone = true; tiffUsedThisLine = true; return 0; }
             addD(amt, key2, msg); return amt;
           };
-          const E = chartEntry(chartS, rate), dr = decelRate(rate, s), dd = turnDecel(p, dr) * k2, key = (isNG ? "n" : "") + rate.toLowerCase();
-          const dtxt = (isNG ? "NG " : "") + rate + " turn" + (dr !== rate ? " (" + dr + " decel at speed " + fmt1(s) + ", 5.5.1)" : "");
+          const E = chartEntry(chartS, rate), dr = decelRate(rate, s), dd = (turnDecel(p, dr) + (isNG ? 0 : lowX(rate))) * k2, key = (isNG ? "n" : "") + rate.toLowerCase();
+          const dtxt = (isNG ? "NG " : "") + rate + " turn" + (dr !== rate ? " (" + dr + " decel at speed " + fmt1(s) + ", 5.5.1)" : "") + (isNG ? "" : lowTxt(rate));
           if (!turn.paid) { turnTot[isNG ? "ng" : "pos"] += chargeTurn(dd, key, dtxt + ", 30° (4.2)"); turn.paid = true; }
           turn.prog += n;
           const req = E.deg ? 1 : E.req[turn.second && E.req.length > 1 ? 1 : 0];
@@ -1082,12 +1208,10 @@
     if (R.glocN) R.notes.push((R.redOut ? "Red-out" : "Black-out") + " check for each crewman at « Apply » (% ≥ 95, 5.7)");
     if (R.et) R.notes.push("ET rate used: no gun fire or stores release this turn (5.2)");
     if (ngEff && (ng || ngTurns)) R.notes.push("NG rates used: no tracking shots, long bursts or defensive fire; fixed guns +30 (5.9, 6.5)");
-    // pilote Gifted (13.3) : un virage/transition HT+ a eu besoin de la vitesse mini réduite (−0.5) pour être légal — pas en
-    //  NG (5.9), annulé si les volets y suffisaient déjà (5.8.1, jamais cumulés) ; coûte +15 au tir (10.5, universalMods) et,
-    //  simplification délibérée (comme le +1/tour forfaitaire des volets, 5.8.1), +1 decel forfaitaire pour tout le tour
-    //  plutôt que le +1 par 30° exact de la règle (rarissime en pratique, aucune fiche de ce projet n'ayant de fentes)
-    R.giftedLow = !!(p.gifted && !flapsBenefit(p) && R.gUse.some(u => !u.ng && giftedBenefit(u.rate) && perfVal(p, band, u.rate) !== null && s < perfVal(p, band, u.rate)));
-    if (R.giftedLow) { addD(1 * k2, "gl", "gifted pilot, turn rate below the adjusted minimum speed (13.3)"); R.notes.push("Gifted pilot flew a turn below the adjusted minimum speed: +15 shot modifier this turn (13.3)"); }
+    // becs (5.8) ou pilote Gifted (13.3) : vitesse réduite utilisée (palier, virage, transition) → +15 au tir ce tour (universalMods) ;
+    //  un virage reporté du tour précédent (decel déjà payé) compte aussi ; annulé par les volets (lowExtra, 5.8.1)
+    R.giftedLow = !!(R.giftedLow || (slatLow && !flapsBenefit(p)) || R.gUse.some(u => !u.ng && u.rate !== "EZ" && lowExtra(p, band, u.rate, s, false)));
+    if (R.giftedLow && !slatLow) R.notes.push((hasSlats(p) ? "Slats" : "Gifted pilot") + " used below the adjusted minimum turn speed: +15 to shots this turn (5.8, 13.3)");
     // ---- M. transition : crédit de decel (6.1.4) — la moitié du pull (push) compte pour les virages positifs (NG) ----
     if (R.transDecel && (pull ? turnTot.pos : turnTot.ng)) {
       const cr = Math.min(fvt(R.transDecel, 2), pull ? turnTot.pos : turnTot.ng);
@@ -1134,7 +1258,7 @@
   // Formule au format « PBEM move and firing formats » : (0.0p+0.0d+0.0c+0.0da)-(0.0cl+0.0c+0.0os+0.0tr-0.0TrCr)= 0.0-0.0= 0.0
   //  puis « 0.0 speed 0.0 carry ». Abréviations du PDF : accel p, d, c, da ; decel c, tr, ca, cl, m (inversé et divers), t (virages),
   //  mv (manœuvres : slip, skid, snap), os (overspeed) ; le crédit de transition (6.1.4) est retranché des decels (« -TrCr »).
-  const PBEM_KEY = k => /^n?(ez|tt|ht|bt|et)$/.test(k) ? "t" : ({ pt: "tr", pu: "tr", iovs: "os", ss: "mv", sk: "mv", st: "mv", sn: "mv", inv: "m", db: "m", dm: "m", tc: "TrCr" })[k] || k;
+  const PBEM_KEY = k => /^n?(ez|tt|ht|bt|et)$/.test(k) ? "t" : ({ pt: "tr", pu: "tr", iovs: "os", ss: "mv", sk: "mv", st: "mv", sn: "mv", wm: "m", wa: "m", inv: "m", db: "m", dm: "m", tc: "TrCr" })[k] || k;
   const PBEM_ACC = ["p", "d", "c", "da"], PBEM_DEC = ["cl", "c", "os", "tr", "ca", "t", "mv", "m"];
   function formula(R) {
     const group = (L, order) => {

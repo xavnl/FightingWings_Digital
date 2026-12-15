@@ -157,7 +157,7 @@
     if (k === "cpo") { mpAdvance("CPO"); sendGame("players"); }
     if (k === "cbres") { mpMsg = resolveDeclared().join("\n"); if (M.step === "CPO") mpAdvance("END"); showTab("cb"); $("cbResult").textContent = mpMsg; }
     if (k === "cbtab") showTab("cb");
-    if (k === "next") { state.turn++; state.planes.forEach(q => { q.undo = null; }); mpAdvance("DEC"); sendGame("players"); }
+    if (k === "next") { advanceTurn(); state.planes.forEach(q => { q.undo = null; }); mpAdvance("DEC"); sendGame("players"); }
     if (k === "import") $("gmFile").click();
     refresh();
   });
@@ -194,7 +194,8 @@
     // mouvement : à l'étape MPH, seulement l'avion dont c'est le tour (le joueur qui le pilote, ou l'arbitre)
     const canMove = !mpOn() || (isRef() ? true : (M.step === "MPH" && mover === p && mine));
     $("pfApply").disabled = $("pfApply").disabled || !canMove;
-    $("tab-mv").querySelectorAll("#mvLines input, #mvLines select, #mvLines button, .mvtop select, #mvAdd, #mvClear, #mvOoc button").forEach(el => { el.disabled = !canMove; });
+    $("tab-mv").querySelectorAll("#mvLines input, #mvLines select, #mvLines button, #mvAdd, #mvClear, #mvOoc button").forEach(el => { el.disabled = !canMove; });
+    if (!canMove) $("tab-mv").querySelectorAll(".mvtop select").forEach(el => { el.disabled = true; });   // sinon : réglé par renderMv (vol au hasard, décrochage, manette bloquée)
     // combat : un joueur DÉCLARE le tir de ses avions (pendant son mouvement ou à l'étape CPO) ; l'arbitre tire
     const canDecl = mpOn() && mine && (isRef() || (M.step === "MPH" && mover === p) || M.step === "CPO");
     $("cbDeclare").hidden = !mpOn(); $("cbDeclare").disabled = !canDecl || !!$("cbFire").dataset.bad;

@@ -2,7 +2,7 @@
   const cbOpt = {};                                             // réglages du tir en préparation, par tireur (non gardés)
   const optOf = p => (cbOpt[p.id] = cbOpt[p.id] || {});
   const dfOpt = {};                                             // tir défensif en préparation, par avion
-  const crewTxt = p => { const C = crewSt(p), N = crewNames(p); return C.map((s, i) => s ? (N[i] || "crew " + (i + 1)) + " " + s : "").filter(Boolean).join(", "); };
+  const crewTxt = p => { const C = crewSt(p), N = crewNames(p); return C.map((s, i) => { const z = flyable(C, i) && asleep(p, i) ? "unconscious" : "", w = (p.dis || {})[i] ? "(disabled after turn " + p.dis[i] + ")" : ""; return s || z ? [N[i] || "crew " + (i + 1), s, w, z].filter(Boolean).join(" ") : ""; }).filter(Boolean).join(", "); };
   // contrôles de fin de tour : déjà jetés ce tour ? encore à jeter (aussi pour « What to do now? », 05x)
   const checkDone = c => (state.checks || []).some(x => x.turn === state.turn && x.key === c.kind + ":" + c.p.id + ":" + (c.f || c.why));
   const pendingChecks = () => endChecks().filter(c => !checkDone(c));
@@ -58,7 +58,7 @@
     const todo = C.map((c, i) => {
       if (checkDone(c)) return "";
       const what = c.kind === "fire" ? c.f.toLowerCase() + " — D10 fire progress (Combat Tables page 2)" : c.kind === "leak" ? "oil / coolant leak — D10 ≤ 2: another leak" :
-        c.kind === "recharge" ? c.f + " jammed — recharge D10 ≤ 7" : "collision check (" + c.why + ") — % ≥ 85 (3.3)";
+        c.kind === "o2" ? "no oxygen, " + bandOf(c.p.alt) + " band — D5 against D10, crew unconscious (11.3)" : c.kind === "recharge" ? c.f + " jammed — recharge D10 ≤ 7" : "collision check (" + c.why + ") — % ≥ 85 (3.3)";
       return '<p class="note">' + esc(callsign(c.p)) + ": " + esc(what) + ' <button type="button" class="mini" data-chk="' + i + '">Roll</button></p>';
     }).join("");
     $("cbChecks").innerHTML = (todo || '<p class="note">Nothing (more) to check now.</p>') + done.map(d => '<pre class="lines">' + esc(d.text) + "</pre>").join("");
