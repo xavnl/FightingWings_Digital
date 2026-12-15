@@ -1513,6 +1513,21 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
   et `build/partage/<nom>.zip` à envoyer (Vicious Bees ≈ 3,6 Mo). Prévisualisation : config « partage-vb » (port 8823).
 - Après une correction de la page, relancer share.py pour les dossiers déjà envoyés.
 
+## Scénario TestFW « Over Macho Grande » (15/12/2026)
+
+- `scenarios/TestFW/TestFW.json` : départ neutre donné par l'utilisateur (il remplace la position du tour 4 lue d'abord dans la
+  sauvegarde Vassal `Bureau\Vassal2\FW\Training\FW_OverMachoGrande003_2025_07_23_T04.vsav`) : tour 1, 10 000 ft, vitesse 5.0, LV, LVL ;
+  2 Hawk 75A-3 bleus (Xavier, 3521 et 3421, E) / 2 Bf 109E-3 (late) rouges (Kent, 3032 et 2932, W). Partage : `tools/share.py`,
+  prévisualisation « partage-testfw » (port 8827).
+- Lire une .vsav : zip ; `savedGame` = « !VCSK » + clé (2 chiffres hexa) + octets hexa à combiner (XOR) avec la clé ; commandes
+  séparées par ESC ; pour chaque pion, traits et états séparés par des tabulations, dans le même ordre (PROP;Altitude, acdc,
+  Speed en dixièmes ; Bank 1-6 = LV RB IR IV IL LB ; AttitudeText 1-7 = LVL SHC STC VTC VTD STD SHD ; DirectionValue 1-12 = W, NW,
+  NNW…). Cette carte (« Sky North is Up ») : colonne = 24 + (3205 − y) / 129.33, rangée = 26 + (x − 3806) / 149.33 (− 0.5 si
+  colonne impaire). Recoupé avec les feuilles Excel (Hawk #1 : 3325, S ; son DirectionValue disait NW, à tort).
+- Fiche Bf 109E-3 (late) = page 4 de `ADC\GE\FW_ADC_set_3_Early_Bf_109E.pdf` (extract_adc.py ne lit que la page 1) : lue par script
+  ponctuel, gardée dans l'adcLib du JSON ; Minibox `build/boxes/bf-109e-3-emil-late.json` faite de même, dessus = pion bf109etop
+  sans son texte imprimé (relancer extract_boxes.py ne saurait pas la refaire).
+
 ## Repris tel quel de Tiger Wings
 
 Structure de la page, sauvegarde, Log, dés, carte 3D, Minibox (tout adapté au fil des lots).

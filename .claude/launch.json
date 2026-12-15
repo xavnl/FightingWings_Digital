@@ -16,6 +16,13 @@
       "autoPort": false
     },
     {
+      "name": "partage-testfw",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "8827", "--directory", "Application/build/partage/TestFW"],
+      "port": 8827,
+      "autoPort": false
+    },
+    {
       "name": "test",
       "runtimeExecutable": "python",
       "runtimeArgs": ["-m", "http.server", "8825", "--directory", "Application/build/dist"],
