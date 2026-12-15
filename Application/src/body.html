@@ -39,7 +39,7 @@
 
   <aside class="panel">
     <header>
-      <p class="eyebrow">Fighting Wings ·<span id="turnName"></span> <button type="button" class="rulebtn" id="readableBtn" title="Larger, more widely spaced text with clearer digits (kept in this browser)">Readable text: off</button></p>
+      <p class="eyebrow">Fighting Wings ·<span id="turnName"></span> <button type="button" class="rulebtn wtdbtn" id="wtdBtn" aria-expanded="false" aria-controls="wtdPanel">What to do now?</button> <button type="button" class="rulebtn" id="readableBtn" title="Larger, more widely spaced text with clearer digits (kept in this browser)">Readable text: off</button></p>
       <h1>Flight Table</h1>
     </header>
 
@@ -62,6 +62,8 @@
     <div class="phbar" id="phBar"></div>
     <!-- barre multijoueur (PBEM) : étape du tour, qui joue, boutons de l'étape -->
     <div class="mpbar" id="mpBar" hidden></div>
+    <!-- « What to do now? » : actions de cette copie pour l'étape en cours, voir 05x-quoi-faire.js -->
+    <div class="wtdpanel" id="wtdPanel" hidden></div>
     <input type="file" id="mpOrdersFile" accept=".json,application/json" multiple hidden>
     <!-- sélection de l'avion, visible dans les onglets de consultation et la carte -->
     <div class="acbar" role="group" aria-label="Selected aircraft">
@@ -356,7 +358,7 @@
         <p class="note">Choose the folder of Aircraft Data Card PDFs you own (its subfolders are read too, e.g. one per country): the
           page reads every PDF in it itself, the same way it reads one data card in the ADC tab — nothing is sent anywhere, nothing
           is kept once you reload. When you create aircraft below, any whose type matches one of these PDFs by name gets that data
-          card (and, if a Vassal counter or Minibox already in the page matches it by name, that 3D model too) — it is only matched
+          card, and so does any aircraft already in play without one (and, if a Vassal counter or Minibox already in the page matches it by name, that 3D model too) — it is only matched
           by name, so check it, like the Side below.</p>
         </details>
         <div class="actions">

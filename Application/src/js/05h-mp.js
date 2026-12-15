@@ -15,7 +15,7 @@
   const ORD_NAME = { DEC: "declarations", CPO: "combat orders" };
   function mpOf() {                                       // complète l'objet EN PLACE (toujours la même référence)
     if (!state.mp) state.mp = {};
-    const d = { on: false, players: [], referee: "", gid: "g" + Date.now(), step: "DEC", got: {}, order: [], idx: 0, sent: "" };
+    const d = { on: false, players: [], referee: "", gid: "g" + Date.now(), step: "DEC", got: {}, order: [], idx: 0, sent: "", fileSent: "" };
     Object.keys(d).forEach(k => { if (state.mp[k] === undefined) state.mp[k] = d[k]; });
     return state.mp;
   }
@@ -34,6 +34,7 @@
   function sendGame(to) {
     download(Object.assign({ app: "Fighting Wings Digital", exported: new Date().toISOString() }, gameData()),
       scenName() + " - GT" + state.turn + " - " + mpOf().step + " - to " + (to || "players") + ".json");
+    mpOf().fileSent = state.turn + "|" + mpOf().step;             // « What to do now? » (05x) : fichier de l'étape envoyé
     $("gmMsg").textContent = "Game file saved to your downloads: send it" + (to ? " to " + to : "") + ".";
   }
   // ---- ordres d'un joueur (ses avions seulement) : déclarations d'initiative ou tirs déclarés ----
@@ -102,29 +103,34 @@
     return msgs.length ? msgs : ["No declared attack to resolve."];
   }
 
+  // joueurs (sauf l'arbitre) dont les ordres de l'étape manquent encore
+  const waitingFor = () => { const M = mpOf(); return players().filter(n => n !== M.referee && !M.got[n] && state.planes.some(p => p.owner === n && !p.status)); };
+
   // ---- barre multijoueur (sous les onglets) ----
   function renderMP() {
     const bar = $("mpBar"), M = mpOf();
     bar.hidden = !M.on;
     if (!M.on) return;
     const me = meName(), ref = isRef(), step = M.step, mover = curMover();
-    let h = '<div class="mpline"><b>GT ' + state.turn + " · " + STEPS[step] + "</b> · this copy: " + (me ? esc(me) + (ref ? " (referee)" : "") : '<span class="warn">choose who plays this copy (Game tab)</span>') + "</div>";
+    let h = sopStrip(MP_PHASE[step] || "I") + '<div class="mpline"><b>GT ' + state.turn + " · " + STEPS[step] + "</b> · this copy: " + (me ? esc(me) + (ref ? " (referee)" : "") +
+      (players().includes(me) ? "" : ' <span class="warn">— not a player of this game (' + players().map(esc).join(", ") + "): choose who plays this copy (Game tab)</span>") : '<span class="warn">choose who plays this copy (Game tab)</span>') + "</div>";
     const btn = (id, t) => '<button type="button" data-mp="' + id + '">' + t + "</button>";
-    const wait = players().filter(n => n !== M.referee && !M.got[n] && state.planes.some(p => p.owner === n && !p.status));
+    const wait = waitingFor();
     const acts = [];
     if (step === "DEC" || step === "CPO") {
       const what = step === "DEC" ? "declare tailing and formations for your aircraft (Initiative tab)" : "declare, change or cancel the attacks of your aircraft (Combat tab: fixed guns, defensive fire, jettison)";
       h += '<div class="mpline">' + (ref ? "Orders received from: " + (Object.keys(M.got).map(esc).join(", ") || "nobody yet") + (wait.length ? ' · <span class="warn">waiting for ' + wait.map(esc).join(", ") + "</span>" : "") :
         what[0].toUpperCase() + what.slice(1) + ", then send your orders to the referee." + (M.sent === step + state.turn ? ' <span class="ok">Orders sent.</span>' : "")) + "</div>";
       if (ref) acts.push(btn("orders", "Import orders…"), step === "DEC" ? btn("init", "Roll initiative and start the moves") : btn("cbres", "Resolve declared attacks"), btn("send", "Send game file to players"));
-      else acts.push(btn("myorders", "Send my orders"));
+      else if (players().includes(me)) acts.push(btn("myorders", "Send my orders"));
     }
     if (step === "MPH") {
-      h += '<div class="mpline mporder">' + M.order.map((id, i) => { const p = state.planes.find(x => x.id === id); return p ? '<span class="mpchip' + (i === M.idx ? " cur" : i < M.idx ? " done" : "") + '">' + esc(callsign(p)) + " <small>" + esc(p.owner || "") + "</small></span>" : ""; }).join('<span class="mpsep">›</span>') + "</div>";
+      h += orderStrip(M.order.map(id => state.planes.find(x => x.id === id)).filter(Boolean), mover, p => M.order.indexOf(p.id) < M.idx);
       if (mover) {
-        const mine = ref || mover.owner === me;
-        h += '<div class="mpline">Moving: <b>' + esc(callsign(mover)) + "</b> (" + esc(mover.owner || "?") + ")" + (mine ? " — plot the move (Maneuver › Apply end of turn), declare its attack if you wish (Combat tab), then pass on: the game file goes to the next player." : " — waiting.") + "</div>";
-        if (mine) acts.push(btn("mv", "Maneuver tab"), btn("pass", "Done: pass to next aircraft"));
+        // « Done: pass » seulement quand l'avion a bougé (ou est hors jeu) : sinon un clic de trop le sautait (comme Warbirds)
+        const mine = ref || mover.owner === me, moved = mover.moved === state.turn || !!mover.status;
+        h += '<div class="mpline">Moving: <b>' + esc(callsign(mover)) + "</b> (" + esc(mover.owner || "?") + ")" + (moved && mine ? ' — <span class="ok">moved.</span> Declare its attack if you wish (Combat tab), then pass on.' : mine ? " — plot the move (Maneuver › Apply end of turn), declare its attack if you wish (Combat tab), then pass on: the game file goes to the next player." : " — waiting.") + "</div>";
+        if (mine) acts.push(btn("mv", "Maneuver tab"), moved ? btn("pass", "Done: pass to next aircraft") : '<button type="button" disabled title="Apply end of turn first (Maneuver tab)">Done: pass to next aircraft (move first)</button>');
       }
     }
     if (step === "END") {

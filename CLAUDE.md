@@ -1488,6 +1488,22 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
   test, sans rapport avec ce correctif) : le code de consommation est la copie exacte, ligne pour ligne, du mécanisme
   déjà en production pour `R.oilStarve`, au même endroit du même fichier.
 
+## Bandeau du tour et « What to do now? » comme Warbirds (lot 27 ; src/js/05s-tour.js, 05h-mp.js, 05x-quoi-faire.js, 15/12/2026)
+
+- Demande de l'utilisateur (capture de Warbirds Digital à l'appui). Le bandeau solo existait (11/12/2026, 3 phases des règles FW, gardées :
+  pas les 9 phases de Warbirds) ; « What to do now » n'avait jamais été porté.
+- Bandeau : rangée des phases (`sopStrip`) aussi dans la barre multijoueur (`MP_PHASE` : étape PBEM → phase) ; ordre de mouvement en
+  pastilles cliquables (`orderStrip`), aussi en solo avec « n / N moved » et « Moving: » ; point orange de l'onglet aussi en multijoueur.
+  `state.phase` est maintenant sauvegardé (il revenait à Initiative au rechargement) ; « Next game turn » de Maneuver remet la phase à Initiative.
+- Barre multijoueur : « Done: pass to next aircraft » grisé tant que l'avion n'a pas bougé (ou n'est pas hors jeu) ; nom qui n'est pas un
+  joueur de la partie signalé ; pas de « Send my orders » dans une copie sans joueur.
+- « What to do now? » : bouton de l'en-tête (orange plein, classe go = cette copie a quelque chose à faire), panneau sous le bandeau
+  (`wtdSolo` / `wtdMulti` : done true / false / null = facultatif) ; ses boutons cliquent ceux des barres (une seule logique). Ouvert d'office
+  au chargement s'il y a à faire et qu'il n'a pas été fermé pour cette étape (localStorage « fwd-wtd-seen: »). `mp.fileSent` = fichier envoyé.
+- Fiches manquantes : 1re ligne du panneau ; « Select ADC folder » (05w) donne maintenant aussi leur fiche, par nom, aux avions DÉJÀ en jeu
+  qui n'en ont pas (avant : seulement aux avions créés ensuite).
+- Vérifié (port 8825) : tour PBEM complet (joueur, arbitre, copie sans nom), solo avec un mouvement réel, rechargement, fiches A6M3 / F4U-1D.
+
 ## Partage d'une partie (tools/share.py, 5/12/2026, comme Warbirds Digital)
 
 - `python tools/share.py "scenarios/Vicious Bees/Vicious Bees.json"` (depuis Application\, lance build.py) → `build/partage/<nom du JSON>/` :

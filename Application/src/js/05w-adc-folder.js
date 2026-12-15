@@ -20,9 +20,16 @@
         adcFolderCards.push(card);
       } catch (e) { fail++; }
     }
+    // avions déjà en jeu sans fiche (partie reçue ou créée sans les PDF) : la fiche de leur type, par nom
+    const got = state.planes.filter(p => !adcOf(p)).filter(p => {
+      const id = adcFolderCommit(p.name); if (!id) return false;
+      p.adc = id; const k = !p.ctr && counterFor(adcById(id)); if (k) p.ctr = k;
+      return true;
+    });
+    if (got.length) { refreshAdcOptions(); refresh(); }
     $("scAdcMsg").textContent = adcFolderCards.length + " data card(s) read" +
       (fail ? " (" + fail + " file(s) could not be read, skipped)" : "") + " from " + pdfs.length + " PDF(s) in the folder. " +
-      "Create aircraft below: a matching type gets its data card automatically.";
+      (got.length ? got.length + " aircraft in play got their data card (matched by name: check them in the Aircraft tab). " : "") + "Create aircraft below: a matching type gets its data card automatically.";
   }
   // avion → fiche, par nom (même principe que counterFor : la désignation de la fiche, sans son constructeur ni son
   // surnom — shortName, 02b-adc.js — doit être le DÉBUT du nom/type de l'avion, code d'opérateur en tête ignoré comme

@@ -3,6 +3,9 @@
   const optOf = p => (cbOpt[p.id] = cbOpt[p.id] || {});
   const dfOpt = {};                                             // tir défensif en préparation, par avion
   const crewTxt = p => { const C = crewSt(p), N = crewNames(p); return C.map((s, i) => s ? (N[i] || "crew " + (i + 1)) + " " + s : "").filter(Boolean).join(", "); };
+  // contrôles de fin de tour : déjà jetés ce tour ? encore à jeter (aussi pour « What to do now? », 05x)
+  const checkDone = c => (state.checks || []).some(x => x.turn === state.turn && x.key === c.kind + ":" + c.p.id + ":" + (c.f || c.why));
+  const pendingChecks = () => endChecks().filter(c => !checkDone(c));
   function renderCombat() {
     const p = selected, o = optOf(p), a = adcOf(p), mvt = thisMove(p);
     $("cbWho").textContent = callsign(p);
@@ -53,7 +56,7 @@
     $("cbShots").textContent = shots.length ? shots.map(s => s.text).join("\n\n") : "No shot this turn.";
     const done = (state.checks || []).filter(c => c.turn === state.turn), C = endChecks();
     const todo = C.map((c, i) => {
-      const key = c.kind + ":" + c.p.id + ":" + (c.f || c.why); if (done.some(x => x.key === key)) return "";
+      if (checkDone(c)) return "";
       const what = c.kind === "fire" ? c.f.toLowerCase() + " — D10 fire progress (Combat Tables page 2)" : c.kind === "leak" ? "oil / coolant leak — D10 ≤ 2: another leak" :
         c.kind === "recharge" ? c.f + " jammed — recharge D10 ≤ 7" : "collision check (" + c.why + ") — % ≥ 85 (3.3)";
       return '<p class="note">' + esc(callsign(c.p)) + ": " + esc(what) + ' <button type="button" class="mini" data-chk="' + i + '">Roll</button></p>';

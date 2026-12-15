@@ -297,5 +297,5 @@
     const left = alive().filter(q => q.moved !== state.turn).length;
     if (left && !$("mvNextTurn").dataset.armed) { $("mvNextTurn").dataset.armed = "1"; $("mvNextTurn").textContent = left + " not moved: click again"; setTimeout(() => { delete $("mvNextTurn").dataset.armed; $("mvNextTurn").textContent = "Next game turn"; }, 6000); return; }
     delete $("mvNextTurn").dataset.armed; $("mvNextTurn").textContent = "Next game turn";
-    state.turn++; state.planes.forEach(q => { q.undo = null; }); refresh();
+    state.turn++; resetPhStep(); state.planes.forEach(q => { q.undo = null; }); refresh();
   });

@@ -163,6 +163,7 @@ details.paper textarea { font: 12px var(--mono); }
 .mporder { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .mpchip { padding: 1px 8px; border-radius: 999px; background: var(--chip); font-weight: 700; }
 .mpchip small { font-weight: 400; color: var(--muted); }
+button.mpchip { border: 0; font: inherit; font-weight: 700; color: var(--ink); cursor: pointer; }
 .mpchip.cur { background: #fbe7bf; box-shadow: inset 0 0 0 1px var(--amber); } .mpchip.done { opacity: .6; }
 .mpsep { color: var(--muted); }
 .mpbar .warn, .warn { color: #a0620a; } .ok { color: #2e7d4f; font-weight: 600; } .neg { color: var(--red); }
@@ -236,6 +237,23 @@ table.adct.oomtab th, table.adct.oomtab td { text-align: left; }
 .rulebtn[aria-expanded="true"] { color: var(--ink); border-color: var(--amber); }
 .eyebrow .rulebtn { margin: 0 0 0 12px; vertical-align: middle; }
 .rulebtn + .note { margin-top: 4px !important; }
+/* « What to do now? » (05x) : orange plein quand cette copie a quelque chose à faire */
+.rulebtn.wtdbtn { color: var(--ink); border-color: var(--amber); }
+.rulebtn.wtdbtn.go { background: var(--amber); color: #fff; }
+.wtdpanel { border: 1px solid var(--line); border-left: 4px solid var(--amber); border-radius: 8px; background: #fffaf0; padding: 8px 12px; font-size: 13px; line-height: 1.5; margin-top: -10px; }
+.wtdpanel[hidden] { display: none; }
+.wtdhead { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.wtdhead small { color: var(--muted); }
+.wtdhead button { margin-left: auto; }
+.wtdwait { margin: 6px 0; }
+.wtdlist { margin: 6px 0 0; padding: 0; list-style: none; }
+.wtdlist li { display: flex; align-items: baseline; gap: 6px; padding: 3px 0; }
+.wtdlist li > span:nth-child(2) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.wtdlist li.done { color: var(--muted); }
+.wtdlist li.next { font-weight: 600; }
+.wtdlist li.next .wtdmark { color: var(--amber); }
+.wtdlist li.save { border-top: 1px dashed var(--line); margin-top: 4px; padding-top: 6px; font-size: 12px; color: var(--muted); }
+.wtdmark { width: 1em; text-align: center; }
 table.adct.arm td:nth-child(2) { text-align: left; }
 .ammo { display: flex; flex-wrap: wrap; gap: 6px 14px; }
 .ammo label { display: inline-flex; align-items: center; gap: 5px; color: var(--ink); font: 600 12px var(--mono); }

@@ -53,19 +53,33 @@
       "<li" + (s.empty ? ' class="empty" title="' + esc(s.empty + ": not handled by the page.") + '"' : "") + ">" + esc(s.text) +
       (s.note ? " <small>(" + esc(s.note) + ")</small>" : "") + "</li>").join("") + "</ol></details>";
   }
+  // rangée des phases : cur = phase en cours (bandeau solo et barre multijoueur)
+  function sopStrip(cur) {
+    const ci = PH_ORDER.indexOf(cur);
+    return '<div class="sop">' + PH_ORDER.map((k, i) => {
+      const G = GROUPS[k];
+      return '<span class="' + (i < ci ? "done" : i === ci ? "cur" : "") + '" title="' + esc(G.name + " (" + G.num + ")") + '">' + G.name + (i < ci ? " ✓" : "") + "</span>";
+    }).join("") + "</div>";
+  }
+  // ordre de mouvement : pastilles (grisées = déjà passées, orange = à jouer) ; un clic sélectionne l'avion
+  const orderStrip = (L, cur, done) => '<div class="mporder">' + L.map(p => '<button type="button" class="mpchip' + (p === cur ? " cur" : done(p) ? " done" : "") + '" data-up="' + p.id + '">' +
+    esc(callsign(p)) + (p.owner ? " <small>" + esc(p.owner) + "</small>" : "") + "</button>").join('<span class="mpsep">›</span>') + "</div>";
+  ["phBar", "mpBar"].forEach(id => $(id).addEventListener("click", e => {
+    const b = e.target.closest("[data-up]"); if (b) select(state.planes.find(p => p.id === b.dataset.up));
+  }));
+  const MP_PHASE = { DEC: "I", MPH: "M", END: "C", CPO: "C" };   // étape PBEM → phase des règles
   function renderPhBar() {
     const bar = $("phBar"), solo = !mpOn();
     bar.hidden = !solo;
     ["init", "mv", "cb"].forEach(t => { const b = $("tabbtn-" + t); if (b) b.classList.remove("phase"); });
     PH_ORDER.forEach(k => { const el = $("sop" + (k === "I" ? "Init" : k === "M" ? "Mv" : "Cb")); if (el) el.innerHTML = sopList(k); });
-    if (!solo) return;
+    if (!solo) { $("tabbtn-" + GROUPS[MP_PHASE[mpOf().step] || "I"].tab).classList.add("phase"); return; }
     const k = phStep(), g = GROUPS[k], last = k === PH_ORDER[PH_ORDER.length - 1];
     $("tabbtn-" + g.tab).classList.add("phase");
-    const ci = PH_ORDER.indexOf(k);
-    bar.innerHTML = '<div><div class="sop">' + PH_ORDER.map((kk, i) => {
-      const G = GROUPS[kk], cls = i < ci ? "done" : i === ci ? "cur" : "";
-      return '<span class="' + cls + '" title="' + esc(G.name + " (" + G.num + ")") + '">' + G.name + (i < ci ? " ✓" : "") + "</span>";
-    }).join("") + "</div><b>GT " + state.turn + " · " + g.name + " (" + g.num + ")</b><br><small>" + esc(g.hint) + "</small></div>" +
+    const O = k === "M" ? orderOf() : null, isDone = p => p.moved === state.turn, up = O && O.list.find(p => !isDone(p));
+    bar.innerHTML = "<div>" + sopStrip(k) + "<b>GT " + state.turn + " · " + g.name + " (" + g.num + ")</b>" + (O ? " · " + O.list.filter(isDone).length + " / " + O.list.length + " moved" : "") +
+      "<br><small>" + esc(g.hint) + "</small>" + (O ? orderStrip(O.list, up, isDone) + "<div>" + (up ? "Moving: <b>" + esc(callsign(up)) + "</b>" : "All aircraft have moved this turn.") + "</div>" :
+        k === "M" ? '<div class="warn">Initiative not rolled yet for this turn (Initiative tab).</div>' : "") + "</div>" +
       '<div class="actions" style="margin:0"><button type="button" data-ph="back"' + (k === PH_ORDER[0] ? " disabled" : "") + '>◀</button>' +
       (last ? '<button type="button" data-ph="next">Next game turn ▶</button>' : '<button type="button" data-ph="next">Next: ' + GROUPS[nextPh(k, 1)].name + " ▶</button>") + "</div>";
   }
@@ -75,5 +89,6 @@
     else if (phStep() === PH_ORDER[PH_ORDER.length - 1]) { state.turn++; resetPhStep(); }
     else state.phase = nextPh(phStep(), 1);
     showTab(GROUPS[phStep()].tab);
-    refresh();
+    const O = e.target.dataset.ph === "next" && state.phase === "M" ? orderOf() : null, up = O && O.list.find(p => p.moved !== state.turn);
+    if (up) select(up); else refresh();                          // Movement Phase : premier avion à bouger
   });
