@@ -210,7 +210,7 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
   (5.1), même reporté ; ses FPs doivent être « défaits » (autres actions ou roulis en sens inverse, undo) avant un roulis dans l'autre
   sens ; un snap roll ne peut pas être abandonné (7.0). Vérifié : virage reporté puis terminé ou abandonné, roulis reporté terminé,
   abandonné, défait en roulant en sens inverse, snap reporté, slip et skid reportés puis exécutés.
-- Rien ne reste de l'ancienne liste « Pas fait » (lots 9, 20, 29, 30).
+- Rien ne reste de l'ancienne liste « Pas fait » (lots 9, 20, 29, 30, 34).
 - Vérifié le 15/11/2026 (navigateur, JS) : 23 avions sans erreur ; pull HT 2 du F4U #4 (STC → ISTC, RV après le FP 5, decel EZ à 8.0) ;
   NG HT du Zero #6 (IDLE NG1, nez SHD → STD) ; roll vertical L90 ; décrochage, vrille, sortie de vrille du Val ; piqué dangereux et
   compressibilité du F4U à 11.5 ; Apply / Undo.
@@ -296,7 +296,7 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
   Critique d'aile 8 : explosion si p.bomb. Initiative : avertissement « règle spéciale 3 » (formation fixe, bombe, pas sévère).
 - PV (Game › Victory points, vpOf) : HYPOTHÈSE (livret de scénarios absent) : abattu = 2e nombre « Victory Points » de la fiche,
   sévère = 1er, pilote tué = PV d'équipage 13.2 (vétéran 5, regular 3, green 1, recrue 0, +2 as / héros) ; bonus du scénario
-  state.scen.bombVP { side, per } (Jolly Rogers : rouge, 1 par Val qui garde sa bombe). Parachutes non gérés.
+  state.scen.bombVP { side, per } (Jolly Rogers : rouge, 1 par Val qui garde sa bombe). Parachutes : lot 34.
 - PBEM : les ordres de combat portent decl (armes fixes), defDecl { turn, tgt, sel { "id:DG": true } } et jett ; « Resolve declared
   attacks » : tir défensif, puis armes fixes (ordre de mouvement), puis largages. Joueurs : « Declare defensive fire », « Declare jettison » ;
   arbitre seul : « Defensive fire (%) », « Jettison stores ». Vérifié (15/11/2026) : ordres du joueur « Jap » (tir défensif du Val #1,
@@ -1601,6 +1601,30 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
 - Rafale de réglage (10.2.1) relue : lecture du lot 31 gardée.
 - Piège de test : le cap d'un avion est `p.head` ; sélectionner par `select(p)`.
 - Pas fait : lecture du soulignement sur une fiche qui n'est pas en page 1 de son PDF (cocher à la main).
+
+## Sauts en parachute, nuages, incendies de cockpit (lot 34 ; 05ra-sauts-nuages.js nouveau, 05d, 05e, 05g, 05p, 05q, 05r, 05s, 03, 04, body, 16/12/2026)
+
+- Demande de l'utilisateur : « On continue avec les points de règles restants ».
+- **Sauts (13.5, 13.6)** : `p.downT` / `p.downWhy` (tour et cause de la perte, choisit la ligne de la table), `p.bail` { n, n0, fails, men },
+  équipage « BAIL » dans `p.crew`. Panneau Combat › Bail outs ; en vol, annonce dans Maneuver (`p.bailDecl`) : pilote qui saute = vol au
+  hasard. PIÈGE : `crewSt(p)` refait `p.crew` à chaque appel, ne jamais garder l'ancien tableau (utiliser `setCrew`).
+  Chute libre et descente dans `advanceTurn` (`bailTurn`). Sort après la partie : territoire dans Scenario (`scen.terr`, `scen.fateMod`).
+- PV d'équipage (`crewVP`, 13.2) : perdu → à l'adversaire, revenu → à son camp ; `p.pilot0` = qualités du pilote d'origine (avant :
+  perdues quand le co-pilote ou le bombardier prenait les commandes).
+- **Nuages (16.2)** : `scen.clouds` [{ b, t }] en ft, saisis ou tirés au sort (Scenario), dessinés en 3D ; `cloudHides` lu par `blindTo`,
+  tailing, formations, armes fixes et défensives ; désorientation tirée à Apply (`cloudCheck`, report « DISO », vol au hasard tant que
+  l'avion commence dans un nuage) ; `p.noInst` (Aircraft) ; cinq tours caché = signalé, pas retiré.
+- **Incendie de cockpit (17.1)** : `pitFire` (note de la fiche, Hurricane, Spitfire, I-15 / 153 / 16), `p.pitHits`.
+- **Volets / train (16.3.1)** : volets de combat abîmés seulement au-delà de la vitesse maxi listée en palier (corrige le lot 26) ; train
+  abîmé : D10 ≤ 3 à chaque manœuvre = bloqué (« Landing gear jammed »).
+- **Moteurs (17.4)** : `engPlace` (P-39, P-63, jets monomoteurs : aucun modificateur avant / arrière ; pusher inversé ; Do 335 −1). Équipage de
+  8 ou plus : deux jets de cockpit, 7 ou plus au second = vide.
+- Lectures choisies : premier saut raté d'office à ≥ 10.0 (texte ; la table dit > 10.0) ; parachute emmêlé sur 10 (table ; le texte dit 1) ;
+  désorientation jugée sur tout le mouvement dès qu'un FP est dans un nuage.
+- Vérifié (port 8825, copie de Vicious Bees) : 1 600 pertes jouées (taux de réussite conformes), saut en vol par les boutons, 3 000 tirages de
+  météo, 199 mouvements dans les nuages, incendies, train, volets, moteurs, sauvegarde relue.
+- Pas fait : tir sur un parachutiste (13.5) ; mouvements secrets des avions cachés (16.2) ; vol de nuit (32.3) ; armes d'aile synchronisées
+  (Fw 190) ; boosts, atterrissage, ballons, planeurs, attaque au sol, campagne (hors du combat tournant).
 
 ## Partage d'une partie (tools/share.py, 5/12/2026, comme Warbirds Digital)
 

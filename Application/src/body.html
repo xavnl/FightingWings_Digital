@@ -245,6 +245,10 @@
         <pre class="lines pbem" id="cbShots"></pre>
         <div class="actions"><button type="button" id="cbCopy">Copy the shots</button></div>
       </section>
+      <section aria-labelledby="cbbTitle" id="cbBailSec">
+        <h2 id="cbbTitle">Bail outs <small>(13.5, 13.6; after the attacks and checks)</small></h2>
+        <div id="cbBail"></div>
+      </section>
       <section aria-labelledby="cbeTitle">
         <h2 id="cbeTitle">End of turn checks <small>(fires, leaks, gun recharge, collisions)</small></h2>
         <div id="cbChecks"></div>
@@ -296,6 +300,7 @@
             <label title="Ace: +1 initiative, −10 to gun shots (8.1)"><input type="checkbox" id="sAce"> Ace</label>
             <label title="Hero: +1 initiative, −05 to gun shots (8.1)"><input type="checkbox" id="sHero"> Hero</label>
             <label title="Gifted pilot: HT+ turns/transitions −0.5 min. speed, MF vertical attitudes, M class snap rolls, −05 stall/spin and head-on mods each (13.3)"><input type="checkbox" id="sGifted"> Gifted</label>
+            <label title="No instrument training: +20 to orientation rolls in clouds (16.2)"><input type="checkbox" id="sNoInst"> No instruments</label>
             <select id="sCrack" class="short" aria-label="Crack shot" title="Crack shot pilots (8.1.3)"><option value="0">No crack shot</option><option value="1">Crack shot</option><option value="2">Double crack shot</option></select></div>
           <label for="sPq2" id="sPq2Lbl" title="13.2: one quality level less than the pilot (not below recruit); used once the main pilot can no longer fly (11.3)">Co-pilot quality</label>
           <select id="sPq2" class="short"><option>Recruit</option><option>Green</option><option>Regular</option><option>Veteran</option></select>
@@ -369,6 +374,23 @@
           <label for="scLen">Game length</label><div class="inl"><input id="scLen" type="number" min="0" step="1" class="short"><small>turns (11.1: 20 turns as standard)</small></div>
           <label for="scNotes">Special rules</label><textarea id="scNotes" class="import" rows="4" spellcheck="false"></textarea>
         </div>
+      </section>
+      <section aria-labelledby="scCloudTitle">
+        <h2 id="scCloudTitle">Clouds and territory</h2>
+        <div class="form">
+          <label for="scClouds">Clouds</label><input id="scClouds" autocomplete="off" placeholder="none — base-top in ft: 9000-9600, 15000-18000">
+          <label for="scWxMod">Random weather</label>
+          <div class="inl" style="flex-wrap:wrap"><select id="scWxMod" style="width:auto"><option value="0">no modifier</option><option value="-3">scattered −3</option><option value="-1">high overcast −1</option><option value="2">broken +2</option><option value="3">low overcast +3</option></select>
+            <small>bands</small><select id="scWxLo" style="width:auto" aria-label="Lowest band affected"></select><small>to</small><select id="scWxHi" style="width:auto" aria-label="Highest band affected"></select>
+            <button type="button" class="mini" id="scWxRoll">Roll</button></div>
+          <label for="scTerr">Territory below</label><div class="inl" style="flex-wrap:wrap"><select id="scTerr" style="width:auto"></select><small>other fate modifiers</small><input id="scFate" type="number" step="5" class="short"></div>
+        </div>
+        <p class="note" id="scWxMsg" role="status"></p><p class="note" id="scCloudNote"></p>
+        <details class="infobox" style="margin-top:8px"><summary>ⓘ What is this?</summary>
+        <p class="note">Clouds (16.2) cover the whole map. An aircraft at the base or top altitude skims the cloud and is seen from that side; inside, aircraft see each other at range 1 only (2 if the target burns).
+          The page applies this to sighting, tailing, formations and attacks, and rolls disorientation when a move in clouds is applied. Secret plots of hidden aircraft are left to the players.
+          The territory is used after the game for the fate of crews who bailed out (13.6). Other modifiers: −15 escape network; at sea −10 per searching aircraft, −20 friendly ships, +10 nearer the enemy, +30 winter, +5 sharks.</p>
+        </details>
       </section>
       <section aria-labelledby="scAdcTitle">
         <h2 id="scAdcTitle">Select ADC folder</h2>

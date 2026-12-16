@@ -25,8 +25,7 @@
   }
   // ---- points de victoire (livret de scénarios absent du dossier : HYPOTHÈSE à confirmer) ----
   //  avion abattu : 2e nombre « Victory Points » de sa fiche à l'adversaire ; sévèrement endommagé (non abattu) : 1er nombre ;
-  //  pilote tué (13.2) : vétéran 5, regular 3, green 1, recrue 0, + 2 par as / héros ; bonus du scénario par avion qui garde sa bombe.
-  const PILOT_VP = { Veteran: 5, Regular: 3, Green: 1, Recruit: 0 };
+  //  équipage perdu ou revenu (13.2, crewVP, 05ra) ; bonus du scénario par avion qui garde sa bombe.
   function vpOf() {
     const out = {}; Object.keys(SIDES).forEach(sd => { out[sd] = { total: 0, lines: [] }; });
     const other = sd => Object.keys(SIDES).find(x => x !== sd);
@@ -35,11 +34,9 @@
       if (!m) return;
       if (p.status) { to.total += +m[2]; to.lines.push(callsign(p) + " " + p.status + ": " + m[2]); }
       else if (isSevere(p)) { to.total += +m[1]; to.lines.push(callsign(p) + " severely damaged: " + m[1]); }
-      const C = p.crew || [], names = crewNames(p);
-      pilotIdxs(p).forEach(i => {                                    // chaque pilote tué compte (13.2 : « for each pilot lost »), le bonus as / héros seulement pour le 1er (pas le co-pilote)
-        if (C[i] !== "KIA") return;
-        const v = (PILOT_VP[p.pq] || 0) + (i === 0 && p.ace ? 2 : 0) + (i === 0 && p.hero ? 2 : 0);
-        if (v) { to.total += v; to.lines.push(callsign(p) + " " + (names[i] || "pilot") + " killed (" + p.pq.toLowerCase() + (i === 0 && p.ace ? ", ace" : "") + (i === 0 && p.hero ? ", hero" : "") + "): " + v); }
+      crewNames(p).forEach((nm, i) => {                              // chaque homme perdu ou revenu (13.2)
+        const x = crewVP(p, i); if (!x || !x.v) return; const o = x.back ? out[p.side] : to;
+        o.total += x.v; o.lines.push(callsign(p) + " " + nm + " " + x.t + ": " + x.v);
       });
     });
     const B = state.scen.bombVP;
@@ -54,5 +51,5 @@
     $("vpBox").innerHTML = Object.keys(SIDES).map(sd => '<p class="note"><b>' + dotHtml({ side: sd }) + SIDES[sd].name + ": " + V[sd].total + " VP</b>" +
       (V[sd].lines.length ? "<br>" + V[sd].lines.map(esc).join("<br>") : "") + "</p>").join("") +
       '<p class="note">Assumed from the data cards (the scenario booklet is not in the game folder): an aircraft shot down gives the second « Victory Points » number of its card,' +
-      " a severely damaged one the first; a pilot killed gives his crew VP (13.2: veteran 5, regular 3, green 1, recruit 0, +2 per ace or hero). Bail-outs are not handled.</p>";
+      " a severely damaged one the first; a pilot lost (killed, missing, prisoner) gives his crew VP to the enemy (13.2: veteran 5, regular 3, green 1, recruit 0, +2 per ace or hero, +1 per crack shot or gifted); a crewman rescued or escaped after bailing out gives his to his own side (10, 5, 2, 1, +5 per ace or hero; 1 for a non-pilot).</p>";
   }

@@ -192,7 +192,7 @@
   function applyLocks() {
     const lock = mpOn() && !isRef(), p = selected, mine = ownsP(p), mover = curMover(), M = mpOf();
     ["inRoll", "addPlane", "delPlane", "mvNextTurn", "gmPrev", "gmNext", "gmNew", "cbFire", "cbDFire", "cbRkFire", "cbJett", "sStatus"].forEach(id => { $(id).hidden = lock; });
-    document.querySelectorAll("#cbFrat button, #cbLine button").forEach(el => { el.hidden = lock; });      // dés jetés par l'arbitre (10.5)
+    document.querySelectorAll("#cbFrat button, #cbLine button, #cbBail button").forEach(el => { el.hidden = lock; });      // dés jetés par l'arbitre (10.5)
     $("inDecl").querySelectorAll("select, input").forEach(el => {
       const id = el.dataset.tail || el.dataset.follow, q = id && state.planes.find(x => x.id === id);
       if (lock && q && (q.owner !== meName() || M.step !== "DEC")) el.disabled = true;

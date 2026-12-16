@@ -120,7 +120,7 @@
   const pilotOutNow = p => { const P = livePilots(p); return pilotGone(p) || (P.length > 0 && P.every(i => asleep(p, i))); };
   // recrue sortie d'un turn stall au tour précédent : vole ce tour au hasard (« Turn Stall Confusion », 4.6.1) ; l'équipage, lui, est valide
   const confused = p => parseCarry(p.mcarry).conf;
-  const flyRandom = p => pilotGone(p) || confused(p);
+  const flyRandom = p => pilotGone(p) || confused(p) || leavingNow(p) || lostInCloud(p);   // aussi : pilote qui saute (13.5), désorienté dans un nuage (16.2)
   // puissance imposée (celle du dernier mouvement) : manette bloquée (Combat Tables page 2) ou pilotes hors de combat (5.7.1) ; null = libre
   function powerLock(p) {
     const D = dmgOf(p); if (!D.jammed && !flyRandom(p)) return null;
@@ -207,7 +207,9 @@
   //  combat, 05p-combat.js) : coincés tels quels, PLUS AUCUN bénéfice (virage ni palier), mais le decel normal reste dû
   const flapsJammed = p => count(p, "Flaps jammed") + count(p, "Gear / flap systems hit") > 0;
   const flapsBenefit = p => flapEffLv(p) >= 1 && !flapsJammed(p);        // −0.5 vitesse mini de virage (5.8.1 ; mvr OU land)
-  const gearTarget = p => gearTrail(p) ? p.gear || "" : hasGear(p) ? (p.mv && p.mv.gear) || "" : "";
+  const gearJammed = p => count(p, "Landing gear jammed") > 0;            // train endommagé resté bloqué (16.3.1, D10 ≤ 3)
+  const combatFlaps = p => /combat[- ]flaps?/i.test((adcOf(p) || {}).notes || "");
+  const gearTarget = p => gearTrail(p) || gearJammed(p) ? p.gear || "" : hasGear(p) ? (p.mv && p.mv.gear) || "" : "";
   const gearActive = p => !!(p.gear === "down" || gearTarget(p) === "down" || gearTrail(p));   // sorti, en transit (16.3.1) ou pendant (critique)
   // plancher propre à une fiche (texte libre, ex. Gladiator Mk.II : « landing setting cannot reduce minimum speed to < 1.0 »)
   const flapMinFloor = p => { const m = /landing setting cannot reduce (?:adjusted )?minimum speed to\s*<\s*(\d+(?:\.\d+)?)/i.exec((adcOf(p) || {}).notes || ""); return m ? +m[1] : null; };
@@ -368,7 +370,7 @@
   //  dangereux « DD1 » (4.7) ; compressibilité « COMP1 » (4.7) ; black / red out « GLOC3 » (5.7) ; hammerhead déclaré « HH »
   //  (7.0, résolu au début du tour suivant) ; turn stall « TS3 » = FPs encore à jouer, « TSC » = recrue désorientée (4.6.1) ; le reste (« MF », « SD ») est gardé.
   function parseCarry(t) {
-    const cs = { turn: null, roll: null, slip: null, spin: null, idle: false, ng: 0, dd: 0, comp: 0, gloc: 0, hh: false, ts: 0, conf: false, notes: [] };
+    const cs = { turn: null, roll: null, slip: null, spin: null, idle: false, ng: 0, dd: 0, comp: 0, gloc: 0, hh: false, ts: 0, conf: false, dis: false, notes: [] };
     String(t || "").replace(/\b(S[SKT])([LR])\s+(\d+)\s*\/\s*\d+/gi, "$3$1$2").split(/[\s,]+/).filter(Boolean).forEach(tok => {
       let m;
       if ((m = /^SPIN(\d+)([LR])$/i.exec(tok))) cs.spin = { n: +m[1], dir: m[2].toUpperCase() };
@@ -378,6 +380,7 @@
       else if (/^IDLE$/i.test(tok)) cs.idle = true;
       else if (/^HH$/i.test(tok)) cs.hh = true;
       else if (/^TSC$/i.test(tok)) cs.conf = true;
+      else if (/^DISO$/i.test(tok)) cs.dis = true;                   // désorienté dans les nuages (16.2)
       else if ((m = /^TS(\d+)$/i.exec(tok))) cs.ts = +m[1];
       else if ((m = /^(NG|DD|COMP|GLOC)(\d+)$/i.exec(tok))) cs[m[1].toLowerCase()] = +m[2];
       else cs.notes.push(tok);
@@ -396,6 +399,7 @@
     if (cs.hh) out.push("HH");
     if (cs.ts) out.push("TS" + cs.ts);
     if (cs.conf) out.push("TSC");
+    if (cs.dis) out.push("DISO");
     ["ng", "dd", "comp", "gloc"].forEach(k => { if (cs[k]) out.push(k.toUpperCase() + cs[k]); });
     return out.concat(cs.notes || []).join(" ");
   }
@@ -522,7 +526,7 @@
       return run({ lines: [{ act: "tstall" }].concat(v ? { h: 0, v, act: "fly" } : [], n - v ? { h: n - v, v: 0, act: "fly" } : []) });
     }
     const others = R0.errs.filter(e => !/^the lines use|FPs, the lines have/.test(e));
-    if (!r) { R0.rndNeed = true; R0.errs = others.concat((pilotGone(p) ? "pilot unconscious" : "recruit confused after a turn stall") + ": roll on the Random Flight Table before moving (5.7.1)"); return R0; }
+    if (!r) { R0.rndNeed = true; R0.errs = others.concat(rndWho(p) + ": roll on the Random Flight Table before moving (5.7.1)"); return R0; }
     const inv = isInv(p.bank), vert = Math.abs(p.pitch) === 3, up = r.att >= 8, down = r.att <= 5, rate = r.att === 4 || r.att === 5 ? "Free" : "EZ";
     let tr = null;
     if ((up && p.pitch < 3) || (down && p.pitch > -3)) {
@@ -563,7 +567,7 @@
     did.push("attitude D10 " + r.att + " = " + (up ? "raise nose, EZ rate" : down ? "lower nose, " + (rate === "Free" ? "free" : "EZ") + " rate" : "no change") + ((up || down) && !used[0] ? " (not able: no change)" : ""));
     did.push("bank D10 " + r.bank + " = " + (r.bank <= 3 ? "roll left" : r.bank >= 8 ? "roll right" : "no change") + (snap ? " (the snap roll in progress is finished first, 7.0)" : rdir && !used[1] ? " (not able)" : ""));
     if (side) did.push("turn D10 " + r.turn + " = " + (r.turn <= 3 ? "EZ" : r.turn <= 5 ? "TT" : "no turn") + (r.turn <= 5 && level ? " (rolling toward LV / IV: no turn)" : trate && !used[2] ? " (not able)" : trate && vert && !R.hTot ? " (pure vertical flight: no turn)" : trate && used[2] !== trate ? " (TT not possible: EZ)" : ""));
-    R.notes.unshift((pilotGone(p) ? "Pilot unconscious, random flight (5.7.1): " : "Recruit confused after a turn stall, random flight (4.6.1, 5.7.1): ") + did.join("; ") + "; max VFPs and OC, power setting unchanged");
+    R.notes.unshift("Random flight, " + rndWho(p) + " (5.7.1): " + did.join("; ") + "; max VFPs and OC, power setting unchanged");
     return R;
   }
 
@@ -823,7 +827,9 @@
       //  l'Apply (05e-onglet-mv.js) — simulate() tourne aussi en aperçu, avant toute décision du joueur.
       if (!flapsJammed(p)) {
         const rawMin = perfRaw(p, band, "min"), over = oldF === "land" || newF === "land" ? 2 : oldF === "mvr" || newF === "mvr" ? 3 : null;
-        if (rawMin !== null && over !== null && s > rawMin + over) { R.flapsOverspeed = over; R.notes.push("Speed " + fmt1(s) + " > listed min. +" + fmt1(over) + ": flaps damaged, jam in place, no more benefit, normal decel still applies (16.3.1)"); }
+        // volets de combat au réglage manœuvre : seulement au-delà de la vitesse maxi listée en palier (pas de limite à part sur les fiches)
+        const cf = over === 3 && combatFlaps(p), lim = cf ? perfRaw(p, band, "max") : rawMin === null ? null : rawMin + over;
+        if (lim !== null && over !== null && s > lim) { R.flapsOverspeed = over; R.notes.push("Speed " + fmt1(s) + (cf ? " > max listed level speed " + fmt1(lim) + " (combat flaps):" : " > listed min. +" + fmt1(over) + ":") + " flaps damaged, jam in place, no more benefit, normal decel still applies (16.3.1)"); }
       }
     }
     if (gearActive(p)) {

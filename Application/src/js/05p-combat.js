@@ -166,6 +166,9 @@
     if (I.unsighted && I.unsighted[tg.id]) errs.push(callsign(tg) + " started the turn unsighted: no attack (8.1.2)");
     if (activePilot(sh) === undefined) errs.push("pilot out of action");
     else if (pilotOutNow(sh)) errs.push("pilot unconscious: no combat action (5.7)");
+    else if (leavingNow(sh)) errs.push("pilot bailing out this turn: no attacks (13.5)");
+    if (parseCarry(sh.mcarry).dis) errs.push("pilot disoriented in clouds: no attacks (16.2)");
+    if (cloudHides(sh, tg)) errs.push(callsign(tg) + " is hidden by clouds (16.2)");
     if (sh.pq === "Recruit" && sh.wia) errs.push("a wounded recruit may not attack (13.1)");
   }
 
@@ -367,7 +370,7 @@
   //  de voler l'avion seul (note finale de 13.1, « In A/C with no pilots left… ») ; l'avion n'est abattu que si AUCUN pilote
   //  (ni le pilote, ni un éventuel co-pilote) ne peut plus voler, pas dès que le PREMIER meurt.
   const pilotIdxs = p => crewNames(p).map((n, i) => i).filter(i => /^(co-)?pilot$/i.test(crewNames(p)[i]));
-  const flyable = (C, i) => C[i] !== "KIA" && C[i] !== "OUT";
+  const flyable = (C, i) => C[i] !== "KIA" && C[i] !== "OUT" && C[i] !== "BAIL";   // BAIL : sauté en parachute (05ra)
   const activePilot = p => { const C = crewSt(p); return pilotIdxs(p).find(i => flyable(C, i)); };          // undefined : plus aucun pilote
   //  un bombardier ou navigateur vivant (indemne), s'il y en a un, pour la prise de commande de secours (11.3)
   const bombNavIdx = p => { const C = crewSt(p), N = crewNames(p); return N.map((n, i) => i).filter(i => /bomb|nav/i.test(N[i])).find(i => flyable(C, i)); };
@@ -404,15 +407,19 @@
   const destroysAt = (p, k) => ["M", "H"].includes(clsOf(p)) ? 3 : 2;            // deux longerons / queues : F, L ; trois : M et plus
   function shotDown(tg, sh, why, L) {
     if (tg.status) return;
-    tg.status = "destroyed"; tg.killedTurn = state.turn; tg.killedStep = ""; L.push(callsign(tg) + " is shot down (" + why + ")");
+    tg.status = "destroyed"; tg.killedTurn = state.turn; tg.killedStep = ""; tg.downT = state.turn; tg.downWhy = why; if (tg.bail) tg.bail = Object.assign({}, tg.bail, { n0: tg.bail.n || 0 }); L.push(callsign(tg) + (/abandon/.test(why) ? " is lost (" : " is shot down (") + why + ")");
     if (sh && sh.side !== tg.side) { state.boost = Object.assign({}, state.boost, { [sh.side]: state.turn + 2 }); L.push(SIDES[sh.side].name + " side: +2 to initiative rolls for the next two game turns (8.1)"); }
   }
   // un critique : zone (D10 + mods), puis effet (times fois : critiques doubles ou triples des gros calibres, 11.2) ; ctx = { sh, defl, on12, beam, range, crack, area, dc (double crack), def (tir défensif), frontArc, rearArc }
   function applyCrit(tg, ctx, L, i, times) {
     const ta = adcOf(tg), sh = ctx.sh;
     let am = 0; const why = [];
-    if (ctx.front) { am--; why.push("−1 front"); if (ctx.on12) { am--; why.push("−1 12:00 line"); } }
-    if (ctx.rear) { am++; why.push("+1 rear"); }
+    // moteur au milieu du fuselage : pas de modificateur ; moteur à l'arrière : inversés ; Do 335 : −1 des deux côtés (17.4)
+    const pl = engPlace(ta), am1 = (v, t) => { am += v; why.push((v > 0 ? "+" : "−") + Math.abs(v) + " " + t); };
+    if (pl === "both") { if (ctx.front || ctx.rear) am1(-1, "engine at each end (17.4)"); }
+    else if (pl === "push") { if (ctx.front) am1(1, "front, pusher (17.4)"); if (ctx.rear) am1(-1, "rear, pusher (17.4)"); }
+    else if (pl === "mid") { if (ctx.front || ctx.rear) why.push("no front / rear modifier, mid-fuselage engine (17.4)"); }
+    else { if (ctx.front) { am1(-1, "front"); if (ctx.on12) am1(-1, "12:00 line"); } if (ctx.rear) am1(1, "rear"); }
     if (engines(ta) > 1) { am--; why.push("−1 multi-engine"); }
     const ad = dieRoll(10, "critical area", sh), cr = ctx.range <= 2 && sh && sh.crack ? (+ctx.crack || 0) : 0;
     let area = AREA(ad + am + cr);
@@ -462,9 +469,12 @@
       return;
     }
     if (area === "Cockpit") {
-      const m = Math.max(0, (ta.prot.cockpit || 0) - (ctx.beam ? 1 : 0));
+      const m = ctx.noProt ? 0 : Math.max(0, (ta.prot.cockpit || 0) - (ctx.beam ? 1 : 0));
       const d = d10("critical effect (cockpit)"), r = d + m;
       out("cockpit D10 " + d + modTxt(m) + " = " + r);
+      // 8 hommes ou plus : un deuxième jet, 7 ou plus = vide (Combat Tables page 2)
+      if (!ctx.second && crewNames(tg).length >= 8) { const d2 = d10("critical effect (cockpit, crew of 8 or more)"), r2 = d2 + m;
+        out("crew of 8 or more, second D10 " + d2 + modTxt(m) + " = " + r2 + (r2 >= 7 ? ": hollow space" : "")); if (r2 <= 6) crewHit(tg, r2 <= 3 ? "KIA" : "WIA", ctx, L); }
       if (r <= 3) crewHit(tg, "KIA", ctx, L);
       else if (r <= 6) crewHit(tg, "WIA", ctx, L);
       else if (r <= 8) { out("equipment and flight controls:"); if (depth < 2) { critEffect(tg, "Equipment", ctx, L, depth + 1); critEffect(tg, "Flight controls", ctx, L, depth + 1); } }
@@ -532,6 +542,7 @@
     const names = crewNames(tg), act = activePilot(tg);
     if (act !== undefined) {
       const q = pilotQty(tg, act);
+      if (act > 0 && !tg.pilot0) tg.pilot0 = { pq: tg.pq, ace: tg.ace, hero: tg.hero, crack: tg.crack, gifted: tg.gifted };   // qualités du pilote d'origine (PV, 13.2)
       if (act > 0 && tg.pq !== q) { tg.pq = q; tg.ace = tg.hero = tg.gifted = false; tg.crack = 0; L.push("    " + (names[act] || "co-pilot") + " takes the controls (" + q.toLowerCase() + ", 13.2)"); }
       return;
     }
@@ -540,6 +551,7 @@
     if (bn === undefined) { shotDown(tg, sh, why, L); return; }
     tg.bnRoll = true;
     const d = dieRoll(100, "bombardier/navigator takes over (11.3)", sh);
+    if (!tg.pilot0) tg.pilot0 = { pq: tg.pq, ace: tg.ace, hero: tg.hero, crack: tg.crack, gifted: tg.gifted };
     if (d <= 40) { tg.pq = "Recruit"; tg.wia = true; tg.ace = tg.hero = tg.gifted = false; tg.crack = 0;
       L.push("    " + (names[bn] || "crew " + (bn + 1)) + " takes over the controls: % " + pad2(d) + " ≤ 40, flies the rest of the game as a WIA recruit pilot (11.3)"); }
     else { L.push("    no pilot left: % " + pad2(d) + " > 40, " + (names[bn] || "crew " + (bn + 1)) + " fails to take over"); shotDown(tg, sh, why, L); }
@@ -561,6 +573,7 @@
         p.o2out = []; p.mcarry = knockOut(p, out, p.mcarry);
       }
     });
+    bailTurn(L); hiddenTurn(L);
     state.turn++;
     // moteur arrêté ce tour (11.3) : son feu s'éteint en D10 tours ; les contrôles de progression continuent jusque-là
     alive().forEach(p => Object.keys(p.eng || {}).forEach(i => {
@@ -577,7 +590,7 @@
   }
   function crewHit(tg, kind, ctx, L) {
     const C = crewSt(tg), names = crewNames(tg), pilots = pilotIdxs(tg);
-    const alive = C.map((s, i) => i).filter(i => C[i] !== "KIA" && !(ctx.nonPilot && pilots.includes(i)));
+    const alive = C.map((s, i) => i).filter(i => C[i] !== "KIA" && C[i] !== "BAIL" && !(ctx.nonPilot && pilots.includes(i)));
     if (!alive.length) { L.push("    no living crew member: no effect"); return; }
     const i = alive.length > 1 ? alive[dieRoll(alive.length, "which crew member", ctx.sh) - 1] : alive[0], who = names[i] || "crew " + (i + 1);
     const isPilot = pilots.includes(i);
@@ -768,7 +781,7 @@
   }
   //  membre d'équipage de l'arme (gunnerIdx) hors de combat ?
   function gunnerOut(p, g) {
-    const C = crewSt(p), i = gunnerIdx(p, g), off = k => C[k] === "KIA" || C[k] === "OUT" || asleep(p, k);
+    const C = crewSt(p), i = gunnerIdx(p, g), off = k => C[k] === "KIA" || C[k] === "OUT" || C[k] === "BAIL" || asleep(p, k);
     if (i > 0) return off(i) ? crewNames(p)[i] : null;
     return C.length > 1 && C.slice(1).every((s, k) => off(k + 1)) ? "gunner" : null;
   }
@@ -780,7 +793,7 @@
     const g = defs.find(x => /^TG/.test(x.id)) || defs.slice().sort((x, y) => span(x) - span(y))[0], i = g ? gunnerIdx(p, g) : -1;
     return i > 0 ? i : n - 1;
   }
-  const tailManDead = p => { const i = tailManIdx(p); return i > 0 && crewSt(p)[i] === "KIA"; };
+  const tailManDead = p => { const i = tailManIdx(p); return i > 0 && ["KIA", "BAIL"].includes(crewSt(p)[i]); };
   //  t est-il dans le champ de tir (lignes d'horloge et hauteur, sans limite de portée) de l'arme g, servie par un homme valide ?
   function gunCovers(p, g, t) {
     const A = defArcOf(p, g); if (!A || gunnerOut(p, g)) return false;
@@ -819,6 +832,8 @@
     if ((p.reload || {})[g.id] >= state.turn) why.push("reloading until the end of turn " + p.reload[g.id]);
     if (firedDef(p, g)) why.push(g.id + " already fired this turn (10.5)");
     if (!A) { why.push("no field of fire known for " + g.id); return { ok: false, why }; }
+    if (cloudHides(p, t)) why.push("target hidden by clouds (16.2)");
+    if (parseCarry(p.mcarry).dis) why.push("aircraft disoriented in clouds: no attacks (16.2)");
     const b = relBearing(p, t), h = rangeHex(p, t), dAlt = t.alt - p.alt;
     // arme à main : côté désigné (sinon le premier tir le désigne) ; changement de côté en cours
     const hs = A.sides && hhSideOf(p, g);
@@ -1017,7 +1032,7 @@
       L.push("  " + callsign(x) + ": " + n + "D10 (" + rolls.join("+") + ")" + (n === 2 ? " + " + Math.round(Math.abs(p.speed - q.speed) * 2) + " for the speed difference" : "") + " = " + hits + " hits (angle " + ang + "°)");
       const ta = adcOf(x); x.hits = (x.hits || 0) + hits; x.hitsLog = (x.hitsLog || []).concat({ turn: state.turn, n: hits, by: "collision" });
       const nc = Math.floor(hits / 3); for (let i = 0; i < nc; i++) applyCrit(x, { sh: null, range: 9 }, L, i + 1);
-      if (!x.status && ta && x.hits > ta.dmg[1]) { x.status = "destroyed"; x.killedTurn = state.turn; L.push("  " + callsign(x) + " destroyed (" + x.hits + " hits)"); }
+      if (!x.status && ta && x.hits > ta.dmg[1]) { x.status = "destroyed"; x.killedTurn = x.downT = state.turn; x.downWhy = "collision"; L.push("  " + callsign(x) + " destroyed (" + x.hits + " hits)"); }
     });
   }
   function doCheck(c) {
@@ -1035,6 +1050,12 @@
         else if (r <= 5) { const n = ["F", "L"].includes(clsOf(p)) ? 1 : 2; p.hits = (p.hits || 0) + n; L.push("  → " + n + " hit" + (n > 1 ? "s" : "")); const ta = adcOf(p); if (ta && p.hits > ta.dmg[1]) shotDown(p, null, "fire damage", L); }
         else if (r <= 9) L.push("  → fire continues");
         else { drop(c.f); if (!fuel) put("Minor fire" + tag); L.push("  → " + (fuel ? "fire goes out (fuel fed fire diminishes)" : "diminishes to a minor fire")); if (fuel) p.crits.push("Major fuel leak"); }
+      }
+      // réservoir devant le pilote (17.1) : 2e D10 ≤ 3 (−1 par cockpit déjà touché ainsi) → critique de cockpit sans protection
+      if (fuel && !p.status && pitFire(p)) {
+        const n = 3 - (p.pitHits || 0), e = dieRoll(10, "cockpit fire vulnerability (17.1)", p);
+        L.push("  Cockpit fire vulnerability: D10 " + e + (e <= n ? " ≤ " : " > ") + n + (e <= n ? ": cockpit critical, no protection" : ": no effect") + " (17.1)");
+        if (e <= n) { p.pitHits = (p.pitHits || 0) + 1; critEffect(p, "Cockpit", { sh: null, noProt: true }, L, 0); }
       }
     } else if (c.kind === "leak") {
       const d = dieRoll(10, "extra leakage", p);

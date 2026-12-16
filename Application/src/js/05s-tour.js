@@ -23,7 +23,7 @@
         { text: "Strafing, skip bombs, parafrags, CB dispenser drops and torpedo bombing allowed during movement (19 & 21).", empty: "ground attack and torpedo bombing are not handled by the page" },
         { text: "Reactive AAA fire allowed.", empty: "ground anti-aircraft fire is not handled by the page (by hand, if any)" },
         { text: "Roll for overstress, GLOC and red out checks.", note: "rolled by the page at « Apply end of turn »; an unconscious pilot then flies at random (5.7.1)" },
-        { text: "Check for pilot disorientation for cloud or night flying.", empty: "cloud / night disorientation is not handled by the page" }
+        { text: "Check for pilot disorientation for cloud or night flying.", empty: "clouds: rolled by the page at Apply (16.2); night flying is not handled" }
       ]
     },
     C: {
@@ -40,7 +40,7 @@
         { text: "Resolve fires, explosions or other progressive damage." },
         { text: "Check for air-to-air collisions." },
         { text: "Resolve combat scale forced landings or ditchings.", empty: "forced landings and ditchings are not handled by the page" },
-        { text: "Resolve aircrew bail out attempts (13.6).", empty: "parachute bail-out is not handled by the page" }
+        { text: "Resolve aircrew bail out attempts (13.6).", empty: "Combat tab, Bail outs: aircraft lost this turn, and crews who announced it in the Maneuver tab" }
       ]
     }
   };

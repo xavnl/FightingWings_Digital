@@ -35,7 +35,7 @@
     $("sForm").value = selected.form || ""; $("sNoRadio").checked = !!selected.noRadio;
     $("sCrits").textContent = "hits " + (p.hits || 0) + (isSevere(p) ? " (severe)" : "") + " · " + ((p.crits || []).length ? p.crits.join(", ") : p.critW ? "" : "no critical hit") + critWTxt(p) +
       (adcOf(p) && engText(p) ? " · " + engText(p) : "") + (p.wia ? " · pilot WIA" : "") + ((p.gunsOut || []).length ? " · out: " + p.gunsOut.join(", ") : "");
-    $("sStatus").textContent = p.status ? "Back in play (now " + p.status + ")" : "Remove from play (destroyed)"; $("sPq").value = p.pq; $("sAce").checked = p.ace; $("sHero").checked = p.hero; $("sGifted").checked = !!p.gifted; $("sCrack").value = String(p.crack);
+    $("sStatus").textContent = p.status ? "Back in play (now " + p.status + ")" : "Remove from play (destroyed)"; $("sPq").value = p.pq; $("sAce").checked = p.ace; $("sHero").checked = p.hero; $("sGifted").checked = !!p.gifted; $("sNoInst").checked = !!p.noInst; $("sCrack").value = String(p.crack);
     const hasCopilot = pilotIdxs(p).length > 1; $("sPq2Lbl").hidden = $("sPq2").hidden = !hasCopilot; if (hasCopilot) $("sPq2").value = p.pq2;
     if (document.activeElement !== $("sBomb")) $("sBomb").value = p.bomb || ""; if (document.activeElement !== $("sBombSoft")) $("sBombSoft").value = p.bombSoft || "";
     $("sRkt").value = p.rkt && RKT[p.rkt.t] ? p.rkt.t : ""; if (document.activeElement !== $("sRktN")) $("sRktN").value = rktN(p) || ""; $("sRktN").disabled = !$("sRkt").value;
@@ -79,7 +79,7 @@
     if (document.activeElement !== $("scBase")) $("scBase").value = S.base;
     if (document.activeElement !== $("scLen")) $("scLen").value = S.len || "";
     if (document.activeElement !== $("scNotes")) $("scNotes").value = S.notes || "";
-    $("scNorth").value = String(S.north);
+    $("scNorth").value = String(S.north); renderClouds();
     $("scBoard").value = S.board;
     $("scBoardNote").textContent = mapState[S.board] === "missing" ? "image not found: grid only (python tools/extract_vassal.py, then tools/build.py)" : "41 × 54 hexes, 1001 to 5054";
   }
@@ -121,7 +121,7 @@
   $("sLead").addEventListener("change", e => { selected.lead = e.target.value; refresh(); });
   $("sForm").addEventListener("change", e => { selected.form = e.target.value; refresh(); });
   $("sNoRadio").addEventListener("change", e => { selected.noRadio = e.target.checked; refresh(); });
-  $("sStatus").addEventListener("click", () => { selected.status = selected.status ? "" : "destroyed"; refresh(); });
+  $("sStatus").addEventListener("click", () => { const p = selected; if (p.status) { p.status = ""; p.downT = 0; p.downWhy = ""; p.bail = null; p.crew = (p.crew || []).map(s => s === "BAIL" ? "" : s); } else p.status = "destroyed"; refresh(); });
   $("sAce").addEventListener("change", e => { selected.ace = e.target.checked; refresh(); });
   $("sHero").addEventListener("change", e => { selected.hero = e.target.checked; refresh(); });
   $("sGifted").addEventListener("change", e => { selected.gifted = e.target.checked; refresh(); });

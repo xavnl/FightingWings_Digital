@@ -2,7 +2,7 @@
   const cbOpt = {};                                             // réglages du tir en préparation, par tireur (non gardés)
   const optOf = p => (cbOpt[p.id] = cbOpt[p.id] || {});
   const dfOpt = {};                                             // tir défensif en préparation, par avion
-  const crewTxt = p => { const C = crewSt(p), N = crewNames(p); return C.map((s, i) => { const z = flyable(C, i) && asleep(p, i) ? "unconscious" : "", w = (p.dis || {})[i] ? "(disabled after turn " + p.dis[i] + ")" : ""; return s || z ? [N[i] || "crew " + (i + 1), s, w, z].filter(Boolean).join(" ") : ""; }).filter(Boolean).join(", "); };
+  const crewTxt = p => { const C = crewSt(p), N = crewNames(p); return C.map((s, i) => { const z = flyable(C, i) && asleep(p, i) ? "unconscious" : "", w = (p.dis || {})[i] ? "(disabled after turn " + p.dis[i] + ")" : ""; return s || z ? [N[i] || "crew " + (i + 1), s === "BAIL" ? "bailed out" : s, w, z].filter(Boolean).join(" ") : ""; }).filter(Boolean).join(", "); };
   // contrôles de fin de tour : déjà jetés ce tour ? encore à jeter (aussi pour « What to do now? », 05x)
   const checkDone = c => (state.checks || []).some(x => x.turn === state.turn && x.key === c.kind + ":" + c.p.id + ":" + (c.f || c.why));
   const pendingChecks = () => endChecks().filter(c => !checkDone(c));
@@ -51,7 +51,7 @@
       const c = hitChance(S.mod, S.col);
       $("cbChance").textContent = (c ? "Chance to hit: " + num(c) + " % (" + ODDS_COLS[S.col] + ", LH mods " + (S.mod > 0 ? "+" : "") + S.mod + ")" : "No chance to hit at these odds.") + (S.second ? " 37mm or larger guns: " + num(hitChance(S.second.mod, S.second.col)) + " % or more." : "");
     } else $("cbChance").textContent = "";
-    renderFrat(); renderDefFire(); renderSting(); renderRockets(); renderStores();
+    renderFrat(); renderDefFire(); renderSting(); renderRockets(); renderStores(); renderBail();
     // tirs du tour, contrôles de fin de tour
     const shots = (state.shots || []).filter(s => s.turn === state.turn);
     $("cbShots").textContent = shots.length ? shots.map(s => s.text).join("\n\n") : "No shot this turn.";

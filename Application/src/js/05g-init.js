@@ -62,6 +62,7 @@
       if (P.perHex && dAlt > 100 * h) why.push("more than 100 ft higher or lower per hex from the leader");
       if (dHead > P.deg) why.push("facing more than " + P.deg + "° off the leader's");
     }
+    if (cloudHides(w, l)) why.push("the leader is hidden by clouds (16.2)");
     if (type === "fixed" && (w.fixOut || 0) >= state.turn) why.push("fixed formation limits exceeded: out of formation until the end of turn " + w.fixOut + " (8.5.1)");
     return { ok: !why.length, why, type, name: P.name, sub, noRadio: !!P.noRadio };
   }
@@ -78,6 +79,7 @@
   // ---- observation (8.1.2) : un avion ennemi est vu sauf s'il est dans les angles morts de TOUS les avions adverses ----
   //  angles morts de la fiche : « 6:00 line low », « Rear », « Rear low », « None » ; vue « Poor » : aveugle aussi sur les lignes 05 / 07
   function blindTo(v, q) {
+    if (cloudHides(v, q)) return true;                                  // nuages (16.2)
     const a = adcOf(v); if (!a) return false;
     const t = String(a.blind || "").toLowerCase(), b = relBearing(v, q); if (b === null || !t) return false;
     if (/none/.test(t) && (!tailManDead(v) || rearCovered(v, q))) return false;   // homme de queue tué : « None » devient « Rear » (8.1.2, 05p)
@@ -111,6 +113,9 @@
   function tailCheck(t, q) {
     const why = [], b1 = relBearing(t, q), b2 = relBearing(q, t), h = rangeHex(t, q), dAlt = q.alt - t.alt, vft = Math.abs(dAlt), hft = h * 300, tr = totalRange(t, q), en = enemies(t, q);
     if (pilotOutNow(t)) why.push("pilot unconscious: no tailing (5.7)");
+    if (leavingNow(t)) why.push("pilot bailing out: no tailing (13.5)");
+    if (parseCarry(t.mcarry).dis) why.push("pilot disoriented in clouds: no tailing (16.2)");
+    if (cloudHides(t, q)) why.push("hidden by clouds (16.2)");
     if (isOoc(t)) why.push("out-of-control aircraft may not tail (4.5)");
     if (isSpinning(q)) why.push("a spinning aircraft cannot be tailed (4.5.2)");
     if (en && t.pq === "Recruit") why.push("recruits may not tail enemy aircraft (13.1)");

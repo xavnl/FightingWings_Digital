@@ -243,7 +243,7 @@
   // ---- trajet prévu du tour (onglet Maneuver) : dans l'air, un point par FP, trait vers le sol et flèche du cap à la fin ----
   const trackGroup = new THREE.Group(); world.add(trackGroup);
   const altY = alt => Math.max(0, alt - state.scen.base) * ftUnit + 0.6;
-  const clearGroup = g => g.children.slice().forEach(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); g.remove(o); });
+  const clearGroup = g => g.children.slice().forEach(o => { if (o.geometry) o.geometry.dispose(); [].concat(o.material || []).forEach(m => m.dispose()); g.remove(o); });
   function drawTrack(track, color) {
     clearGroup(trackGroup);
     if (!track || track.length < 2) return;

@@ -130,6 +130,8 @@
     $("mvEndM").innerHTML = ends.map(([v, t]) => opt(v, t, mv.freeH ? "fh" : (mv.end || ""))).join("");
     // réglages en plus : correction après virage NG / inversé, aérofreins, attitude de sortie de vrille
     const ex = [];
+    if (a && !p.status && p.moved !== state.turn) { const bd = p.bailDecl && p.bailDecl.turn === state.turn ? (p.bailDecl.all ? "all" : "crew") : "", multi = crewNames(p).length > pilotIdxs(p).length;
+      ex.push('<label title="13.5: announced at the start of the move, rolled in the Combat Phase; if the pilot leaves, the aircraft flies randomly">Bail out <select data-x="bail">' + opt("", "no", bd) + (multi ? opt("crew", "crew, pilots stay", bd) : "") + opt("all", multi ? "everybody" : "yes", bd) + "</select></label>"); }
     if (R.fixNeed) ex.push('<label title="5.5, 5.9">After ' + esc(R.fixNeed) + ' <select data-x="fix">' + opt("nose", "nose one step toward the earth", mv.fix || "nose") + opt("alt", "lose 100 ft per 30°", mv.fix || "nose") + "</select></label>");
     if (a && /dive brakes/i.test(a.notes || "")) ex.push('<label title="4.2: 5 to 10 decel, declared at the start of the move">Dive brakes (kept until you close them) <select data-x="brakes">' +
       [0, 5, 6, 7, 8, 9, 10].map(v => opt(String(v), v ? v + " decel" : "closed", String(mv.brakes || 0))).join("") + "</select></label>");
@@ -146,6 +148,7 @@
         '</select> (raising a setting: benefit from next turn; lowering: benefit lost now; decel while deployed or transiting, more in landing setting)</label>');
     }
     if (a && gearTrail(p)) ex.push("<span>Landing gear trailing (gear / flap systems hit): −1/3 max attainable speed, 1/2 start speed in decel</span>");
+    else if (a && gearJammed(p)) ex.push("<span>Landing gear jammed " + (p.gear === "down" ? "down" : "up") + "</span>");
     else if (a && hasGear(p) && !R.random) ex.push('<label title="16.3.1">Landing gear <select data-x="gear">' + [["", "up"], ["down", "down"]].map(([v, t]) => opt(v, t, mv.gear || "")).join("") +
       '</select> (−1/3 max attainable speed and heavy decel while down or transiting; only flaps or gear may transit the same turn)</label>');
     if (cs.hh && !mv.hhRoll) ex.push('<label title="7.0">Hammerhead: bank on success <select data-x="hhBank">' + [0, 1, 2, 3, -2, -1].map(b => opt(String(b), BANKS[b], String(mv.hhBank === undefined ? 0 : mv.hhBank))).join("") + "</select></label>");
@@ -174,7 +177,7 @@
     if (R.cabNeed && !mv.cab) oo.push('<p class="warnline">Control cables jamming: D10 before moving, odd = TT rates or less, even = no effect.</p>' + btn("cab", "Cables (D10)"));
     if (R.tsOffer && !mv.ts && !R.tsRoll && !autoNow(R)) oo.push('<p class="warnline">' + (R.tsOffer.ng ? "NG " : "") + R.tsOffer.rate + (R.tsOffer.tr ? " transition" : " turn") + " below its minimum speed. Correct the move, or fly the mistake: the action is lost, its first decel is kept, and the aircraft turn stalls (4.6).</p>" + btn("tsgo", "Fly it as a turn stall (rolls the dice)"));
     if (R.tsRoll) oo.push('<p class="warnline">Turn stall' + (R.tsNeed ? " (" + esc(R.tsNeed) + ")" : ", deliberate") + ": D5" + modTxt(tsMod(p)) + " FPs out of control, D10 odd = roll left, even = right, D5 FPs of stall-rolling (4.6.1). Choose the power first.</p>" + btn("ts", "Turn stall (D5, D10, D5)"));
-    if (R.rndNeed) oo.push('<p class="warnline">' + (pilotGone(p) ? "Pilot unconscious" : "Recruit confused after a turn stall") + ': the page flies the aircraft with the Random Flight Table, one D10 each for attitude, bank' + (p.bank && p.bank !== 3 ? " and turn" : "") + " (5.7.1).</p>" + btn("rnd", "Random flight (D10)"));
+    if (R.rndNeed) oo.push('<p class="warnline">' + (t => t[0].toUpperCase() + t.slice(1))(rndWho(p)) + ': the page flies the aircraft with the Random Flight Table, one D10 each for attitude, bank' + (p.bank && p.bank !== 3 ? " and turn" : "") + " (5.7.1).</p>" + btn("rnd", "Random flight (D10)"));
     if (R.oocNeed === "recover" && !mv.ooc && pilotGone(p)) oo.push('<p class="warnline">Spinning, pilot unconscious: no recovery attempt (4.5.2, 5.7).</p>' + btn("recover", "Continue the spin"));
     else if (R.oocNeed === "recover" && !mv.ooc) oo.push('<p class="warnline">Spinning: spin recovery, % dice' + esc(M(stallMods(p, mv, cs, true))) + " (≤ 50: recovered, 4.5.2). Choose the power first.</p>" + btn("recover", "Spin recovery (%)"));
     if (R.ddNeed && !mv.dd) oo.push('<p class="warnline">Start speed above the adjusted safe dive speed: % dice' + esc(M(R.ddMods || [])) + " (≥ 95: destroyed, 4.7).</p>" + btn("dd", "Dangerous dive (%)"));
@@ -207,6 +210,7 @@
   $("mvEndM").addEventListener("change", e => { const mv = planOf(selected); mv.freeH = e.target.value === "fh"; mv.end = mv.freeH ? "" : e.target.value; mvChanged(); });
   $("mvExtra").addEventListener("change", e => {
     const k = e.target.dataset.x; if (!k) return;
+    if (k === "bail") { selected.bailDecl = e.target.value ? { turn: state.turn, all: e.target.value === "all" } : null; mvChanged(); return; }
     if (k === "wingLoad") { selected.wingLoad = e.target.checked; mvChanged(); return; }   // propre à l'avion, pas au tour
     if (k === "eng") { const mv = planOf(selected); mv.eng = Object.assign({}, mv.eng || selected.eth); if (e.target.value) mv.eng[e.target.dataset.e] = e.target.value; else delete mv.eng[e.target.dataset.e]; mvChanged(); return; }
     planOf(selected)[k] = e.target.type === "checkbox" ? e.target.checked : (k === "brakes" || k === "hhBank" ? +e.target.value : e.target.value);
@@ -297,7 +301,7 @@
   });
 
   // ---- fin du tour de l'avion : position, vitesse, reports ; contrôles d'overstress et de black / red out ; Log et trace ; Undo ----
-  const UNDO_KEYS = ["c", "r", "hex2", "head", "alt", "speed", "half", "acc", "pitch", "bank", "mcarry", "mv", "logs", "trail", "moved", "status", "crits", "mvT", "lastV", "fixOut", "form", "flaps", "gear", "brakes", "eth", "glocC"];
+  const UNDO_KEYS = ["c", "r", "hex2", "head", "alt", "speed", "half", "acc", "pitch", "bank", "mcarry", "mv", "logs", "trail", "moved", "status", "crits", "mvT", "lastV", "fixOut", "form", "flaps", "gear", "brakes", "eth", "glocC", "downT", "downWhy"];
   function applyMove() {
     const p = selected, R = simulate(p), mv = R.mvUsed || planOf(p); if (R.errs.length || p.moved === state.turn || p.status) return;
     p.undo = JSON.stringify(UNDO_KEYS.reduce((o, k) => (o[k] = p[k] === undefined ? null : p[k], o), {}));
@@ -327,7 +331,7 @@
       add(2 * Math.max(0, R.glocN - 1), "facings and steps at GLOC rates beyond the first");
       add(10 * (glocRun - 1), "continuous turns at GLOC rates after the first");
       N.forEach((nm, c) => {
-        if (C[c] === "KIA" || C[c] === "OUT") return;
+        if (!flyable(C, c)) return;
         const w = C[c] === "WIA" ? ((p.dis || {})[c] ? 40 : 20) : 0;
         const d = dieRoll(100, (R.redOut ? "red-out" : "black-out") + " check, " + nm + " (5.7)", p), res = d + modsSum(M) + w, wt = w ? " (+" + w + " wounded)" : "";
         if (res >= 95) { outN[c] = R.redOut ? 2 : 1 + Math.ceil(dieRoll(10, "black-out duration D5 (5.7)", p) / 2); parts.push(nm + ": % " + res + wt + " ≥ 95, out " + outN[c] + " turns"); }
@@ -339,14 +343,21 @@
     if (R.fixViol) { p.fixOut = state.turn + 1; if (wingmenOf(p).length) p.form = "flexible"; text += "\nFixed formation limits exceeded (" + R.fixViol.join(", ") + "): out of formation (8.5.1)"; }
     if (R.oilStarve) { p.crits = (p.crits || []).concat("Power loss"); text += "\nOil starvation: one step power loss critical hit (3.6)"; }
     if (R.flapsOverspeed) { p.crits = (p.crits || []).concat("Flaps jammed"); text += "\nOverspeed: flaps damaged, jam in place, no more benefit (16.3.1)"; }
+    // train endommagé : D10 à chaque manœuvre du train, ≤ 3 = il ne bouge pas et reste bloqué (16.3.1)
+    let gear = mv.gear || "";
+    if (hasGear(p) && gear !== (p.gear || "") && count(p, "Landing gear damaged") && !gearTrail(p) && !gearJammed(p)) {
+      const d = dieRoll(10, "moving a damaged landing gear (16.3.1)", p); text += "\nDamaged landing gear: D10 " + d + (d <= 3 ? " ≤ 3: does not move, jammed" : ": moves") + " (16.3.1)";
+      if (d <= 3) { gear = p.gear || ""; p.crits = (p.crits || []).concat("Landing gear jammed"); }
+    } else if (gearJammed(p)) gear = p.gear || "";
+    const cl = cloudCheck(p, R, cs0); if (cl) { text += "\n" + cl.text; if (cl.on) carry = (carry ? carry + " " : "") + "DISO"; }
     if (R.gearOverspeed) { p.crits = (p.crits || []).concat("Landing gear damaged"); text += "\nOverspeed: landing gear damaged (landing incident, 16.3.1)"; }
     p.logs = (p.logs || []).filter(x => x.turn !== state.turn).concat({ turn: state.turn, text });
     p.trail = (p.trail || []).filter(e => e.turn !== state.turn && e.turn > state.turn - 3).concat({ turn: state.turn, pts: R.track.map(q => ({ c: q.c, r: q.r, hex2: q.hex2, alt: q.alt, head: q.head, b: q.b })) });
     // VFPs joués (exception VFP de la transition suivante, 6.1.4) ; pas d'exception après un reversal, un décrochage, une sortie de vrille ou une correction NG
     const noExc = (R.trans && R.trans.e.rv) || R.stall || R.recovered || R.fixNeed || R.spin || R.tsDone;
     Object.assign(p, { c: R.endPos.c, r: R.endPos.r, hex2: R.endPos.hex2, head: R.endHead, alt: R.endAlt, speed: R.end, half: R.newHalf, acc: R.rem,
-      pitch: R.endPitch, bank: R.endBank, mcarry: carry, mv: null, moved: state.turn, lastV: noExc ? null : R.vTot, flaps: mv.flaps || "", gear: mv.gear || "", brakes: +mv.brakes || 0, eth: Object.assign({}, mv.eng || p.eth) });
-    if (R.destroyed) p.status = "destroyed"; else if (R.crash) p.status = "crashed";
+      pitch: R.endPitch, bank: R.endBank, mcarry: carry, mv: null, moved: state.turn, lastV: noExc ? null : R.vTot, flaps: mv.flaps || "", gear, brakes: +mv.brakes || 0, eth: Object.assign({}, mv.eng || p.eth) });
+    if (R.destroyed) { p.status = "destroyed"; p.downT = state.turn; p.downWhy = "wing or tail lost in its move"; if (p.bail) p.bail = Object.assign({}, p.bail, { n0: p.bail.n || 0 }); } else if (R.crash) p.status = "crashed";
     // ce que le combat doit savoir du mouvement : un point par FP (cap, virage en cours), rythme le plus haut, snap rolls,
     //  slip / skid, ET, NG, arc de fin, rang d'arrivée (le dernier entré dans un hex est décalé en arrière)
     state.seq = (state.seq || 0) + 1;
