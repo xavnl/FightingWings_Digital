@@ -575,7 +575,7 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
   droit qu'à UNE tentative de contrôle (retirée de `state.dz` dès qu'elle est contrôlée, collision ou non, dans `doCheck()` —
   PAS dans `endChecks()`, appelée à chaque rendu de l'onglet : la retirer dès qu'elle apparaît dans la liste l'aurait fait
   disparaître avant que le joueur ait pu cliquer) ; sinon elle expire simplement au tour suivant sans avoir servi.
-  **Simplification délibérée** : la règle dit que la zone disparaît aussi dès que les deux avions ont dépassé leurs lignes
+  **Simplification (remplacée au lot 39)** : la règle dit que la zone disparaît aussi dès que les deux avions ont dépassé leurs lignes
   3:00 / 9:00 respectives — pas réimplémenté (géométrie jugée trop complexe pour le bénéfice), remplacé par l'expiration au
   tour suivant ci-dessus. `state.dz` persisté (cleanGame / gameData, 03-partie.js) comme `state.shots` / `state.checks`.
 - Vérifié (12/12/2026, navigateur réel, par appel direct des fonctions exposées `window.__twd.simulate / shotOf / fire /
@@ -1694,6 +1694,21 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
 - `atMid(sh, n, fn)` replace le tireur à son FP n le temps de `fn`, puis le remet.
 - Vérifié (port 8825, copie de Vicious Bees) : échange complet joueur → arbitre → joueur suivant, refus, arbitre qui joue lui-même, dernier avion, avion suivant perdu, tir impossible, solo ;
   une centaine de tirs au hasard, tireur, cible ou les deux abattus.
+
+## Sol, atterrissage, planeurs, zone de danger pas à pas, équipages au hasard, dispersion (lot 39 ; 05re-sol-equipages.js nouveau, 03, 05d, 05e, 05g, 05p, 05r, 05rb, 05rc, 05rd, body, manuels, 16/12/2026)
+
+- Demande de l'utilisateur : « On continue avec les points de règles restants ».
+- **Au sol (16.3)** : `p.gnd` (null = en vol ; onglet Aircraft, « On the ground »), action du tour `mv.ga`. `simulate()` passe la main à `groundSim`, qui rejoue le moteur sur
+  une copie à 100 ft (`onG` : ni mini ni décrochage) puis ramène au sol ; `R.ground` = mouvement automatique. En l'air dans `gndTurn` (`advanceTurn`). Un avion au sol n'est ni tireur ni cible.
+- **Poser** : `mv.land` (numéro du FP), `mv.landS` (surface) ; contrôle `landLimits`, jets à Apply (`landEnd`, `landIncident`, `crashCrew`), annulables par Undo (`landUndo` garde tout ce que les
+  dés peuvent changer : y ajouter tout nouveau champ touché par `critEffect`). La page ne connaît pas la taille du terrain : bouton « Leaves the landing area ».
+- **Zone de danger (10.3)** : fin de la simplification du lot 9. `dzRun` suit les mouvements FP par FP (`z.mid`, `z.by` : tir pendant le mouvement) jusqu'au croisement ; un tir de la Combat Phase ne donne
+  plus de contrôle le tour même, seulement au tour suivant ; collision jugée à l'endroit où l'avion est entré.
+- **Volets sortis (5.8.1, 16.3.1)** : +1 decel par 30° et par pas de nez (`flapTurn`, dans `turnDecel`), qui manquait ; pas pour Gifted.
+- **Planeurs (17.6)** : `isGlider`, d'après le texte de la fiche ; aucune fiche du dossier, vérifié sur une fiche de test. Remorquage pas fait.
+- **Onglet Scenario** : tirage des pilotes (13.2, `genCrew`), dispersion (14.7, `scatter` : donne le nombre, les décalages se font à la main). **Game › Wounded crew** (11.3, `p.live`).
+- Vérifié (port 8825) : 3 000 mouvements et 1 433 tirs identiques à la version d'avant ; 567 atterrissages au hasard, décollage, roulage, 74 tirs frontaux suivis, 4 000 pilotes tirés, Undo, sauvegarde relue.
+- Pas fait : porte-avions, mouvements secrets (16.2), vol simplifié (16.5), attaque au sol, campagne, soleil et traînées ; un poser écrit dans un mouvement collé n'est pas lu.
 
 ## Partage d'une partie (tools/share.py, 5/12/2026, comme Warbirds Digital)
 

@@ -27,7 +27,7 @@
   const enemies = (p, q) => p.side !== q.side;
   const minSpeedOf = p => stallMin(p, bandOf(p.alt));                  // becs (5.8) : veteran / gifted jusqu'à 0.5 sous la mini ajustée
   // hors de contrôle (classe U, 8.1) : en vrille, décroché, en compressibilité, en turn stall (4.6)
-  const isOoc = p => { const cs = parseCarry(p.mcarry); return !!cs.spin || !!cs.comp || !!cs.hh || !!cs.ts || (minSpeedOf(p) !== null && p.speed < minSpeedOf(p)); };
+  const isOoc = p => { if (p.gnd) return false; const cs = parseCarry(p.mcarry); return !!cs.spin || !!cs.comp || !!cs.hh || !!cs.ts || (minSpeedOf(p) !== null && p.speed < minSpeedOf(p)); };
   const isSpinning = p => !!parseCarry(p.mcarry).spin;
   // classe d'agilité de la fiche (8.1) : « LD » = L (bombardier en piqué), « MF » = M (chasseur), « SH » = H
   const cardCls = p => ((adcOf(p) && adcOf(p).cls) || "F").toUpperCase();

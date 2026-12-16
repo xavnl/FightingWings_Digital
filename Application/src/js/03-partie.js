@@ -165,6 +165,7 @@
         tanks: p.tanks && +p.tanks.n > 0 ? { n: Math.round(+p.tanks.n), st: Math.round(+p.tanks.st || 0), pm: Math.round(+p.tanks.pm || 0) } : null, jettWhat: ["tanks", "stores"].includes(p.jettWhat) ? p.jettWhat : "",
         bay: ["doors", "snap"].includes(p.bay) ? p.bay : "", bayS: p.bayS === "open" ? "open" : "", bayT: Math.round(+p.bayT || 0), fuse: [2, 3].includes(+p.fuse) ? +p.fuse : 0, cutter: ["ext", "built"].includes(p.cutter) ? p.cutter : "", cable: Math.round(+p.cable || 0), rk: p.rk && typeof p.rk === "object" ? p.rk : null,
         surp: p.surp && typeof p.surp === "object" ? { k: p.surp.k === "night" ? "night" : "day", t: Math.round(+p.surp.t || 0) } : null, brk: p.brk && typeof p.brk === "object" ? p.brk : null, ram: p.ram && typeof p.ram === "object" ? p.ram : null,
+        gnd: p.gnd && typeof p.gnd === "object" ? p.gnd : null, live: p.live && typeof p.live === "object" ? p.live : {},   // au sol (16.3), temps laissé aux blessés (11.3) : 05re
         kami: ["vol", "self", "no"].includes(p.kami) ? p.kami : "", flr: Math.max(0, Math.round(+p.flr || 0)), flrT: Math.round(+p.flrT || 0), eluT: Math.round(+p.eluT || 0), nf: p.nf && typeof p.nf === "object" ? p.nf : null,
         killedTurn: Math.round(+p.killedTurn || 0), mvT: p.mvT && typeof p.mvT === "object" ? p.mvT : null,
         owner: String(p.owner || ""), decl: p.decl && typeof p.decl === "object" ? p.decl : null };   // multijoueur : joueur, tir déclaré (05h)
@@ -346,6 +347,7 @@
     if (d.hand) setHandSide(p, d.hand);
     delete d.hand;
     Object.assign(p, d);
+    if (p.gnd && p.alt > groundAt(p)) p.gnd = null;              // replacé en vol (16.3)
     return "";
   };
   // arme à main (Nell : FG) : côté annoncé dans la ligne de position, si rien n'est encore choisi ou si le côté change

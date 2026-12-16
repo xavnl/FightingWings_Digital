@@ -65,7 +65,7 @@
     return '<details data-engbox' + (engOpen || hurt || engText(p) ? " open" : "") + "><summary>Engines (11.3)" + (unbAdd(p) ? ": unbalanced power, minimum speeds +" + fmt1(unbAdd(p)) : "") + "</summary>" + rows +
       "<small>A shut off engine never restarts. One shut off attempt per turn." + (n > 1 ? " One feathering attempt per engine. With an engine out on one wing, idling an engine on the other wing balances the power." : "") + "</small></details>";
   }
-  const autoNow = R => R.stall || R.spin || R.comp || R.hh || R.random || R.oocNeed;
+  const autoNow = R => R.stall || R.spin || R.comp || R.hh || R.random || R.ground || R.oocNeed;
   function renderMv() {
     const p = selected, a = adcOf(p); let R = simulate(p);
     // turn stall reporté ou forcé : toujours la première ligne du mouvement (4.6.1)
@@ -112,7 +112,7 @@
     for (let v = third; v >= 0; v -= 0.5) pw.push(opt(String(v), "Cruise " + num(v), mv.power));
     pw.push(opt("idle", noProp(a) ? "Idle" : "Idle (speed −0.5)", mv.power));
     $("mvPower").innerHTML = pw.join("");
-    $("mvPower").disabled = R.powerLock !== undefined;
+    $("mvPower").disabled = R.powerLock !== undefined || (!!R.ground && R.ground !== "run");
     if (R.powerLock !== undefined) $("mvPower").value = String(R.powerLock);
     // transitions (FATT) depuis l'attitude de départ
     const tr = [opt("keep", "None (stay " + attLabel(R.sPos || 0, R.sInv) + ")", mv.trans || "keep")];
@@ -122,16 +122,16 @@
         opt(o.id, (d === "pull" ? "Pull " : "Push ") + o.e.label + " → " + attLabel(o.endPos, invSide(o.endPos) || ((o.endPos === 3 || o.endPos === 9) && R.sInv !== !!o.e.rv)) + ": " + o.e.code + (o.ok ? "" : " — " + (o.slow ? "turn stall: " : "") + o.why), mv.trans, !o.ok && !o.slow && mv.trans !== o.id)).join("") + "</optgroup>");
     });
     $("mvPitch").innerHTML = tr.join("");
-    $("mvPitch").disabled = !!(R.stall || R.spin || R.comp || R.recovered || R.hammerhead || R.random);
+    $("mvPitch").disabled = !!(R.ground || R.stall || R.spin || R.comp || R.recovered || R.hammerhead || R.random);
     // OC (6.1.3)
     const ocs = []; for (let v = R.ocUp || 0; v >= -(R.ocDn || 0); v -= 100) ocs.push(v);
     $("mvOc").innerHTML = ocs.map(v => opt(String(v), v ? (v > 0 ? "+" : "−") + Math.abs(v) + " ft" : "None", String(R.ocForced ? -(R.ocDn || 0) : (mv.oc || 0)))).join("");
-    $("mvOc").disabled = !!R.ocForced || !!R.random; $("mvEndM").disabled = !!R.random;
+    $("mvOc").disabled = !!R.ocForced || !!R.random || !!R.ground; $("mvEndM").disabled = !!R.random || !!R.ground;
     const ends = [["", "None"], ["or180", "Optional reverse 180° (LV / IV)"], ["or150", "Optional reverse 150° (banked)"], ["or120", "Optional reverse 120° (banked)"], ["fh", "Free HFP (pure vertical)"]];
     $("mvEndM").innerHTML = ends.map(([v, t]) => opt(v, t, mv.freeH ? "fh" : (mv.end || ""))).join("");
     // réglages en plus : correction après virage NG / inversé, aérofreins, attitude de sortie de vrille
     const ex = [];
-    if (a && !p.status && p.moved !== state.turn) { const bd = p.bailDecl && p.bailDecl.turn === state.turn ? (p.bailDecl.all ? "all" : "crew") : "", multi = crewNames(p).length > pilotIdxs(p).length;
+    if (a && !p.status && !p.gnd && p.moved !== state.turn) { const bd = p.bailDecl && p.bailDecl.turn === state.turn ? (p.bailDecl.all ? "all" : "crew") : "", multi = crewNames(p).length > pilotIdxs(p).length;
       ex.push('<label title="13.5: announced at the start of the move, rolled in the Combat Phase; if the pilot leaves, the aircraft flies randomly">Bail out <select data-x="bail">' + opt("", "no", bd) + (multi ? opt("crew", "crew, pilots stay", bd) : "") + opt("all", multi ? "everybody" : "yes", bd) + "</select></label>"); }
     if (R.fixNeed) ex.push('<label title="5.5, 5.9">After ' + esc(R.fixNeed) + ' <select data-x="fix">' + opt("nose", "nose one step toward the earth", mv.fix || "nose") + opt("alt", "lose 100 ft per 30°", mv.fix || "nose") + "</select></label>");
     if (a && /dive brakes/i.test(a.notes || "")) ex.push('<label title="4.2: 5 to 10 decel, declared at the start of the move">Dive brakes (kept until you close them) <select data-x="brakes">' +
@@ -150,7 +150,7 @@
     }
     if (a && gearTrail(p)) ex.push("<span>Landing gear trailing (gear / flap systems hit): −1/3 max attainable speed, 1/2 start speed in decel</span>");
     else if (a && gearJammed(p)) ex.push("<span>Landing gear jammed " + (p.gear === "down" ? "down" : "up") + "</span>");
-    else if (a && hasGear(p) && !R.random) ex.push('<label title="16.3.1">Landing gear <select data-x="gear">' + [["", "up"], ["down", "down"]].map(([v, t]) => opt(v, t, mv.gear || "")).join("") +
+    else if (a && hasGear(p) && !R.random && !R.ground) ex.push('<label title="16.3.1">Landing gear <select data-x="gear">' + [["", "up"], ["down", "down"]].map(([v, t]) => opt(v, t, mv.gear || "")).join("") +
       '</select> (−1/3 max attainable speed and heavy decel while down or transiting; only flaps or gear may transit the same turn)</label>');
     if (cs.hh && !mv.hhRoll) ex.push('<label title="7.0">Hammerhead: bank on success <select data-x="hhBank">' + [0, 1, 2, 3, -2, -1].map(b => opt(String(b), BANKS[b], String(mv.hhBank === undefined ? 0 : mv.hhBank))).join("") + "</select></label>");
     if (R.hhOk) ex.push('<label title="7.0"><input type="checkbox" data-x="hh"' + (mv.hh ? " checked" : "") + '> Declare Hammerhead at end of this move (vertical climb at adjusted min speed ± 0.5)</label>');
@@ -167,7 +167,7 @@
       tr2.querySelectorAll("input[data-k]").forEach(inp => { if (document.activeElement !== inp) inp.value = (L.act === "tstall" && x ? x : L)[inp.dataset.k] || 0; });
       tr2.querySelector("[data-txt]").innerHTML = x ? esc(x.note) + x.errs.map(e => '<span class="neg"><br>' + esc(e) + "</span>").join("") : "";
     });
-    const autoMove = !!(R.stall || R.spin || R.comp || R.hh || R.random);
+    const autoMove = !!(R.stall || R.spin || R.comp || R.hh || R.random || R.ground);
     $("mvNoLines").hidden = mv.lines.length > 0 || autoMove;
     // décrochage / vrille / piqué dangereux / compressibilité : jets au percentile, mouvement joué par la page
     const btn = (id, t) => '<button type="button" data-ooc="' + id + '">' + t + "</button>";
@@ -191,7 +191,7 @@
     $("mvOoc").innerHTML = oo.join("");
     $("mvLinesWrap").hidden = autoMove;
     $("mvAuto").hidden = !autoMove;
-    $("mvAuto").innerHTML = autoMove ? '<p class="note">' + (R.spin ? "Spin move: no FPs, the page turns and drops the aircraft (4.5.2)." : R.hh ? esc(R.transTxt || "") : R.random && !R.stall && !R.comp ? "Random flight: " + (R.rndNeed ? "roll first." : "the page flies the move (5.7.1).") :
+    $("mvAuto").innerHTML = autoMove ? '<p class="note">' + (R.ground ? "The page moves the aircraft " + esc(R.transTxt.replace("on the ground:", "on the ground (16.3):")) + "." : R.spin ? "Spin move: no FPs, the page turns and drops the aircraft (4.5.2)." : R.hh ? esc(R.transTxt || "") : R.random && !R.stall && !R.comp ? "Random flight: " + (R.rndNeed ? "roll first." : "the page flies the move (5.7.1).") :
       esc(R.transTxt || "") + " — the page flies the move: max diving VFPs first, then HFPs; no turns, rolls or maneuvers.") + "</p>" + '<pre class="lines">' + esc(R.lines.map(x => x.note).join("\n")) + "</pre>" : "";
     // messages, accel / decel
     $("mvMsgs").innerHTML = R.errs.map(e => '<p class="warnline">' + esc(e) + "</p>").join("") + R.warns.map(e => '<p class="note warn">' + esc(e) + "</p>").join("") +
@@ -306,7 +306,7 @@
   });
 
   // ---- fin du tour de l'avion : position, vitesse, reports ; contrôles d'overstress et de black / red out ; Log et trace ; Undo ----
-  const UNDO_KEYS = ["c", "r", "hex2", "head", "alt", "speed", "half", "acc", "pitch", "bank", "mcarry", "mv", "logs", "trail", "moved", "status", "crits", "mvT", "lastV", "fixOut", "form", "flaps", "gear", "brakes", "eth", "glocC", "downT", "downWhy", "bst", "brk", "ram", "rk", "bayS", "bayT", "cable"];
+  const UNDO_KEYS = ["c", "r", "hex2", "head", "alt", "speed", "half", "acc", "pitch", "bank", "mcarry", "mv", "logs", "trail", "moved", "status", "crits", "mvT", "lastV", "fixOut", "form", "flaps", "gear", "brakes", "eth", "glocC", "downT", "downWhy", "bst", "brk", "ram", "rk", "bayS", "bayT", "cable", "gnd"];
   function applyMove() {
     const p = selected, R = simulate(p), mv = R.mvUsed || planOf(p); if (R.errs.length || p.moved === state.turn || p.status) return;
     p.undo = JSON.stringify(UNDO_KEYS.reduce((o, k) => (o[k] = p[k] === undefined ? null : p[k], o), {}));
@@ -374,6 +374,7 @@
       before: state.planes.filter(q => q !== p && q.moved === state.turn).map(q => q.id) };
     const le = moveEnd(p, R, mv); if (le) p.logs[p.logs.length - 1].text += "\n" + le;      // soute, Me 163, câbles de ballon (05rd)
     const bt = boostEnd(p, R); if (bt) p.logs[p.logs.length - 1].text += "\n" + bt;      // après p.mvT : la puissance d'urgence compte pour le critique de moteur
+    gndApply(p, R);                                              // sol et atterrissage (05re)
     afterMove(p, bm);                                            // rupture du combat, éperonnage (05rc)
     const O = orderOf(), next = O && O.list.find(q => q.moved !== state.turn && !q.status);
     if (next) select(next); else { refresh(); centerOn(p); }

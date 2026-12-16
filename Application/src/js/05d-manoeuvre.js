@@ -124,6 +124,7 @@
   const flyRandom = p => pilotGone(p) || confused(p) || leavingNow(p) || lostInCloud(p);   // aussi : pilote qui saute (13.5), désorienté dans un nuage (16.2)
   // puissance imposée (celle du dernier mouvement) : manette bloquée (Combat Tables page 2) ou pilotes hors de combat (5.7.1) ; null = libre
   function powerLock(p) {
+    if (isGlider(adcOf(p))) return "idle";                        // planeur (17.6)
     if (rkOut(p)) return "idle";                                  // Me 163 sans poussée (17.3)
     const D = dmgOf(p); if (!D.jammed && !flyRandom(p)) return null;
     if (parseCarry(p.mcarry).idle) return "idle";
@@ -174,7 +175,7 @@
   function maxAttain(p, band, setting, boost) {
     const listed = maxRaw(p, band, setting, boost); if (listed === null) return null;
     const D = dmgOf(p), att = listed + D.maxAdd + (setting === "cruise" ? 0.5 * (D.slow - D.slowCr) : 0), cls = (adcOf(p) || {}).cls || "F";
-    let v = setting === "idle" || dmgOf(p).allOut ? fvt(listed, 2) :
+    let v = isGlider(adcOf(p)) ? att : setting === "idle" || dmgOf(p).allOut ? fvt(listed, 2) :
       setting === "cruise" ? (/^(F|MF)/.test(cls) ? att - (["HI", "VH", "EH", "UH"].includes(band) ? 1 : 1.5) : Math.min(att - 0.5, listed - 1)) : att;
     if (gearActive(p)) v -= fvt(v, 1);   // 16.3.1 : train sorti ou en transit, −1/3 vitesse maxi atteignable
     return v;
@@ -185,8 +186,10 @@
   const speedCol = speed => speed < 5 ? 0 : speed < 8 ? 1 : speed < 10 ? 2 : 3;   // colonnes 1.0-4.5, 5.0-7.5, 8.0-9.5, 10.0+
   const turnDecel = (p, rate) => {                          // decel par 30° (4.2) ; EZ = moitié du TT (FVT)
     const a = adcOf(p), td = (a && a.turnDecel) || { TT: 1, HT: 2, BT: 2, ET: 3 };
-    return rate === "EZ" ? fvt(td.TT, 2) : td[rate];
+    const v = rate === "EZ" ? fvt(td.TT, 2) : td[rate]; return v === undefined || v === null ? v : v + flapTurn(p);
   };
+  // volets sortis (5.8.1, 16.3.1) : +1 decel par 30° ou pas de nez, en plus de leur decel du tour ; jamais pour un pilote Gifted
+  const flapTurn = p => !p.gifted && flapEffLv(p) >= 1 ? 1 : 0;
   // 5.5.1 : à grande vitesse, decel d'un rythme plus bas (5.0+ : un cran, 8.0+ : deux, 10.0+ : trois ; jamais sous EZ)
   const decelRate = (rate, s) => RATES[Math.max(0, RATES.indexOf(rate) - (s >= 10 ? 3 : s >= 8 ? 2 : s >= 5 ? 1 : 0))];
   // accel / decel par 100 ft gagnés ou perdus (4.1, 4.2), selon la vitesse de départ
@@ -472,7 +475,7 @@
     const M = [], add = (v, t) => { if (v) M.push({ v, t }); };
     add(5 * Math.round((s - maxD) * 2), "each 0.5 above the safe dive speed");
     add(5 * (cs.dd || 0), "continuous turns of dangerous dive");
-    if (isSevere(p)) add(20, "severe damage");
+    if (isSevere(p)) add(20, "severe damage"); if (isGlider(adcOf(p))) add(20, "glider");
     add(10 * (sparHits(p) + tailHits(p)), "wing spar / tail structure hits");
     return M;
   }
@@ -579,6 +582,7 @@
   }
 
   function simulate(p) {
+    if (p.gnd && adcOf(p)) return groundSim(p);                  // au sol (16.3, 05re)
     if (adcOf(p) && flyRandom(p) && !planOf(p).rndPlan) return randomSim(p);
     const a = adcOf(p), R = { errs: [], warns: [], lines: [], acc: [], dec: [], notes: [], track: [], gUse: [] };
     let mv = planOf(p);
@@ -655,7 +659,7 @@
     let setting = idle ? "idle" : mv.power === "emer" || mv.power === "boost" ? "emer" : mv.power === "max" ? "mil" : +mv.power <= third + 1e-9 ? "cruise" : "mil";
     if (setting === "emer" && !boost && R.pemer === null) { warn("no emergency power listed at this speed and band: military power used"); setting = "mil"; }
     R.setting = setting;
-    const maxL = maxAttain(p, band, setting, boost), listedMax = maxRaw(p, band, setting, boost), minS = perfVal(p, band, "min"), maxD = perfVal(p, band, "dive");
+    const maxL = maxAttain(p, band, setting, boost), listedMax = maxRaw(p, band, setting, boost), minS = p.onG ? null : perfVal(p, band, "min"), maxD = perfVal(p, band, "dive");
     R.maxL = maxL; R.minS = minS; R.maxD = maxD;
     if (a && listedMax === null) err("the data card has no performance at this altitude band (" + band + ")");
     // plafond (6.3) : chargé / surchargé = 2e / 3e plafond de la fiche ; au-dessus : puissance ÷ 2, decel de montée, virages, manœuvres × 2
@@ -1411,6 +1415,7 @@
     if (upFt) addD(upFt / 100 * per100 * k2, "cl", "climb " + upFt + " ft × " + per100 + " per 100 ft at speed " + fmt1(s) + " (4.2)");
     if (downFt) addA(downFt / 100 * per100, "d", "dive " + downFt + " ft × " + per100 + " per 100 ft at speed " + fmt1(s) + " (4.1)");
     // ---- O. vitesse de fin (4.3, 4.4) ----
+    if (isGlider(a)) addD(1.5, "m", "glider (17.6)");
     if (bayDecel(p)) addD(1, "bb", "bomb bay doors open or moving (12.0)");
     if (D0.decel) addD(D0.decel, "dm", D0.decel + " × « +1 Decel » critical hit");
     if (p.acc > 0) addA(p.acc, "c", "accel carry (4.3)");
@@ -1437,6 +1442,7 @@
     R.hhOk = !R.stall && !R.tsLeft && !R.spin && !R.comp && !R.recovered && !R.crash && !R.destroyed && R.endPitch === 3 && hhMinS !== null && Math.abs(R.end - hhMinS) <= 0.5 + 1e-9 && !dmgOf(p).rudder;
     if (R.hhOk && mv.hh) R.carry = (R.carry ? R.carry + " " : "") + "HH";
     loadLimits(p, R, mv, err);                                   // réacteurs, bombes en soute (05rd)
+    landLimits(p, R, mv, err);                                   // poser (16.3, 05re)
     surpLimits(p, R, mv, err);                                   // avion surpris (14.6, 32.3.2)
     return R;
   }

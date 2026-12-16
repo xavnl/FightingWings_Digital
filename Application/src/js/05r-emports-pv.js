@@ -9,7 +9,7 @@
     else if (!dropsStores(p) && !dropsTanks(p)) why.push("the tanks left are permanently stuck");
     if (bayWhy(p) && dropsStores(p) && !rktN(p) && !dropsTanks(p)) why.push(bayWhy(p));
     if (p.status) why.push("out of play");
-    else if (pilotOutNow(p)) why.push("pilot unconscious (5.7)");
+    else if (p.gnd) why.push("on the ground"); else if (pilotOutNow(p)) why.push("pilot unconscious (5.7)");
     if (isInv(p.bank)) why.push("inverted attitude at the end of the move");
     if (mvt && mvt.ng) why.push("negative-G this turn");
     if (parseCarry(p.mcarry).hh && p.moved === state.turn) why.push("hammerhead declared this turn (7.0)");

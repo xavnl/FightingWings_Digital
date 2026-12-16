@@ -324,6 +324,7 @@
           <label for="sRkt">Rockets</label><div class="inl"><select id="sRkt" class="short" title="Air-to-air rockets (10.7)"></select><input id="sRktN" type="number" min="0" max="48" step="1" class="short" aria-label="Number of rockets"></div>
           <label for="sLoad">Load and tanks</label><div class="inl" style="flex-wrap:wrap"><select id="sLoad" style="width:auto" title="Load status (12.0): from the load points of the data card"><option value="">not loaded</option><option value="loaded">loaded</option><option value="overloaded">overloaded</option></select>
             <label title="12.0: each one may stick when jettisoned">drop tanks <input id="sTanks" type="number" min="0" max="6" step="1" class="short"></label></div>
+          <label for="sGnd">On the ground</label><div class="inl"><select id="sGnd" style="width:auto" title="16.3: stopped on the ground; taxi, take-off run in the Maneuver tab"><option value="">no, flying</option><option value="on">stopped, engines running</option><option value="off">stopped, engines off</option></select></div>
           <label>Special loads</label><details class="infobox"><summary>bomb bay, air-to-air fuse, cable cutters (12.0, 16.4, 20.7)</summary><div class="inl" style="flex-wrap:wrap">
             <select id="sBay" style="width:auto" aria-label="Where the bombs are"><option value="">bombs outside</option><option value="doors">bombs in a bay with doors</option><option value="snap">bombs in a snap-open bay</option></select>
             <select id="sFuse" style="width:auto" aria-label="Air-to-air bomb fuse" title="20.7: bombs of 1,100 lb. or less, chosen before play; enter their soft strength above"><option value="0">no air-to-air fuse</option><option value="2">air-to-air fuse, 2 turns</option><option value="3">air-to-air fuse, 3 turns</option></select>
@@ -426,6 +427,11 @@
           <label for="scFlHex">Ground flare</label><div class="inl" style="flex-wrap:wrap"><input id="scFlHex" class="short" autocomplete="off" placeholder="from hex"><small>toward</small><select id="scFlDir" style="width:auto" aria-label="Direction of fire"></select><button type="button" class="mini" id="scFlGo">Fire</button></div>
         </div>
         <p class="note" id="scMoreMsg" role="status"></p>
+        <div class="form">
+          <label for="scGenSide">Random crews</label><div class="inl" style="flex-wrap:wrap"><select id="scGenSide" style="width:auto" aria-label="Side"></select><select id="scGenStd" style="width:auto" aria-label="National training standard" title="National training standard (13.2), listed in the scenario booklet"></select><small>training</small><button type="button" class="mini" id="scGenGo" title="13.2: quality, ace, hero, crack shot, gifted and prior kills; replaces the present pilots. Keen eyes are not rolled: they only matter for interceptions">Roll the pilots</button></div>
+          <label for="scScat">Scatter formation</label><div class="inl" style="flex-wrap:wrap"><select id="scScat" style="width:auto"></select><label><input type="checkbox" id="scScatStr"> straggled</label><select id="scScatH" style="width:auto" aria-label="Time in the air"><option value="0">under 2 h in the air</option><option value="1">2 h or more</option><option value="2">5 h or more</option></select><button type="button" class="mini" id="scScatGo" title="14.7: how many aircraft shifts the other side may make at set-up">Roll</button></div>
+        </div>
+        <p class="note" id="scGenMsg" role="status"></p>
         <p class="note" id="scWxMsg" role="status"></p><p class="note" id="scCloudNote"></p>
         <details class="infobox" style="margin-top:8px"><summary>ⓘ What is this?</summary>
         <p class="note">Clouds (16.2) cover the whole map. An aircraft at the base or top altitude skims the cloud and is seen from that side; inside, aircraft see each other at range 1 only (2 if the target burns).
@@ -517,6 +523,10 @@
       <section aria-labelledby="vpTitle">
         <h2 id="vpTitle">Victory points <small>(so far)</small></h2>
         <div id="vpBox"></div>
+      </section>
+      <section aria-labelledby="gmwTitle" id="gmWndSec" hidden>
+        <h2 id="gmwTitle">Wounded crew <small>(11.3; after the game)</small></h2>
+        <div id="gmWnd"></div>
       </section>
       <section aria-labelledby="manTitle">
         <h2 id="manTitle">Manuals</h2>

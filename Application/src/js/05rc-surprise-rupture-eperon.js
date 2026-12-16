@@ -51,7 +51,7 @@
   //  classe d'agilité : L au-dessous de F pour la rupture automatique ; pour la poursuite, L non chargé = F
   const agiB = (p, soft) => ({ H: 1, M: 2, L: soft && !loadRank(p) ? 4 : 3 })[clsOf(p)] || 4;
   const maxLevel = p => adcOf(p) ? maxAttain(p, bandOf(p.alt), "mil") || 0 : 0;
-  const foes = p => alive().filter(q => enemies(p, q));
+  const foes = p => alive().filter(q => enemies(p, q) && !q.gnd);
   //  avions qui doivent rompre ensemble : formation fixe, ou classes H et M en formation flexible au début du tour
   function brkUnit(p) {
     const I = initOf(), fx = q => I.fixed ? !!I.fixed[q.id] : inFixed(q), inF = q => I.inForm ? !!I.inForm[q.id] : inForm(q);
@@ -163,7 +163,7 @@
 
   // ---- réglages de l'onglet Maneuver ----
   function moreExtra(p) {
-    if (p.status || p.moved === state.turn || !adcOf(p) || flyRandom(p)) return loadExtra(p);
+    if (p.status || p.moved === state.turn || !adcOf(p) || p.gnd || flyRandom(p)) return loadExtra(p);
     const ex = loadExtra(p), on = brkOn(p), w = brkWhy(p), U = brkUnit(p), K = ramKinds(p), k = ramming(p);
     if (foes(p).length && (on || state.turn > 5 || p.brk)) ex.push('<label title="8.4: declared at the start of the move, from turn 6. Five moves ending further from the nearest enemy, with no attack on it and no pursuit. No attacks meanwhile (defensive fire and jettison allowed)">Breaking off <select data-x="brk">' +
       selOpt("", "no", on ? "1" : "") + selOpt("1", on ? "yes, " + p.brk.n + " of 5 moves done" : "start" + (U.length > 1 ? ", " + U.length + " aircraft together" : "") + (w ? " — " + w : ""), on ? "1" : "", !on && !!w) + "</select></label>");
@@ -175,7 +175,7 @@
     return true;
   }
   function moreOoc(p, btn) {
-    if (p.status || !adcOf(p)) return [];
+    if (p.status || !adcOf(p)) return []; if (p.gnd) return gndOoc(p);
     const out = [], w = p.moved !== state.turn && kamiWhy(p), s = surprised(p);
     if (s && p.moved !== state.turn) out.push('<p class="warnline">Surprised: ' + (s === "night" ? "straight and level, no gun fire, until attacked or until it sees an attacker (32.3)" : "straight ahead at cruise power or less, no change of attitude or bank, minimum VFPs, this turn" + (p.noRadio && state.turn === p.surp.t ? " and the next one if not attacked (no radio)" : "") + " (14.6)") + ".</p>");
     if (w) out.push('<p class="warnline">Optional: self-sacrifice, ' + esc(w) + " — % ≤ 40, only one roll in the game (23.1).</p>" + btn("kami", "Self-sacrifice (%)"));
@@ -348,7 +348,7 @@
         if (b) { b.mid = true; T.push(b.text); }
       }
     }
-    const Z = (state.dz || []).filter(z => !dz0.includes(z)); if (Z.length > 1) state.dz = dz0.concat(Z[0]);                   // une seule zone de danger pour la paire
+    const Z = (state.dz || []).filter(z => !dz0.includes(z)); Z.forEach(z => { z.mid = i; z.by = sh.id; }); if (Z.length > 1) state.dz = dz0.concat(Z[0]);                   // une seule zone de danger pour la paire
     return { text: T.join("\n\n") };
   }
 

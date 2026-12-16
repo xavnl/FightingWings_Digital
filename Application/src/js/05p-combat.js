@@ -155,6 +155,7 @@
 
   // ---- interdits communs aux tirs du pilote (armes fixes, roquettes) ----
   function attackBans(sh, tg, errs) {
+    if (sh.gnd || tg.gnd) errs.push(callsign(sh.gnd ? sh : tg) + " is on the ground" + (sh.gnd ? "" : ": strafing is not covered by the page"));
     const mvt = thisMove(sh), I = initOf();
     if (!canFire(sh)) errs.push(callsign(sh) + " is out of play");
     else if (!canShoot(sh)) errs.push(callsign(sh) + " was shot down by defensive fire, resolved before the fixed gun attacks (8.3)");
@@ -439,6 +440,7 @@
   function critEffect(tg, area, ctx, L, depth) {
     const ta = adcOf(tg), sh = ctx.sh, add = c => { tg.crits = (tg.crits || []).concat(c); if (/fire/i.test(c)) tg.fireNew = Object.assign({}, tg.fireNew, { [c]: state.turn }); }, has = c => count(tg, c);
     const d10 = what => dieRoll(10, what, sh), out = t => L.push("    " + t);
+    if (isGlider(ta)) { if (area === "Engine") area = "Cockpit"; else if (area === "Fuel tanks" || area === "Equipment") { out("cargo bay hit: no effect on the flight (17.6)"); return; } }
     const kill = why => shotDown(tg, sh, why, L), wreck = why => { if (!tg.status) tg.wreck = true; kill(why); };   // wreck : épave, risque de collision (3.3)
     if (area === "Hollow space") { out("no effect"); return; }
     if (area === "Engine") {
@@ -582,7 +584,7 @@
         p.o2out = []; p.mcarry = knockOut(p, out, p.mcarry);
       }
     });
-    bailTurn(L); hiddenTurn(L); surpTurn(L); breakTurn(L); slTurn(L); loadTurn(L);
+    bailTurn(L); hiddenTurn(L); surpTurn(L); breakTurn(L); slTurn(L); loadTurn(L); gndTurn(L); dzTurn();
     state.turn++; nightTurn(L);
     // moteur arrêté ce tour (11.3) : son feu s'éteint en D10 tours ; les contrôles de progression continuent jusque-là
     alive().forEach(p => Object.keys(p.eng || {}).forEach(i => {
@@ -822,7 +824,7 @@
   const isTurret = g => /^(FT|TT|BT|RT|WT)/.test(g.id);
   function defFireWhy(p, g) {
     const mvt = thisMove(p), cls = (adcOf(p) || {}).cls || "F", fmd = /^(F|MF)/.test(cls) || /D/.test(cls), why = [];
-    if (!canFire(p)) why.push("out of play");
+    if (!canFire(p)) why.push("out of play"); if (p.gnd) why.push("on the ground");
     if (surprised(p) === "night") why.push("surprised at night: no gun fire yet (32.3)");
     if (mvt && mvt.ng) why.push("negative-G this turn");
     if (mvt && mvt.snaps) why.push("snap roll this turn");
@@ -871,7 +873,7 @@
   function defOf(target, gunners, o) {
     const S = { errs: [], warns: [], mods: [], notes: [], tg: target, parts: [] };
     if (!target) { S.errs.push("choose a target"); return S; }
-    const ta = adcOf(target); if (!ta) { S.errs.push("no data card for the target"); return S; }
+    const ta = adcOf(target); if (!ta) { S.errs.push("no data card for the target"); return S; } if (target.gnd) S.errs.push(callsign(target) + " is on the ground");
     if (!(o && o.frat) && (initOf().unsighted || {})[target.id]) S.errs.push(callsign(target) + " started the turn unsighted (8.1.2)");
     gunners.forEach(({ p, g }) => {
       const w = defFireWhy(p, g), d = defGunOn(p, g, target);
@@ -993,7 +995,7 @@
     });
     // empilements (3.2) : même position, même altitude ; limites sûres selon la formation et la classe
     ramChecks(out);                                              // éperonnages (ch. 23, 05rc)
-    const A = alive(), seen = new Set(), I = initOf();
+    const A = alive().filter(p => !p.gnd), seen = new Set(), I = initOf();
     A.forEach(p => {
       const key = posName(p) + "@" + p.alt; if (seen.has(key)) return; seen.add(key);
       const st = A.filter(q => posName(q) + "@" + q.alt === key); if (st.length < 2) return;
@@ -1025,14 +1027,14 @@
       if (near.length) out.push({ kind: "wreck", p, pool: near, why: "destroyed at range 0 of another aircraft" });
     });
     // zones de danger du head-on (10.3) : collision si l'un entre dans 1 hex / ± 300 ft de l'autre pendant le mouvement qui suit la
-    //  déclaration ; expire au tour suivant si jamais déclenchée (simplifié, voir fire()) ; la zone n'est retirée qu'à sa résolution
+    //  déclaration, point par point (dzRun, 05re), jusqu'à ce qu'ils se soient croisés ; la zone n'est retirée qu'à sa résolution
     //  (doCheck), pas ici (endChecks est appelée à chaque rendu, juste pour lister les contrôles encore à faire) — seul le nettoyage
     //  des zones trop vieilles (plus aucune chance d'être déclenchées) est fait ici, sans effet sur celles encore actives
     state.dz = (state.dz || []).filter(z => state.turn <= z.turn + 1);
     state.dz.forEach(z => {
       const p = state.planes.find(q => q.id === z.a), t = state.planes.find(q => q.id === z.b);
       if (!p || !t || p.status || t.status) return;
-      if (rangeHex(p, t) <= 1 && Math.abs(p.alt - t.alt) <= 300.01) out.push({ kind: "dz", p, pool: [t], why: "head-on danger zone (10.3)", dz: z });
+      const x = dzRun(z).hit; if (x) out.push(x.first === t.id ? { kind: "dz", p: t, pool: [p], why: "head-on danger zone (10.3)", dz: z, at: x } : { kind: "dz", p, pool: [t], why: "head-on danger zone (10.3)", dz: z, at: x });
     });
     return out;
   }
@@ -1096,16 +1098,16 @@
       const big = Math.max(...all.map(q => (adcOf(q) && adcOf(q).size) || 0)); if (big) M.push([5 * big, "size"]);
       const pq = { Recruit: 10, Green: 5, Veteran: -5 }[p.pq] || 0; if (pq) M.push([pq, p.pq.toLowerCase()]); if (p.hero || p.ace) M.push([-5, "hero / ace"]);
       if (c.kind === "shot0") M.push([5, "range 0 shot"]); if (c.kind === "ram") M.push([c.ram === "t1" ? 15 : 30, RAM[c.ram]]);
-      const t0 = pool[0], b = t0 ? relBearing(t0, p) : null;
+      const t0 = pool[0], put = q => c.at && q && c.at[q.id] ? Object.assign({}, q, c.at[q.id], { bank: c.at[q.id].b || 0 }) : q, pv = put(p), tv = put(t0), b = t0 ? relBearing(tv, pv) : null;   // zone de danger : positions au moment de l'entrée
       if (b !== null && Math.abs(b) > 90.01) M.push([-5, "entered from aft of the 3 / 9 line"]);
-      else if (b !== null && t0) M.push([Math.round(combSpeed(deflection(p, t0).fin, p.speed, t0.speed)), "entered from the front: combined speed"]);
+      else if (b !== null && t0) M.push([Math.round(combSpeed(deflection(pv, tv).fin, p.speed, t0.speed)), "entered from the front: combined speed"]);
       if (pool.length && pool.every(q => p.speed < q.speed)) M.push([-5, "slower than all others"]);
       if (c.kind === "dz" && t0) {
         // modificateurs propres à la zone de danger du head-on (10.3, Combat Tables page 1)
         const crrM = [0, 5, 10, 20, 30][Math.min(5, c.dz.inside) - 1]; if (crrM) M.push([crrM, "head-on shot CRR range"]);
         const turning = q => q.bank !== 0 && q.bank !== 3;
-        if (turning(p)) M.push([-5, callsign(p) + " turning"]); if (turning(t0)) M.push([-5, callsign(t0) + " turning"]);
-        const firedAt = (x, y) => (state.shots || []).some(s => s.turn === state.turn && s.sh === x.id && s.tg === y.id && !s.def && !s.jett && !s.rkt && !s.aborted);
+        if (turning(pv)) M.push([-5, callsign(p) + " turning"]); if (turning(tv)) M.push([-5, callsign(t0) + " turning"]);
+        const firedAt = (x, y) => (state.shots || []).some(s => s.turn === c.dz.turn && s.sh === x.id && s.tg === y.id && !s.def && !s.jett && !s.rkt && !s.aborted);
         if (!firedAt(p, t0)) M.push([-5, callsign(p) + " did not fire fixed guns at " + callsign(t0)]);
         if (!firedAt(t0, p)) M.push([-5, callsign(t0) + " did not fire fixed guns at " + callsign(p)]);
         const ipq = { Recruit: 10, Green: 5, Veteran: -5 }[c.dz.pq] || 0; const ipqMod = ipq + (c.dz.hero ? -5 : 0) + (c.dz.gifted ? -5 : 0); if (ipqMod) M.push([ipqMod, "instigating pilot quality"]);

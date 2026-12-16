@@ -26,7 +26,7 @@
   // ---- réacteurs (4.3.1) et Me 163 (17.3) ----
   const isRkt = a => !!a && (/komet|\bme[ .-]*163/i.test(a.name || "") || /\brocket\s+(engine|motor)/i.test(a.engine || ""));
   const isJet = a => !!a && !isRkt(a) && /turbo-?\s?jet|\bjets?\b/i.test((a.engine || "") + " " + (a.enginePower || ""));
-  const noProp = a => isJet(a) || isRkt(a), PW = ["idle", "cruise", "mil", "emer"], PWN = { idle: "idle", cruise: "cruise", mil: "military", emer: "emergency" };
+  const noProp = a => isJet(a) || isRkt(a) || isGlider(a), PW = ["idle", "cruise", "mil", "emer"], PWN = { idle: "idle", cruise: "cruise", mil: "military", emer: "emergency" };
   const lastSet = p => p.mvT && p.mvT.turn === state.turn - 1 && PW.includes(p.mvT.setting) ? p.mvT.setting : "";
   function startPower(p) { const v = surpPower(p); return v === "max" && adcOf(p) && isJet(adcOf(p)) && lastSet(p) === "idle" ? String(fvt(powerMax(p, bandOf(p.alt), p.speed) || 0, 1)) : v; }
   //  Komet : 8 minutes de carburant (p.rk.min), une par 100 points d'accel ou moins ; G négatifs : idle pendant 30 tours
@@ -157,6 +157,7 @@
     if (p.bay === "doors") ex.push('<label title="12.0: opening or closing takes the whole turn; 1 decel on every turn the doors open, are open or close">Bomb bay doors <select data-x="bay">' + selOpt("", p.bayS ? "close" : "closed", bayTarget(p)) + selOpt("open", p.bayS ? "open" : "open (1 decel)", bayTarget(p)) + "</select></label>");
     if (p.cutter && (state.scen.bal || []).length) ex.push('<label title="16.4: collision on D10 ≤ 9 instead of ≤ 5">Balloon cables <select data-x="cutTry">' + selOpt("", "avoid", mv.cutTry ? "1" : "") + selOpt("1", "try to hit them", mv.cutTry ? "1" : "") + "</select></label>");
     if (isRkt(a)) ex.push('<span title="17.3: one minute per 100 points of accel or less">Rocket fuel: ' + rkLeft(p) + " min" + (rkOut(p) ? ", <b>" + rkOut(p) + "</b>" : "") + "</span>");
+    if (p.gnd) ex.push(gndChoices(p)); else ex.push(...landExtra(p));   // sol (16.3, 05re)
     return ex;
   }
   function renderLoads() {
@@ -183,7 +184,7 @@
   function renderLoadSet() {
     const p = selected, act = document.activeElement, set = (id, v) => { if (act !== $(id)) $(id).value = v; };
     $("sLoad").value = p.load || ""; set("sTanks", tanksN(p) || ""); $("sBay").value = p.bay || ""; $("sFuse").value = String(p.fuse || 0); $("sCutter").value = p.cutter || ""; $("sRkBox").hidden = !isRkt(adcOf(p)); set("sRkMin", (p.rk || {}).min === undefined ? 8 : p.rk.min);
-    set("scGround", state.scen.ground || ""); set("scHills", (state.scen.hills || []).map(h => hexName(h.c, h.r) + ":" + h.a).join(", "));
+    renderSetup(); set("scGround", state.scen.ground || ""); set("scHills", (state.scen.hills || []).map(h => hexName(h.c, h.r) + ":" + h.a).join(", "));
     $("scBalTxt").innerHTML = (state.scen.bal || []).map(b => esc(balName(b)) + " " + altName(balAlt(b)) + ' <button type="button" class="mini" data-baldel="' + b.id + '">Remove</button>').join(" "); drawLand();
   }
   onCh("sLoad", (t, p) => { p.load = t.value; }); onCh("sTanks", (t, p) => { const n = clamp(Math.round(+t.value || 0), 0, 6); p.tanks = n ? { n, st: 0, pm: 0 } : null; });
