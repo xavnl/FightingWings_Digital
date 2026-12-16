@@ -254,6 +254,7 @@
       if (p.mvT && Array.isArray(p.mvT.pts)) p.mvT.pts.forEach(q => { const r = shiftPos(q, n, a).pos; q.c = r.c; q.r = r.r; q.hex2 = r.hex2; });
     });
     (state.scen.flares || []).concat(state.scen.sl || [], state.scen.hills || [], state.scen.bal || [], state.scen.tg || [], state.scen.pall || [], state.bz || [], (state.fo || []).filter(f => f.c !== null), (state.gb || []).flatMap(b => b.imp || [])).forEach(f => { const r = shiftPos({ c: f.c, r: f.r, hex2: null }, n, a).pos; f.c = r.c; f.r = r.r; });
+    (state.scen.cv || []).forEach(s => { const r = shiftPos(s, n, a).pos; s.c = r.c; s.r = r.r; s.hex2 = r.hex2; });
     (state.gb || []).forEach(b => { const r = shiftPos({ c: b.tc, r: b.tr, hex2: null }, n, a).pos; b.tc = r.c; b.tr = r.r; });
     state.planes.forEach(p => (p.aim || []).forEach(x => x.pts.forEach(q => { const r = shiftPos(q, n, a).pos; q.c = r.c; q.r = r.r; q.hex2 = r.hex2; })));
     (state.aab || []).concat(state.gb || []).forEach(f => { const r = shiftPos(f, n, a).pos; f.c = r.c; f.r = r.r; f.hex2 = r.hex2; });

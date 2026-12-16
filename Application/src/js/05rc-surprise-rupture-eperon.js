@@ -159,6 +159,7 @@
     }
     const k = ramming(p); if (k && !p.status) { const ids = ramMeet(p, k).map(q => q.id); p.mvT.ram = { k, ids }; T.push("Ramming (" + RAM[k] + "): " + (ids.length ? ids.map(i => callsign(planeById(i))).join(", ") + " reached, roll it now in Combat › End of turn checks" : "no target reached") + " (23)"); }
     if (T.length && (p.logs || []).length) p.logs[p.logs.length - 1].text += "\n" + T.join("\n");
+    towFollow(p);                                                // planeur remorqué (17.6, 05rh)
   }
 
   // ---- réglages de l'onglet Maneuver ----
@@ -176,8 +177,8 @@
     return true;
   }
   function moreOoc(p, btn) {
-    if (p.status || !adcOf(p)) return []; if (p.gnd) return gndOoc(p);
-    const out = sfrOoc(p, btn), w = p.moved !== state.turn && kamiWhy(p), s = surprised(p);
+    if (p.status || !adcOf(p)) return []; if (p.gnd) return gndOoc(p).concat(towOoc(p));
+    const out = towOoc(p).concat(sfrOoc(p, btn)), w = p.moved !== state.turn && kamiWhy(p), s = surprised(p);
     if (s && p.moved !== state.turn) out.push('<p class="warnline">Surprised: ' + (s === "night" ? "straight and level, no gun fire, until attacked or until it sees an attacker (32.3)" : "straight ahead at cruise power or less, no change of attitude or bank, minimum VFPs, this turn" + (p.noRadio && state.turn === p.surp.t ? " and the next one if not attacked (no radio)" : "") + " (14.6)") + ".</p>");
     if (w) out.push('<p class="warnline">Optional: self-sacrifice, ' + esc(w) + " — % ≤ 40, only one roll in the game (23.1).</p>" + btn("kami", "Self-sacrifice (%)"));
     if (foes(p).length && (p.moved !== state.turn || alive().every(q => q.moved === state.turn)) && !autoBreak(p)) out.push('<p class="note">The conditions of an automatic break-off are met (8.4).</p>' + btn("leave", "Leave the battle"));

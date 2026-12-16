@@ -291,8 +291,9 @@
   const CM_LAND = /(?:\btouch(?:es)?[\s-]*down\b|\bland(?:s|ing)?\s+(?:after|at|in|on)\b).*$/i;
   function cmLandFrom(t, f) {
     const n = /\bFP\s*#?\s*(\d+)/i.exec(t), h = /\b(\d{4})(?:\s*[\/|]\s*(\d{4}))?\b/.exec(t);
+    const ship = /carrier|\bdeck\b|\bCV\b/i.test(t) && (cvs().find(s => t.toLowerCase().includes(s.name.toLowerCase())) || cvs()[0]);
     return { n: n ? +n[1] : 0, hex: h ? [h[1], h[2]].filter(Boolean).sort().join("/") : "", f,
-      sf: /\brough\b/i.test(t) && /water|sea/i.test(t) ? "rough" : /water|\bsea\b|ditch/i.test(t) ? "calm" : /grass|dirt/i.test(t) ? "grass" : /open country|\bfield\b(?<!air field)|meadow/i.test(t) ? "open" : /runway|strip|airfield|aerodrome/i.test(t) ? "run" : "" };
+      sf: ship ? "cv:" + ship.id : /\brough\b/i.test(t) && /water|sea/i.test(t) ? "rough" : /water|\bsea\b|ditch/i.test(t) ? "calm" : /grass|dirt/i.test(t) ? "grass" : /open country|\bfield\b(?<!air field)|meadow/i.test(t) ? "open" : /runway|strip|airfield|aerodrome/i.test(t) ? "run" : "" };
   }
   //  numéro du FP du poser, cherché sur le trajet rejoué : écrit, sinon l'hex, sinon la place de la phrase dans le texte
   function cmLand(p, mv, X) {
@@ -303,7 +304,7 @@
     const k = landPts(q, R).find(x => at(x.q)), i = F.findIndex(at);
     mv.land = String(t.n || (t.hex ? (k ? k.n : i + 1) : 0) || t.f || F.length); mv.landS = t.sf;
   }
-  const cmGa = t => /take-?\s?off/i.test(t) ? "run" : /taxi.*left/i.test(t) ? "taxiL" : /taxi.*right/i.test(t) ? "taxiR" : /taxis?\b(?!,)/i.test(t.replace(/^Power\s*=\s*taxi\s*,/i, "")) ? "taxi" : /engine start|starts?\s+(?:the\s+|its\s+)?engine/i.test(t) ? "start" : "hold";
+  const cmGa = t => /catapult/i.test(t) ? "cat" : /take-?\s?off|deck run/i.test(t) ? "run" : /taxi.*left/i.test(t) ? "taxiL" : /taxi.*right/i.test(t) ? "taxiR" : /taxis?\b(?!,)/i.test(t.replace(/^Power\s*=\s*taxi\s*,/i, "")) ? "taxi" : /engine start|starts?\s+(?:the\s+|its\s+)?engine/i.test(t) ? "start" : "hold";
   const CM_MAN = /^\d{1,2}\s*[HV](?![A-Za-z])/i;                       // ligne de manœuvre : « nH », « nV », « nH/mV », « nHmV »
   function parseCheckMove(text, startBank, carry) {
     const out = { lines: [], notes: [], unread: [], declaredEnd: null, oc: 0 };
@@ -320,7 +321,7 @@
       }
       if (!man) {
         if (CM_CFG.test(line)) { cmConfig(line, out); return; }
-        if (/^(?:Power\s*=.*\bon the ground\b|takes?[\s-]?off\b|taxi|engine start|starts?\s+(?:the\s+|its\s+)?engine)/i.test(line)) { out.ga = cmGa(line); if (!/^Power/i.test(line)) return; }
+        if (/^(?:Power\s*=.*\bon the ground\b|takes?[\s-]?off\b|catapult|deck run|taxi|engine start|starts?\s+(?:the\s+|its\s+)?engine)/i.test(line)) { out.ga = cmGa(line); if (!/^Power/i.test(line)) return; }
         //  altitude obligatoire étalée (6.1.3) : « MC=-0.4 (continuous) », « MC taken continuously, 200 ft per FP », « MC=-0.4, 0.1/FP »
         if (/^\(?\s*MC?\b/i.test(line)) {
           const m = /(\d*\.?\d+)\s*(?:ft|feet|')?\s*(?:per|\/)\s*FP\b/i.exec(line), k = m ? (+m[1] >= 50 ? +m[1] / 100 : +m[1] < 1 ? +m[1] * 10 : +m[1]) : 0;
@@ -394,7 +395,7 @@
     mvChanged();
     const R = lastR || simulate(p);
     let h = '<p class="note">Read: power <b>' + esc(cmPowerLabel(mv.power)) + "</b> · transition <b>" + esc(cmTransLabel(mv.trans)) + "</b></p>";
-    const more = [X.sfr ? "simplified flight" + (X.sfr.sfSlow ? ", speed −0.5 at the start" : "") + (X.sfr.sfAtt ? ", nose " + (X.sfr.sfAtt > 0 ? "up" : "down") : "") + (X.sfr.sfBank ? ", bank " + (X.sfr.sfBank > 0 ? "right" : "left") : "") : "", X.mcc ? "mandatory altitude change " + X.mcc * 100 + " ft per FP" : "", X.gear !== undefined && mv.gear === X.gear ? "gear " + (X.gear || "up") : "", X.flaps !== undefined && mv.flaps === X.flaps ? "flaps " + ({ mvr: "maneuver", land: "landing" }[X.flaps] || "up") : "", mv.land ? "touch-down after FP " + mv.land : "", mv.ga && p.gnd ? "on the ground: " + ({ run: "take-off run", taxi: "taxi", taxiL: "taxi left", taxiR: "taxi right", start: "engine start" }[mv.ga] || "stays in place") : ""].filter(Boolean);
+    const more = [X.sfr ? "simplified flight" + (X.sfr.sfSlow ? ", speed −0.5 at the start" : "") + (X.sfr.sfAtt ? ", nose " + (X.sfr.sfAtt > 0 ? "up" : "down") : "") + (X.sfr.sfBank ? ", bank " + (X.sfr.sfBank > 0 ? "right" : "left") : "") : "", X.mcc ? "mandatory altitude change " + X.mcc * 100 + " ft per FP" : "", X.gear !== undefined && mv.gear === X.gear ? "gear " + (X.gear || "up") : "", X.flaps !== undefined && mv.flaps === X.flaps ? "flaps " + ({ mvr: "maneuver", land: "landing" }[X.flaps] || "up") : "", mv.land ? "touch-down after FP " + mv.land : "", mv.ga && p.gnd ? "on the ground: " + ({ cat: "catapult launch", run: "take-off run", taxi: "taxi", taxiL: "taxi left", taxiR: "taxi right", start: "engine start" }[mv.ga] || "stays in place") : ""].filter(Boolean);
     if (more.length) h += '<p class="note">Also read: <b>' + esc(more.join(" · ")) + "</b></p>"; if (mv.land && cmGearUp(p)) h += '<p class="note warn">' + esc(cmGearUp(p)) + "</p>";
     if (X.notes.length) h += '<p class="note">' + X.notes.map(esc).join("<br>") + "</p>";
     if (X.unread.length) h += '<p class="note warn">' + X.unread.map(esc).join("<br>") + " (edit that line in the table below if it matters)</p>";
@@ -466,7 +467,7 @@
       const td = rc.moves && !X.land && rc.tail.find(t => CM_LAND.test(t) && !/incident/i.test(t)); if (td) X.land = cmLandFrom(td, X.lines.reduce((t, L) => t + (L.h || 0) + (L.v || 0), 0));   // poser écrit après la position finale
       //  jets déjà faits par le joueur ou l'arbitre, écrits dans le texte : pas refaits ici
       const all = rc.raw.concat(rc.tail, rc.remarks).filter(t => !/check.*at « Apply »/i.test(t)).join("\n");   // l'annonce du jet par la page n'est pas le jet
-      rc.diced = { os: /over-?\s?stress.*(?:%|\d|no damage|safe|passed)/i.test(all), gloc: /(?:black|red)-?\s?out.*(?:%|\d|no effect|safe|passed)|\bGLOC\s*\d/i.test(all), oil: /oil starvation/i.test(all), dis: /≥ \d+: disoriented/i.test(all) ? "on" : /(?:dis|re)orient/i.test(all), low: /night (?:low level )?flight at.*crashes/i.test(all) ? "crash" : /night (?:low level )?flight at/i.test(all), land: /Landing Incident Table|\bRolls \d+ hex|Slides one hex/i.test(all) };
+      rc.diced = { os: /over-?\s?stress.*(?:%|\d|no damage|safe|passed)/i.test(all), gloc: /(?:black|red)-?\s?out.*(?:%|\d|no effect|safe|passed)|\bGLOC\s*\d/i.test(all), oil: /oil starvation/i.test(all), dis: /≥ \d+: disoriented/i.test(all) ? "on" : /(?:dis|re)orient/i.test(all), low: /night (?:low level )?flight at.*crashes/i.test(all) ? "crash" : /night (?:low level )?flight at/i.test(all), land: /Landing Incident Table|Carrier landing: %|\bRolls \d+ hex|Slides one hex/i.test(all) };
       rc.left = (m => m ? +m[1] - (m[2] ? +m[2] : +m[1]) : 0)(/\bRolls (\d+) hex(?:es)?(?:.*?, (\d+) this turn)?/i.exec(all)); rc.slide = /Slides one hex/i.test(all); rc.ready = (m => m ? +m[1] : 0)(/ready on turn (\d+)/i.exec(all)); if (rc.roll === undefined) rc.roll = true;
       rc.unread = X.unread.map(t => t.replace(/^line \d+: /, ""));
       rc.notes = X.notes.map(t => t.replace(/^line \d+: /, ""));

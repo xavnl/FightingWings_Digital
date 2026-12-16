@@ -107,7 +107,7 @@
         // nuages (16.2, en ft), territoire sous le combat et modificateur propres à la table du sort des équipages (13.6)
         clouds: (Array.isArray(s.clouds) ? s.clouds : []).map(c => ({ b: Math.max(0, +(c || {}).b || 0), t: Math.max(0, +(c || {}).t || 0) })).filter(c => c.t > c.b),
         // année (0 : inconnue, éperonnage ch. 23), fusées éclairantes et projecteurs (32.3, 05rc)
-        year: Math.max(0, Math.round(+s.year || 0)), ground: Math.max(0, Math.round(+s.ground || 0)), hills: (Array.isArray(s.hills) ? s.hills : []).filter(h => h && +h.a > 0), bal: (Array.isArray(s.bal) ? s.bal : []).filter(b => b && b.id), tg: (Array.isArray(s.tg) ? s.tg : []).filter(t => t && t.id && +t.def > 0 && +t.cap > 0), pall: (Array.isArray(s.pall) ? s.pall : []).filter(h => h && h.c >= 0),   // relief et ballons (16.1, 16.4, 05rd)
+        year: Math.max(0, Math.round(+s.year || 0)), ground: Math.max(0, Math.round(+s.ground || 0)), hills: (Array.isArray(s.hills) ? s.hills : []).filter(h => h && +h.a > 0), bal: (Array.isArray(s.bal) ? s.bal : []).filter(b => b && b.id), cv: (Array.isArray(s.cv) ? s.cv : []).filter(x => x && x.id && x.c >= 0 && x.n >= 2), tg: (Array.isArray(s.tg) ? s.tg : []).filter(t => t && t.id && +t.def > 0 && +t.cap > 0), pall: (Array.isArray(s.pall) ? s.pall : []).filter(h => h && h.c >= 0),   // relief et ballons (16.1, 16.4, 05rd)
         flares: Array.isArray(s.flares) ? s.flares.filter(f => f && +f.t) : [], sl: Array.isArray(s.sl) ? s.sl.filter(x => x && x.id) : [],
         night: ["full", "partial", "none"].includes(s.night) ? s.night : "", nv: s.nv && typeof s.nv === "object" ? { s: Math.round(+s.nv.s || 0), t: Math.round(+s.nv.t || 0) } : null,   // nuit (32.3, 05rb)
         terr: ["blue", "red", "neutral", "sea"].includes(s.terr) ? s.terr : "", fateMod: Math.round(+s.fateMod || 0),
@@ -128,7 +128,7 @@
         // qualité du co-pilote (13.2 : un niveau de moins que le pilote, pas < recrue) : défaut recalculé tant que rien n'a
         //  été choisi à la main ; utilisée dès que le co-pilote prend les commandes à la place du pilote (11.3, lot 23/25)
         pq2: PQ.includes(p.pq2) ? p.pq2 : PQ[Math.max(0, PQ.indexOf(PQ.includes(p.pq) ? p.pq : "Regular") - 1)],
-        notes: String(p.notes || ""), var: !!p.var,                   // var : valeurs entre parenthèses de la fiche (variante des notes)
+        notes: String(p.notes || ""), var: !!p.var, arm: !!p.arm, tow: String(p.tow || ""), towU: String(p.towU || ""), towMax: Math.max(0, +p.towMax || 0), light: !!p.light,                   // var : valeurs entre parenthèses de la fiche (variante des notes)
         mv: p.mv && typeof p.mv === "object" && Array.isArray(p.mv.lines) ? p.mv : null,   // plan du tour (05d, 05e)
         logs: Array.isArray(p.logs) ? p.logs.filter(x => x && typeof x.text === "string") : [],   // tours passés au format PBEM (05l)
         trail: Array.isArray(p.trail) ? p.trail.filter(e => e && Array.isArray(e.pts)) : [],      // trajets des derniers tours

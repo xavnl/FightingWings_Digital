@@ -33,7 +33,7 @@
   const cardCls = p => ((adcOf(p) && adcOf(p).cls) || "F").toUpperCase();
   const clsOf = p => { const c = cardCls(p); return /^SH/.test(c) ? "H" : /^MF/.test(c) ? "M" : c[0] || "F"; };
   const AGI = { U: 0, X: 1, H: 2, M: 3, L: 4, F: 4 };
-  const loadRank = p => p.load === "overloaded" ? 2 : p.load === "loaded" ? 1 : 0;
+  const loadRank = p => ({ overloaded: 2, loaded: 1 })[ldSt(p)] || 0;   // un planeur remorqué compte (17.6)
 
   // ---- formations (8.5) : leader, type (fixe / flexible), paramètres ----
   const planeById = id => state.planes.find(q => q.id === id);
@@ -234,6 +234,7 @@
     const fixed = p => I.fixed ? !!I.fixed[p.id] : inFixed(p), uns = p => I.unsighted ? !!I.unsighted[p.id] : isUnsighted(p), isO = p => I.ooc ? !!I.ooc[p.id] : isOoc(p);
     const sf = p => !!(I.sfr || {})[p.id], radioUsed = {}, gone = p => !!(I.gone || {})[p.id];
     L.forEach(p => {
+      const tug = tugOf(p); if (tug && L.includes(tug)) { follows[p.id] = { to: tug.id, why: "towed by " + callsign(tug) + " (17.6)" }; return; }
       if (gone(p)) return;                                             // vol au hasard : ne suit personne
       const t = I.tails[p.id] && L.find(q => q.id === I.tails[p.id]);
       if (t && t !== p) { follows[p.id] = { to: t.id, why: "tails " + callsign(t) + " (8.1.1)" }; return; }
@@ -259,9 +260,9 @@
     const rest = free.filter(p => !fixed(p)), seen = rest.filter(p => !uns(p)), hidden = rest.filter(uns);
     ["H", "M"].forEach(c => groups.push([c, withS(seen.filter(p => clsOf(p) === c), Q => sideOrder(c).flatMap(s => withU(Q.filter(p => p.side === s))))]));
     const FL0 = seen.filter(p => !["H", "M"].includes(clsOf(p))), FL = FL0.filter(p => !sf(p)); groups.push(["F / L", withS(FL0.filter(sf), () => [])]);
-    groups.push(["F / L overloaded", withU(FL.filter(p => p.load === "overloaded"))]);
-    groups.push(["L loaded", withU(FL.filter(p => p.load === "loaded" && clsOf(p) === "L"))]);
-    groups.push(["F / L", withU(FL.filter(p => p.load !== "overloaded" && !(p.load === "loaded" && clsOf(p) === "L")))]);
+    groups.push(["F / L overloaded", withU(FL.filter(p => ldSt(p) === "overloaded"))]);
+    groups.push(["L loaded", withU(FL.filter(p => ldSt(p) === "loaded" && clsOf(p) === "L"))]);
+    groups.push(["F / L", withU(FL.filter(p => ldSt(p) !== "overloaded" && !(ldSt(p) === "loaded" && clsOf(p) === "L")))]);
     groups.push(["unsighted", withS(hidden, withU)]);
     const out = [], grp = {};
     // ordre de rang (8.5.2) : le leader, ses wingmen (et les avions qui le suivent en tailing), puis les leaders subordonnés et leurs wingmen

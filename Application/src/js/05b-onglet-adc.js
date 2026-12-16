@@ -31,11 +31,14 @@
     adcLibOf().filter(a => a.name === card.name && adcPdfKey(a.file) === adcPdfKey(card.file)).forEach(a => (a.guns || []).forEach(g => {
       const c = (card.guns || []).find(x => x.id === g.id); if (c && c.rc !== undefined && g.rc === undefined) { g.rc = c.rc; n++; }
     }));
+    //  armes de variante et facteurs lus depuis le lot 43, ajoutés à la fiche déjà dans la partie
+    adcLibOf().filter(a => a.name === card.name && adcPdfKey(a.file) === adcPdfKey(card.file)).forEach(a => { if (card.varGuns && !a.varGuns) { a.varGuns = clone(card.varGuns); a.gunTotalAlt = card.gunTotalAlt; n++; } if (card.gunAF && !Object.keys(a.gunAF || {}).length && Object.keys(card.gunAF).length) { a.gunAF = card.gunAF; a.gunTotal = card.gunTotal; n++; } });
+    if (n) ARM = new WeakMap();
     return n;
   }
   $("adcBody").addEventListener("change", e => {
     const k = e.target.dataset && e.target.dataset.rc, g = k && ((adcOf(selected) || {}).guns || []).find(x => x.id === k); if (!g) return;
-    g.rc = e.target.checked; refresh();
+    g.rc = e.target.checked; const b = adcById(selected.adc); b.guns.concat(b.varGuns || []).forEach(x => { if (x.id === k && x.weapon === g.weapon) x.rc = g.rc; }); ARM = new WeakMap(); refresh();
   });
   const signedInt = v => (v > 0 ? "+" : "") + v;
   function renderAdc() {
@@ -76,8 +79,8 @@
       '<p class="note" style="margin-top:6px">Numbers in ( ) next to the turn rates: decel points per 30° of facing change started at that rate (6.2.10); EZ = half the TT decel. Numbers in ( ) in the cells: variant given in the notes. Power « 8 / 9 »: normal / emergency power; « 8 / 9 (11) »: with engine boost (17.5).</p></section>' +
       '<section><h2>Power versus speed chart <small>' + (/^\s*(two|three|four|six)/i.test(a.engine || "") ? "per engine (× " + ({ two: 2, three: 3, four: 4, six: 6 })[/^\s*(\w+)/.exec(a.engine)[1].toLowerCase()] + " engines, 4.1) · " : "") + "speed " + speedText(p) + "</small></h2><div class=\"table-wrap\"><table class=\"adct\"><thead><tr><th>Band</th>" +
       a.powerCols.map((c, i) => '<th class="' + (i === col ? "cur" : "") + '">' + esc(c) + "</th>").join("") + "</tr></thead><tbody>" + pwrRows +
-      fpRow("Banking FPs" + (a.bankFPsR ? " (left / right)" : ""), a.bankFPsR ? a.bankFPs.map((v, i) => v + " / " + a.bankFPsR[i]) : a.bankFPs) + fpRow("Side slip FPs", a.slipFPs) + "</tbody></table></div></section>" +
-      '<section><h2>Fire power chart</h2><div class="table-wrap"><table class="adct arm"><thead><tr><th>Guns</th><th>Type weapons</th><th>Ammo</th><th>Criticals</th><th title="Guns that can be unjammed in flight (10.1): all defensive guns, and the fixed guns underlined on the card">Recharge</th></tr></thead><tbody>' +
+      fpRow("Banking FPs" + (a.bankFPsR ? (bankSides(a) ? " (left / right)" : " (standard / variant)") : ""), a.bankFPsR ? a.bankFPs.map((v, i) => v + " / " + a.bankFPsR[i]) : a.bankFPs) + fpRow("Side slip FPs", a.slipFPs) + "</tbody></table></div></section>" +
+      '<section><h2>Fire power chart' + (selected.arm && hasArm(adcById(selected.adc)) ? " <small>variant armament (Aircraft tab)</small>" : "") + '</h2><div class="table-wrap"><table class="adct arm"><thead><tr><th>Guns</th><th>Type weapons</th><th>Ammo</th><th>Criticals</th><th title="Guns that can be unjammed in flight (10.1): all defensive guns, and the fixed guns underlined on the card">Recharge</th></tr></thead><tbody>' +
       a.guns.map(g => "<tr><td>" + g.id + "</td><td>" + esc(g.weapon) + "</td><td>" + (g.mags ? "(" + g.mags[0] + "×" + g.mags[1] + ")" : g.ammo) + "</td><td>" + g.crit + "</td><td>" + (isDefGun(g) ? "yes" : '<label><input type="checkbox" data-rc="' + g.id + '"' + (g.rc ? " checked" : "") + ">" + (g.rc === undefined ? " ?" : "") + "</label>") + "</td></tr>").join("") + "</tbody></table></div>" +
       '<p class="note">Recharge: tick the fixed guns whose name is underlined on the card; they can be unjammed in flight (10.1).' + (a.guns.some(g => !isDefGun(g) && g.rc === undefined) ? " ? = not known for this card: tick them, or choose its PDF again above." : "") + "</p>" +
       '<div class="table-wrap" style="margin-top:10px"><table class="adct"><thead><tr><th>Range</th>' + gIds.map(g => "<th>" + g + "</th>").join("") + "<th>Total</th></tr></thead><tbody>" + afRows + "</tbody></table></div></section>" +

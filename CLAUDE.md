@@ -1630,7 +1630,7 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
 
 - Demande de l'utilisateur : « On continue avec les points de règles restants ».
 - **Lecture des fiches** : « 8 / 9 (11) », « (– / 3) [4] », « 7.0 [7.5] » étaient lus comme deux colonnes (puissances décalées) ; cellule
-  { v, emer, bst, par } / { v, alt, sq }, `climbDecelB`, `diveAccelB`. Aussi : en-tête « (Totals) », colonnes « (N3) » d'une variante (passées),
+  { v, emer, bst, par } / { v, alt, sq }, `climbDecelB`, `diveAccelB`. Aussi : en-tête « (Totals) », colonnes « (N3) » d'une variante (lues depuis le lot 43),
   critique « 1.5 », chargeurs « ( 9x3) ». Avant, les Bf 109G-6/U3 et K-4 n'avaient AUCUN facteur d'attaque. 84 fiches relues avant / après :
   66 identiques, 16 mieux lues, 2 illisibles. Une fiche déjà dans une partie doit être relue depuis son PDF.
 - **Surpuissance (17.5)** : `mv.power = "boost"` (réglage « emer », `R.boost`) ; `boostCard` (notes + cellule bst), `boostInfo` (bande, réserve),
@@ -1647,8 +1647,7 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
   (179 pions au lieu de 328) et les extensions Vassal manquaient. RÉPARÉ : `MC200Glad.vmdx` recopié ; `airpower40.vdmx` est PERDU, ses noms
   (imprimés sur les pions) sont dans `KNOWN` et ses deux Hawk français dans `KEEP` (extract_vassal.py) : ne jamais vider `build/counters/`
   (copie suivie par Git dans `build/dist/counters/`). `counterFor` : un nom fini par un chiffre ne vaut plus pour un numéro plus long (P-40 / P-400).
-- Pas fait (fusées, projecteurs, radar et infrarouge de nuit : faits au lot 36) : variantes
-  d'armement entre parenthèses (30 mm « (N3) » du G-6/U4).
+- Le reste (capteurs de nuit, variantes d'armement « (N3) ») est fait aux lots 36 et 43.
 
 ## Surprise, rupture du combat, éperonnage, capteurs de nuit, tir frontal en cours de mouvement (lot 36 ; 05rc-surprise-rupture-eperon.js nouveau, 03, 05d, 05e, 05g, 05p, 05q, 05r, 05rb, 05h, 05t, body, 16/12/2026)
 
@@ -1706,10 +1705,10 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
 - **Zone de danger (10.3)** : fin de la simplification du lot 9. `dzRun` suit les mouvements FP par FP (`z.mid`, `z.by` : tir pendant le mouvement) jusqu'au croisement ; un tir de la Combat Phase ne donne
   plus de contrôle le tour même, seulement au tour suivant ; collision jugée à l'endroit où l'avion est entré.
 - **Volets sortis (5.8.1, 16.3.1)** : +1 decel par 30° et par pas de nez (`flapTurn`, dans `turnDecel`), qui manquait ; pas pour Gifted.
-- **Planeurs (17.6)** : `isGlider`, d'après le texte de la fiche ; aucune fiche du dossier, vérifié sur une fiche de test. Remorquage pas fait.
+- **Planeurs (17.6)** : `isGlider`, d'après le texte de la fiche ; aucune fiche du dossier, vérifié sur une fiche de test. Remorquage : lot 43.
 - **Onglet Scenario** : tirage des pilotes (13.2, `genCrew`), dispersion (14.7, `scatter` : donne le nombre, les décalages se font à la main). **Game › Wounded crew** (11.3, `p.live`).
 - Vérifié (port 8825) : 3 000 mouvements et 1 433 tirs identiques à la version d'avant ; 567 atterrissages au hasard, décollage, roulage, 74 tirs frontaux suivis, 4 000 pilotes tirés, Undo, sauvegarde relue.
-- Pas fait : porte-avions, mouvements secrets (16.2), attaque au sol, campagne, soleil et traînées (poser collé : lot 40, vol simplifié : lot 41).
+- Pas fait (porte-avions : lot 43 ; attaque au sol : lot 42) : mouvements secrets (16.2), campagne, soleil et traînées (poser collé : lot 40, vol simplifié : lot 41).
 
 ## Mouvements collés : atterrissage, jets d'un tour entier, écritures abrégées (lot 40 ; 05t, 05d, 05e, body, manuels, 16/12/2026)
 
@@ -1738,7 +1737,7 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
 - Corrigé : un slip ou skid exécuté au bord de la carte arrêtait la page ; message normal.
 - Lectures choisies : au-dessous du maxi, la vitesse s'arrête 0.5 avant le maxi atteignable, sauf en piqué (attitude de départ ou de fin) ; le ± 0.5 par 500 ft compte l'altitude totale changée dans le tour.
 - Vérifié (port 8825) : 3 000 mouvements normaux et 300 ordres d'initiative identiques à la version d'avant ; 1 792 mouvements simplifiés au hasard écrits par le Log et relus sans écart ; formation de 9 Nells et annulation.
-- Pas fait : mouvements secrets (16.2), remorquage de planeurs, variantes d'armement « (N3) », et ce qui sort du combat tournant (attaque au sol, porte-avions, campagne).
+- Pas fait : mouvements secrets (16.2), campagne (le reste : lots 42 et 43).
 
 ## Attaque au sol et DCA (lot 42 ; 05rg-sol-bombes-dca.js nouveau, 03, 05-panneau, 05e, 05h, 05p, 05pz, 05q, 05rd, 05s, 05x, body, manuels, 16/12/2026)
 
@@ -1753,6 +1752,23 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
   au premier tir dispersé d'un barrage, la page choisit le décalage à la place du camp visé.
 - Vérifié (port 8825) : 3 000 mouvements et 1 500 tirs identiques à la version d'avant ; 7 000 attaques au sol au hasard sans erreur ; DCA, bombes, souffles, déclaration PBEM, Undo, décalage de carte, sauvegarde relue.
 - Pas fait : navires, torpilles, ricochet (21.1), canons de 75 mm et plus, mitraillage aux armes défensives, unités dans un bâtiment, bombardement en formation, campagne, mouvements secrets.
+
+## Variantes d'armement, remorquage de planeurs, porte-avions (lot 43 ; 05rh-remorque-porte-avions.js nouveau, adc-reader, extract_adc, 02b, 03, 05-panneau, 05b, 05d, 05e, 05g, 05p, 05rc, 05rd, 05re, 05t, 05v, body, manuels, 16/12/2026)
+
+- Demande de l'utilisateur : « On continue avec les petits points air-air sauf le mouvement secret des avions ».
+- **Variantes d'armement** : `card.varGuns` (armes entre parenthèses « (N3) », « (W1-L) », ou « R1=W1 »), `gunTotalAlt` ; case « Variant armament » (`p.arm`, distincte de `p.var`). `adcOf(p)` rend alors une COPIE
+  de la fiche (`armCard`, gardée dans `ARM`) : vider `ARM` après toute modification d'une fiche. Effets écrits dans les notes (K-4/R5 : puissance −1, vitesses −0.5, Banking FPs après la barre) : `armNums`.
+  Une fiche déjà dans une partie doit être relue depuis son PDF (`rcFill` complète la fiche).
+- **Lecteur corrigé** : colonne « N4* » (le P-38E n'avait AUCUN facteur d'attaque) ; Banking FPs « 2 / 3 » du K-4 = standard / variante, et non gauche / droite (`bankSides`, seulement si les notes le disent : Zero).
+  `extract_adc.py` suit, sauf ce que pdftotext coupe en deux lignes (N3 du K-4, DG du Ju 52) : la page, elle, les lit.
+- **Remorquage (17.6)** : `p.tow` (sur le planeur), `p.towMax`, `p.light`, `p.towU`. `towFollow` (fin de `afterMove`) recopie le trajet du remorqueur ; l'annuler annule le planeur. Charge du remorqueur : lire `ldSt(p)`,
+  pas `p.load`, pour la performance et l'initiative.
+- **Porte-avions (16.3, 29.2)** : `scen.cv` (onglet Scenario), `p.gnd.cv` / `dk` (hex de pont, −1 = sous le pont) / `cat` / `wire` / `ab`. `cvWhy` (un avion par tour), `cvGo` (course, catapulte), `cvFate`, `cvLandEnd`,
+  `cvCrash` (pont hors service), `cvTurn` dans `advanceTurn`. `s.act` garde l'avion du tour et l'état du pont pour Undo.
+- Choix de lecture : avion qui dépasse la proue sans la vitesse de vol = rien dans les règles, la course continue et un bouton permet de le perdre en mer ; un accident au-delà de la barrière ne s'annule pas.
+- Vérifié (port 8825) : 6 000 mouvements, 1 500 tirs et 60 ordres d'initiative identiques à la version d'avant ; 9 fiches relues ; chaque résultat des tables sur un cas construit ; actions de pont au hasard ; Undo, texte collé,
+  décalage de carte, sauvegarde relue. Planeur : fiche de test seulement.
+- Pas fait : mouvements secrets (16.2, écartés par l'utilisateur), bataille navale, attaque au sol restante (lot 42), campagne.
 
 ## Partage d'une partie (tools/share.py, 5/12/2026, comme Warbirds Digital)
 

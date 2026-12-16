@@ -180,7 +180,7 @@ def parse(pdf):
             card["bankFPsR"] = [int(v.split("/")[-1]) for v in vals]
 
     # ---- armes : groupes (N1, W1-L, DG…), munitions, critiques, facteurs d'attaque par portée ----
-    guns, af, total, gun_hdr = [], {}, [], None
+    guns, var_guns, af, total, gun_hdr = [], [], {}, [], None    # var_guns : armes d'une variante, « (N3) » ou « R1=W1 »
     for l in lines:
         # colonne de gauche seulement : la ligne continue par le tableau de puissance (« 31 - 36   VH … »)
         lft = re.sub(r"\s{3,}(?:43\+|\d{1,2}\s*-\s*\d{1,2})\s+(?:UH|EH|VH|HI|MH|ML|LO|VL)\b.*$", "", l)
@@ -208,11 +208,24 @@ def parse(pdf):
                         g["ammoAlt"] = num(mm.group(1))
                 guns.append(g)
             continue
+        m = not gun_hdr and re.match(r"^\s*(?:\((" + gid + r")\)|R\d\s*=\s*(" + gid + r"))\s+\(?(One|Two|Three|Four|Five|Six|Twin|Quad|\d)\s+(\S.*?)\)?\s+(\d+(?:\.\d+)?)\s+(\d+(?:\.\d+)?)\s*$", lft)
+        if m:
+            i = m.group(1) or m.group(2)
+            if re.match(r"^W[1-4]$", i):
+                i += "-L" if int(i[1]) % 2 else "-R"
+            if not any(v["id"] == i for v in var_guns):
+                var_guns.append({"id": i, "weapon": (m.group(3) + " " + m.group(4)).strip(), "crit": num(m.group(6)), "ammo": num(m.group(5)), "af": []})
+            continue
         # en-tête « Range N1 N2 DG ––– Total », « Range W1 W2 (Total) » ou « Range FG TT DG LG RG     NOTES & VARIANTS »
-        tok = r"(?:" + gid + r"|\(" + gid + r"\)|[" + D + r"]{2,})"    # « (N3) » : arme d'une variante, colonne passée
+        tok = r"(?:" + gid + r"\*?|\(" + gid + r"\)|[" + D + r"]{2,})"    # « (N3) » : arme d'une variante (var_guns) ; « N4* »
         m = re.match(r"^\s*Range\s+((?:" + tok + r"\s+)*" + tok + r")(?=\s*(?:\(?Totals?\)?|NOTES\b|$))", l)
         if m:                               # « W1 » dans l'en-tête = groupe « W1-L » de la liste des armes
-            gun_hdr = [next((g["id"] for g in guns if g["id"].split("-")[0] == h), h) for h in m.group(1).split()]
+            gun_hdr = []
+            for h in m.group(1).split():
+                h = h.rstrip("*")
+                i = next((g["id"] for g in guns if h[0] != "(" and g["id"].split("-")[0] == h), None)
+                v = None if i else next((v["id"] for v in var_guns if v["id"].split("-")[0] == h.strip("()").split("-")[0]), None)
+                gun_hdr.append(i or ("(" + v + ")" if v else h))
             continue
         m = gun_hdr and re.match(r"^\s*([0-7])\s+(\S.*)$", l)
         if m and int(m.group(1)) == len(total):   # portées 0 à 7 dans l'ordre (pas les numéros d'emport du dessin)
@@ -221,6 +234,9 @@ def parse(pdf):
             for i, g in enumerate(gun_hdr):
                 if not DASH.match(g) and g[0] != "(":
                     af.setdefault(g, []).append(cell(toks[i], "alt") if i < len(toks) else None)
+                for v in var_guns:
+                    if g == "(" + v["id"] + ")":
+                        v["af"].append((cell(toks[i], "alt") or {}).get("v") if i < len(toks) else None)
             total.append(cell(toks[len(gun_hdr)], "alt") if len(toks) > len(gun_hdr) else None)
     # facteurs : nombre (v), variante après la barre gardée à part (gunAFalt)
     card["guns"] = guns
@@ -229,6 +245,11 @@ def parse(pdf):
     if alt:
         card["gunAFalt"] = alt
     card["gunTotal"] = [(c or {}).get("v") for c in total]
+    var_guns = [v for v in var_guns if any(v["af"])]
+    if var_guns:
+        card["varGuns"] = var_guns
+    if (var_guns or alt) and any((c or {}).get("alt") is not None for c in total):
+        card["gunTotalAlt"] = [(c or {}).get("alt") for c in total]
 
     # ---- couverture des armes défensives (colonne à gauche des notes, fiches de bombardiers) ----
     hdr = next((l for l in lines if "DEFENSIVE GUN COVERAGE" in l and re.search(r"NOTES\s*&\s*VARIANTS", l)), None)

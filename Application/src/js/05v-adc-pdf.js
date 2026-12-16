@@ -36,7 +36,7 @@
       const rows = await window.FWD_ADC_READER.rowsOfFile(new Uint8Array(await file.arrayBuffer()));
       adcPdfCard = window.FWD_ADC_READER.parseCard(rows);
       adcPdfCard.file = file.name; adcPdfKeep(file); const rc = rcFill(adcPdfCard); if (rc) refresh(); else renderAdc();
-      $("adcPdfMsg").textContent = "Read " + file.name + "." + (rc ? " Rechargeable guns added to the same card already in this game." : "");
+      $("adcPdfMsg").textContent = "Read " + file.name + "." + (rc ? " Rechargeable and variant guns added to the same card already in this game." : "");
       if (adcPdfBlobUrl) URL.revokeObjectURL(adcPdfBlobUrl);
       // type forcé à "application/pdf" (celui du fichier, selon l'association Windows, peut être vide ou faux : le
       // navigateur enregistrerait alors le fichier au lieu de l'afficher dans son propre lecteur, dans le nouvel onglet)

@@ -82,8 +82,8 @@
   const isSevere = p => { const a = adcOf(p); return !!(a && a.dmg && (p.hits || 0) > a.dmg[0]); };
   //  chargé : maxi et piqué −0.5, mini (palier et virages) +0.5, puissance 2/3 ; surchargé : −1.0, +1.0, +1 bank / slip, puissance 1/2
   //  (chargé : +1 bank / slip aussi si la moitié de la charge ou plus est sous les ailes, p.wingLoad, case de l'onglet Maneuver)
-  const loadOf = p => p.load === "overloaded" ? { k: "overloaded", max: -1, min: 1, dive: -1, bank: 1, pw: 2, ceil: 2 } :
-    p.load === "loaded" ? { k: "loaded", max: -0.5, min: 0.5, dive: -0.5, bank: p.wingLoad ? 1 : 0, pw: 3, ceil: 1 } : { k: "", max: 0, min: 0, dive: 0, bank: 0, pw: -1, ceil: 0 };
+  const loadOf = p => ldSt(p) === "overloaded" ? { k: "overloaded", max: -1, min: 1, dive: -1, bank: 1, pw: 2, ceil: 2 } :
+    ldSt(p) === "loaded" ? { k: "loaded", max: -0.5, min: 0.5, dive: -0.5, bank: p.wingLoad ? 1 : 0, pw: 3, ceil: 1 } : { k: "", max: 0, min: 0, dive: 0, bank: 0, pw: -1, ceil: 0 };
   //  critiques (Combat Tables page 2) : longeron / queue −1.0 au piqué sûr chacun ; ailerons « +1 Bank / Slip » (pas de snap) ;
   //  gouvernail (pas de snap, slip, skid, sortie de vrille) ; profondeur (TT au plus) ; commandes molles (un rythme de moins) ;
   //  manette des gaz (cruise au plus) ; peau déchirée « +1 Decel » ; plus d'un pas de puissance perdu : pas d'urgence (11.3)
@@ -134,18 +134,19 @@
   }
   // valeur de la fiche à la bande, ajustée de la charge et des dégâts (4.3.1) : mini et virages, maxi, piqué maxi
   const perfRaw = (p, band, k) => { const a = adcOf(p); return a && a.perf[band] ? cellVal(p, a.perf[band][k]) : null; };
+  const lightMin = (p, v) => p.light && isGlider(adcOf(p)) ? Math.max(Math.min(v, 1), v - 0.5) : v;   // planeur chargé à moins d'un tiers (17.6)
   function perfVal(p, band, k) {
     const v = perfRaw(p, band, k); if (v === null) return null;
     const D = dmgOf(p);
     if (k === "max") return v + D.maxAdd;
     if (k === "dive") return v + D.diveAdd;
     if (k === "min") {                                           // 16.3.1 : volets en réglage atterrissage, −0.5 vitesse mini ajustée
-      const r = v + D.minAdd + unbAdd(p);
+      const r = lightMin(p, v + D.minAdd + unbAdd(p));
       if (p.flaps !== "land" || flapsJammed(p)) return r;
       const floor = flapMinFloor(p);
       return floor === null ? r - 0.5 : Math.max(floor, r - 0.5);
     }
-    if (RATES.includes(k)) return v + D.minAdd + unbAdd(p);
+    if (RATES.includes(k)) return lightMin(p, v + D.minAdd + unbAdd(p));
     return v;
   }
   // puissance (4.1) : militaire = nombre à gauche de la barre, urgence (emer) = à droite ; pertes de puissance (11.3, FVT),
@@ -180,7 +181,7 @@
     if (gearActive(p)) v -= fvt(v, 1);   // 16.3.1 : train sorti ou en transit, −1/3 vitesse maxi atteignable
     return v;
   }
-  const bankNeed = (p, s, dir) => { const a = adcOf(p); return (fpsOf(a && (dir === "R" && a.bankFPsR ? a.bankFPsR : a.bankFPs), s) || 1) + dmgOf(p).bankAdd; };   // « 2/2 » : roulis gauche / droite (Zero)
+  const bankNeed = (p, s, dir) => { const a = adcOf(p); return (fpsOf(a && (dir === "R" && a.bankFPsR && bankSides(a) ? a.bankFPsR : a.bankFPs), s) || 1) + dmgOf(p).bankAdd; };   // « 2/2 » : roulis gauche / droite (Zero)
   const slipNeed = (p, s) => (fpsOf(adcOf(p) && adcOf(p).slipFPs, s) || 1) + dmgOf(p).slipAdd;
   const fpsOf = (L, speed) => L && L.length ? L[Math.max(0, Math.min(L.length - 1, speedCol(speed)))] : null;
   const speedCol = speed => speed < 5 ? 0 : speed < 8 ? 1 : speed < 10 ? 2 : 3;   // colonnes 1.0-4.5, 5.0-7.5, 8.0-9.5, 10.0+
@@ -1445,6 +1446,7 @@
     if (R.hhOk && mv.hh) R.carry = (R.carry ? R.carry + " " : "") + "HH";
     loadLimits(p, R, mv, err);                                   // réacteurs, bombes en soute (05rd)
     landLimits(p, R, mv, err);                                   // poser (16.3, 05re)
+    towLimits(p, R, mv, err);                                    // remorquage (17.6, 05rh)
     surpLimits(p, R, mv, err);                                   // avion surpris (14.6, 32.3.2)
     return R;
   }

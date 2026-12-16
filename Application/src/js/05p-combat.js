@@ -584,7 +584,7 @@
         p.o2out = []; p.mcarry = knockOut(p, out, p.mcarry);
       }
     });
-    bailTurn(L); hiddenTurn(L); surpTurn(L); breakTurn(L); slTurn(L); loadTurn(L); gndTurn(L); groundTurn(L); dzTurn();
+    bailTurn(L); hiddenTurn(L); surpTurn(L); breakTurn(L); slTurn(L); loadTurn(L); gndTurn(L); cvTurn(L); groundTurn(L); dzTurn();
     state.turn++; nightTurn(L);
     // moteur arrêté ce tour (11.3) : son feu s'éteint en D10 tours ; les contrôles de progression continuent jusque-là
     alive().forEach(p => Object.keys(p.eng || {}).forEach(i => {
@@ -995,7 +995,7 @@
     });
     // empilements (3.2) : même position, même altitude ; limites sûres selon la formation et la classe
     ramChecks(out);                                              // éperonnages (ch. 23, 05rc)
-    const A = alive().filter(p => !p.gnd), seen = new Set(), I = initOf();
+    const A = alive().filter(p => !p.gnd && !tugOf(p) && !(p.towU && p.moved === state.turn)), seen = new Set(), I = initOf();
     A.forEach(p => {
       const key = posName(p) + "@" + p.alt; if (seen.has(key)) return; seen.add(key);
       const st = A.filter(q => posName(q) + "@" + q.alt === key); if (st.length < 2) return;

@@ -316,6 +316,7 @@
           <label for="sAdc">Data card</label><select id="sAdc"></select>
           <label for="sCtr">Counter</label><select id="sCtr"></select>
           <label for="sVar">Data card variant</label><div class="inl"><input type="checkbox" id="sVar"><small>use the numbers in ( ) of the card (variant given in its notes, e.g. I-16 with M-25A engine)</small></div>
+          <label for="sArm" id="sArmLbl">Variant armament</label><div class="inl" id="sArmRow"><input type="checkbox" id="sArm" title="Guns in ( ) of the card, attack factors and totals after the slash, ammunition in ( )"><small id="sArmTxt"></small></div>
           <label for="sPq">Pilot quality</label>
           <div class="inl"><select id="sPq" class="short"><option>Recruit</option><option>Green</option><option>Regular</option><option>Veteran</option></select>
             <label title="Ace: +1 initiative, −10 to gun shots (8.1)"><input type="checkbox" id="sAce"> Ace</label>
@@ -343,6 +344,9 @@
           <label for="sLoad">Load and tanks</label><div class="inl" style="flex-wrap:wrap"><select id="sLoad" style="width:auto" title="Load status (12.0): from the load points of the data card"><option value="">not loaded</option><option value="loaded">loaded</option><option value="overloaded">overloaded</option></select>
             <label title="12.0: each one may stick when jettisoned">drop tanks <input id="sTanks" type="number" min="0" max="6" step="1" class="short"></label></div>
           <label for="sGnd">On the ground</label><div class="inl"><select id="sGnd" style="width:auto" title="16.3: stopped on the ground; taxi, take-off run in the Maneuver tab"><option value="">no, flying</option><option value="on">stopped, engines running</option><option value="off">stopped, engines off</option></select></div>
+          <label for="sDeck" id="sDeckLbl">On a carrier</label><div class="inl" id="sDeckRow"><select id="sDeck" style="width:auto" title="16.3, 29.2: parked on the flight deck; it moves with the ship"></select></div>
+          <label for="sTow" id="sTowLbl">Glider</label><div class="inl" id="sTowRow" style="flex-wrap:wrap"><select id="sTow" style="width:auto" title="17.6: follows the exact path of its tow plane"></select><label title="17.6: above this speed the line breaks on D10 ≤ 3">max towing speed <input id="sTowMax" type="number" min="0" max="15" step="0.5" class="short"></label>
+            <label title="17.6: all minimum speeds −0.5, never below 1.0"><input type="checkbox" id="sLight"> less than 1/3 loaded</label></div>
           <label>Special loads</label><details class="infobox"><summary>bomb bay, air-to-air fuse, cable cutters (12.0, 16.4, 20.7)</summary><div class="inl" style="flex-wrap:wrap">
             <select id="sBay" style="width:auto" aria-label="Where the bombs are"><option value="">bombs outside</option><option value="doors">bombs in a bay with doors</option><option value="snap">bombs in a snap-open bay</option></select>
             <select id="sFuse" style="width:auto" aria-label="Air-to-air bomb fuse" title="20.7: bombs of 1,100 lb. or less, chosen before play; enter their soft strength above"><option value="0">no air-to-air fuse</option><option value="2">air-to-air fuse, 2 turns</option><option value="3">air-to-air fuse, 3 turns</option></select>
@@ -445,6 +449,14 @@
           <label for="scFlHex">Ground flare</label><div class="inl" style="flex-wrap:wrap"><input id="scFlHex" class="short" autocomplete="off" placeholder="from hex"><small>toward</small><select id="scFlDir" style="width:auto" aria-label="Direction of fire"></select><button type="button" class="mini" id="scFlGo">Fire</button></div>
         </div>
         <p class="note" id="scMoreMsg" role="status"></p>
+        <details class="infobox" id="scCvBox"><summary>Aircraft carriers (16.3, 29.2)</summary>
+          <p class="note">Put the aircraft on its deck in the Aircraft tab. The ship moves straight ahead by itself at the start of each turn; turn it here if the scenario lets you.</p>
+          <div class="form">
+            <label for="scCvName">Carrier</label><div class="inl" style="flex-wrap:wrap"><input id="scCvName" autocomplete="off" placeholder="name" style="width:150px"><input id="scCvHex" class="short" autocomplete="off" placeholder="stern hex" aria-label="Stern hex"><select id="scCvHead" style="width:auto" aria-label="Facing"></select></div>
+            <label for="scCvN">Flight deck</label><div class="inl" style="flex-wrap:wrap"><select id="scCvN" style="width:auto"><option value="3">3 hexes</option><option value="2">2 hexes</option></select><select id="scCvSp" style="width:auto" aria-label="Speed"></select><label><input type="checkbox" id="scCvCat"> catapult</label><button type="button" class="mini" id="scCvAdd">Add</button></div>
+          </div>
+          <p class="note" id="scCvMsg" role="status"></p><p class="note" id="scCvTxt"></p>
+        </details>
         <details class="infobox" id="scTgBox"><summary>Ground targets and anti-aircraft guns (18, 24)</summary>
           <p class="note">The strengths are on the counters and in the scenario booklet: enter them here. A hard target has its defense strength underlined.</p>
           <div class="form">

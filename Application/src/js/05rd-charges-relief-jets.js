@@ -184,7 +184,7 @@
   function renderLoadSet() {
     const p = selected, act = document.activeElement, set = (id, v) => { if (act !== $(id)) $(id).value = v; };
     $("sLoad").value = p.load || ""; set("sTanks", tanksN(p) || ""); $("sBay").value = p.bay || ""; $("sFuse").value = String(p.fuse || 0); $("sCutter").value = p.cutter || ""; $("sRkBox").hidden = !isRkt(adcOf(p)); set("sRkMin", (p.rk || {}).min === undefined ? 8 : p.rk.min);
-    renderGroundSet(); renderSetup(); set("scGround", state.scen.ground || ""); set("scHills", (state.scen.hills || []).map(h => hexName(h.c, h.r) + ":" + h.a).join(", "));
+    renderGroundSet(); renderSetup(); renderTowCv(); drawCv(); set("scGround", state.scen.ground || ""); set("scHills", (state.scen.hills || []).map(h => hexName(h.c, h.r) + ":" + h.a).join(", "));
     $("scBalTxt").innerHTML = (state.scen.bal || []).map(b => esc(balName(b)) + " " + altName(balAlt(b)) + ' <button type="button" class="mini" data-baldel="' + b.id + '">Remove</button>').join(" "); drawLand();
   }
   onCh("sLoad", (t, p) => { p.load = t.value; }); onCh("sTanks", (t, p) => { const n = clamp(Math.round(+t.value || 0), 0, 6); p.tanks = n ? { n, st: 0, pm: 0 } : null; });

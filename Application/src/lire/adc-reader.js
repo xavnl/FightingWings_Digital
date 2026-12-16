@@ -234,7 +234,9 @@
     const GID = "[A-Z]{1,2}\\d?(?:-[LR])?";
     const gunRe = new RegExp("^\\s*(" + GID + "\\*?(?:\\s*,\\s*" + GID + ")*)\\s+(One|Two|Three|Four|Five|Six|Twin|Quad|\\d)\\s+(\\S.*?)\\s+" +
       "(\\(\\d+x\\d+\\)\\*?|\\d+(?:\\.\\d+)?(?:\\s*\\(\\s*\\d+(?:\\.\\d+)?(?:x\\d+)?\\)\\*?)?)\\s+(\\d+(?:\\.\\d+)?)\\s*$");      // critique « 1.5 » (MK-108)
-    const guns = [];
+    const guns = [], varGuns = [];
+    //  arme d'une variante : « (N3) (One 30mm MK-108) 3 1.5 », « (W1-L) One 20mm MG-151 pod 5 2 », « R1=W1 One 15mm MG-151 pod 6 3 »
+    const varRe = new RegExp("^\\s*(?:\\((" + GID + ")\\)|R\\d\\s*=\\s*(" + GID + "))\\s+\\(?(One|Two|Three|Four|Five|Six|Twin|Quad|\\d)\\s+(\\S.*?)\\)?\\s+(\\d+(?:\\.\\d+)?)\\s+(\\d+(?:\\.\\d+)?)\\s*$");
     //  arme soulignée = « rechargeable » (désenrayable en vol, 2.4 et 10.1) : trait sous la ligne, sous le nom de l'arme
     const underlined = (row, word) => {
       const w = row.words.find(x => x.s.trim().startsWith(word) || new RegExp("\\s" + word + "\\b").test(x.s)); if (!w) return false;
@@ -245,7 +247,11 @@
       const l = lines[li];
       const lft = l.replace(/\s{3,}(?:43\+|\d{1,2}\s*-\s*\d{1,2})\s+(?:UH|EH|VH|HI|MH|ML|LO|VL)\b.*$/, "");
       const m = gunRe.exec(lft);
-      if (!m) continue;
+      if (!m) {
+        const v = varRe.exec(lft); if (!v) continue; let id = v[1] || v[2]; if (/^W[1-4]$/.test(id)) id += +id[1] % 2 ? "-L" : "-R";
+        if (!varGuns.some(x => x.id === id)) varGuns.push({ id, weapon: (v[3] + " " + v[4]).trim(), crit: +v[6], ammo: num(v[5]) });
+        continue;
+      }
       for (const i of m[1].split(/\s*,\s*/)) {
         const g = { id: i.replace(/\*$/, ""), weapon: (m[2] + " " + m[3]).trim(), crit: +m[5] };
         if (i.endsWith("*")) g.handheld = true;
@@ -266,12 +272,12 @@
       }
     }
     const D_ = "–—\\-";
-    const TOK = "(?:" + GID + "|\\(" + GID + "\\)|[" + D_ + "]{2,})";      // « (N3) » : arme d'une variante, colonne passée
+    const TOK = "(?:" + GID + "\\*?|\\(" + GID + "\\)|[" + D_ + "]{2,})";      // « (N3) » : arme d'une variante (varGuns) ; « N4* »
     let gunHdr = null, hdrIdx = -1, hdrRow = null;
     for (let i = 0; i < rows.length; i++) {
       const m = new RegExp("^\\s*Range\\s+((?:" + TOK + "\\s+)*" + TOK + ")(?=\\s*(?:\\(?Totals?\\)?|NOTES\\b|$))").exec(lines[i]);
       if (m) {
-        gunHdr = m[1].trim().split(/\s+/).map(h => { const g = guns.find(g => g.id.split("-")[0] === h); return g ? g.id : h; });
+        gunHdr = m[1].trim().split(/\s+/).map(h0 => { const h = h0.replace(/\*$/, ""), b = h.replace(/[()]/g, "").split("-")[0], g = h[0] !== "(" && guns.find(g => g.id.split("-")[0] === h), v = !g && varGuns.find(x => x.id.split("-")[0] === b); return g ? g.id : v ? "(" + v.id + ")" : h; });
         hdrIdx = i; hdrRow = rows[i];
         break;
       }
@@ -280,7 +286,7 @@
     //  comme des facteurs d'attaque (une fiche bombardier TW met Notes sur la MÊME ligne que les rangées 0-7)
     let tableRightEdge = Infinity;
     if (hdrRow) {
-      const colWords = hdrRow.words.filter(w => /^[A-Z]{1,2}\d?(-[LR])?$|^\(?Totals?\)?$/.test(w.s.trim()));
+      const colWords = hdrRow.words.filter(w => /^[A-Z]{1,2}\d?(-[LR])?\*?$|^\(?Totals?\)?$/.test(w.s.trim()));
       if (colWords.length) tableRightEdge = Math.max(...colWords.map(w => w.x + w.w)) + 15;
     }
     const af = {}, total = [];
@@ -291,7 +297,8 @@
         const m = /^\s*([0-7])\s+(\S.*)$/.exec(leftText);
         if (m && +m[1] === total.length) {
           const toks = [...m[2].matchAll(CELL)].map(x => x[0]).slice(0, gunHdr.length + 1);
-          gunHdr.forEach((g, gi) => { if (!DASH.test(g) && g[0] !== "(") { (af[g] = af[g] || []).push(toks[gi] !== undefined ? cell(toks[gi], "alt") : null); } });
+          gunHdr.forEach((g, gi) => { if (!DASH.test(g) && g[0] !== "(") { (af[g] = af[g] || []).push(toks[gi] !== undefined ? cell(toks[gi], "alt") : null); }
+            else if (g[0] === "(") { const v = varGuns.find(x => "(" + x.id + ")" === g); if (v) (v.af = v.af || []).push(toks[gi] !== undefined ? (cell(toks[gi], "alt") || {}).v ?? null : null); } });
           total.push(toks.length > gunHdr.length ? cell(toks[gunHdr.length], "alt") : null);
         }
       }
@@ -301,7 +308,8 @@
       gunAF[g] = af[g].map(c => (c || {}).v ?? null);
       if (af[g].some(c => (c || {}).alt !== undefined)) gunAFalt[g] = af[g].map(c => (c || {}).alt ?? null);
     }
-    return { guns, gunHdr, hdrIdx, hdrRow, tableRightEdge, gunAF, gunAFalt: Object.keys(gunAFalt).length ? gunAFalt : null, gunTotal: total.map(c => (c || {}).v ?? null) };
+    return { guns, gunHdr, hdrIdx, hdrRow, tableRightEdge, gunAF, gunAFalt: Object.keys(gunAFalt).length ? gunAFalt : null, gunTotal: total.map(c => (c || {}).v ?? null),
+      varGuns: varGuns.filter(v => v.af && v.af.some(x => x)), gunTotalAlt: total.some(c => (c || {}).alt !== undefined) ? total.map(c => (c || {}).alt ?? null) : null };
   }
 
   const squash = s => s.replace(/\s+/g, "").toUpperCase();
@@ -399,6 +407,8 @@
     const g = parseGuns(rows, lines);
     card.guns = g.guns; card.gunAF = g.gunAF; card.gunTotal = g.gunTotal;
     if (g.gunAFalt) card.gunAFalt = g.gunAFalt;
+    if (g.varGuns.length) card.varGuns = g.varGuns;
+    if (g.gunTotalAlt && (g.varGuns.length || g.gunAFalt)) card.gunTotalAlt = g.gunTotalAlt;
     const nc = parseNotesAndCoverage(rows, lines, g.hdrIdx, g.hdrRow, g.tableRightEdge);
     if (nc.dgCover) card.dgCover = nc.dgCover;
     card.notes = nc.notes;

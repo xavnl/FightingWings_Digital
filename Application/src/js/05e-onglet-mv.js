@@ -76,12 +76,12 @@
       alive().filter(q => q.moved === state.turn).length + " / " + alive().length;
     $("mvStart").textContent = lineOf(p);
     const sp = R.s, info = [];
-    info.push("<b>" + R.fps + " FP" + (R.fps > 1 ? "s" : "") + "</b> to play (speed " + fmt1(sp) + (p.half ? ", half FP carried" : "") + ")" + (p.load ? " · " + p.load : ""));
+    info.push("<b>" + R.fps + " FP" + (R.fps > 1 ? "s" : "") + "</b> to play (speed " + fmt1(sp) + (p.half ? ", half FP carried" : "") + ")" + (ldSt(p) ? " · " + ldSt(p) : ""));
     info.push("band <b>" + R.band + "</b> · max attainable " + (R.maxL === null || R.maxL === undefined ? "–" : fmt1(R.maxL)) + " · adj. min " + (R.minS === null || R.minS === undefined ? "–" : fmt1(R.minS) + (a && slatLevel(p) ? " (" + fmt1(stallMin(p, R.band)) + " on the slats)" : "")) +
       " · safe dive " + (R.maxD === null || R.maxD === undefined ? "–" : fmt1(R.maxD)));
     if (!R.spin) info.push("attitude <b>" + attLabel(R.sPos, R.sInv) + "</b>" + (R.trans ? " → <b>" + esc(attLabel(R.trans.endPos, invSide(R.trans.endPos) || ((R.trans.endPos === 3 || R.trans.endPos === 9) && R.sInv !== !!R.trans.e.rv))) + "</b>" : "") +
       ": " + ruleTxt(R) + (R.mc ? " · MC " + (R.mc > 0 ? "+" : "−") + Math.abs(R.mc) + " ft" : "") + (R.pureV ? " · pure vertical flight" : ""));
-    if (a && !R.spin) info.push("banking FPs " + bankNeed(p, sp, "L") + (a.bankFPsR ? " L / " + bankNeed(p, sp, "R") + " R" : "") + " per bank step · side slip FPs " + slipNeed(p, sp));
+    if (a && !R.spin) info.push("banking FPs " + bankNeed(p, sp, "L") + (a.bankFPsR && bankSides(a) ? " L / " + bankNeed(p, sp, "R") + " R" : "") + " per bank step · side slip FPs " + slipNeed(p, sp));
     // tableau des virages à la vitesse de départ (5.2) : FPs par 30°, total pour 60° / 90°, decel par 30°
     $("mvTurnsWrap").hidden = !a || !!R.spin;
     if (a && !R.spin) {
@@ -306,7 +306,7 @@
   });
 
   // ---- fin du tour de l'avion : position, vitesse, reports ; contrôles d'overstress et de black / red out ; Log et trace ; Undo ----
-  const UNDO_KEYS = ["c", "r", "hex2", "head", "alt", "speed", "half", "acc", "pitch", "bank", "mcarry", "mv", "logs", "trail", "moved", "status", "crits", "mvT", "lastV", "fixOut", "form", "flaps", "gear", "brakes", "eth", "glocC", "downT", "downWhy", "bst", "brk", "ram", "rk", "bayS", "bayT", "cable", "gnd", "aim"];
+  const UNDO_KEYS = ["c", "r", "hex2", "head", "alt", "speed", "half", "acc", "pitch", "bank", "mcarry", "mv", "logs", "trail", "moved", "status", "crits", "mvT", "lastV", "fixOut", "form", "flaps", "gear", "brakes", "eth", "glocC", "downT", "downWhy", "bst", "brk", "ram", "rk", "bayS", "bayT", "cable", "gnd", "aim", "tow", "towU"];
   //  jets d'overstress et de black / red out du mouvement R (aussi pour un tour entier collé, 05t) ; on : les jets à faire
   function moveChecks(p, R, carry, on) {
     let text = "";
@@ -390,14 +390,14 @@
     if (next) select(next); else { refresh(); centerOn(p); }
   }
   function undoPlane(p) {
-    if (!p.undo) return;
+    if (!p.undo) return; towUndo(p); cvUndo(p);
     const u = JSON.parse(p.undo); Object.keys(u).forEach(k => { p[k] = u[k] === null && k !== "hex2" && k !== "lastV" && k !== "form" ? undefined : u[k]; });
     if (p.balU) { state.scen.bal = p.balU; p.balU = undefined; }
     if (!p.logs) p.logs = []; if (!p.trail) p.trail = [];
     absorbNotes(p, adcOf(p), false, state.turn - 1);
     p.undo = null;
   }
-  function undoMove() { if (!selected.undo) return; undoPlane(selected); refresh(); centerOn(selected); }
+  function undoMove() { if (!selected.undo) return; const t = selected.towU && selected.moved === state.turn && planeById(selected.towU); undoPlane(t && t.undo ? t : selected); refresh(); centerOn(selected); }   // planeur remorqué : avec son remorqueur
   $("pfApply").addEventListener("click", applyMove);
   $("pfUndo").addEventListener("click", undoMove);
   $("mvNextTurn").addEventListener("click", () => {
