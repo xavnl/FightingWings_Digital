@@ -194,7 +194,7 @@
     // mouvement : à l'étape MPH, seulement l'avion dont c'est le tour (le joueur qui le pilote, ou l'arbitre)
     const canMove = !mpOn() || (isRef() ? true : (M.step === "MPH" && mover === p && mine));
     $("pfApply").disabled = $("pfApply").disabled || !canMove;
-    $("tab-mv").querySelectorAll("#mvLines input, #mvLines select, #mvLines button, #mvAdd, #mvClear, #mvOoc button").forEach(el => { el.disabled = !canMove || el.dataset.auto === "1"; });
+    $("tab-mv").querySelectorAll("#mvLines input, #mvLines select, #mvLines button, #mvAdd, #mvClear, #mvOoc button, #mvExtra button").forEach(el => { el.disabled = !canMove || el.dataset.auto === "1"; });
     if (!canMove) $("tab-mv").querySelectorAll(".mvtop select").forEach(el => { el.disabled = true; });   // sinon : réglé par renderMv (vol au hasard, décrochage, manette bloquée)
     // combat : un joueur DÉCLARE le tir de ses avions (pendant son mouvement ou à l'étape CPO) ; l'arbitre tire
     const canDecl = mpOn() && mine && (isRef() || (M.step === "MPH" && mover === p) || M.step === "CPO");

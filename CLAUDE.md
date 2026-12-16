@@ -210,7 +210,7 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
   (5.1), même reporté ; ses FPs doivent être « défaits » (autres actions ou roulis en sens inverse, undo) avant un roulis dans l'autre
   sens ; un snap roll ne peut pas être abandonné (7.0). Vérifié : virage reporté puis terminé ou abandonné, roulis reporté terminé,
   abandonné, défait en roulant en sens inverse, snap reporté, slip et skid reportés puis exécutés.
-- Pas fait : MC « continu » (le reste de l'ancienne liste est fait : lots 9, 20, 29).
+- Rien ne reste de l'ancienne liste « Pas fait » (lots 9, 20, 29, 30).
 - Vérifié le 15/11/2026 (navigateur, JS) : 23 avions sans erreur ; pull HT 2 du F4U #4 (STC → ISTC, RV après le FP 5, decel EZ à 8.0) ;
   NG HT du Zero #6 (IDLE NG1, nez SHD → STD) ; roll vertical L90 ; décrochage, vrille, sortie de vrille du Val ; piqué dangereux et
   compressibilité du F4U à 11.5 ; Apply / Undo.
@@ -323,7 +323,7 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
   (underside), sans hélice ni capot ; les 6 Minibox refaites, dossier de partage refait.
 - « G3M BBIC and BRFP rules » (règle 2) : BARRÉES par l'auteur (utilisateur, 5/12/2026) : les arbitres gèrent les bombardiers.
 - Puissance multimoteur (4.1, 05d powerMax) : accel listée par moteur × nombre de moteurs ; pertes de puissance des critiques sur un
-  seul moteur (pas encore de dégâts moteur par moteur).
+  seul moteur (moteur par moteur depuis le lot 30).
 - Tir défensif généralisé (05p DEF_ARCS) : secteurs en clock lines (lignes « ( ) » exclues), limites verticales par hex (vLim, U, A/C = 0),
   exceptions par secteur et angles morts (blind), arme à main à côté choisi (p.hhSide { side, ready } : le 1er tir désigne le côté ;
   bouton dans Combat › Defensive fire ; changer = 3 tours sans tirer). Chaque arme tire une fois par tour (shots[].guns). Mitrailleur
@@ -784,7 +784,7 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
   « [jettisoned] », « [no bombs] » = plus de charge ni de bombe.
 - Check move d'un seul avion : bouton « Count it on this page » ; tour entier : « counted from the brackets: … » puis Apply (annulable).
 - Anciennes sauvegardes : notes restées en texte comptées au chargement (cleanGame) ; une charge perdue avant n'est pas devinée.
-- Partie corrigée du tour 2 : `scenarios/Vicious Bees/Vicious Bees - turn 2.json` (sert au dossier de partage ; copie nommée
+- Partie corrigée du tour 2 : `Vicious Bees - turn 2.json` (n'existe plus ; le dossier garde « FW game - … turn 2 - 2026-12-13.json » ; servait au dossier de partage ; copie nommée
   « Vicious Bees.json » dans un dossier temporaire pour que share.py garde le nom du dossier).
 
 ## Facing gratuit combiné à un virage (TIFF, règle 6.6) (lot 15 ; src/js/05d-manoeuvre.js, 05t-check-move.js, 05e-onglet-mv.js, 13/12/2026)
@@ -1519,8 +1519,8 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
 - `applyLocks` (05h) réactivait les menus Power / Transition / OC verrouillés par `renderMv` : corrigé.
 - Vérifié (port 8825, fiches TestFW) : 21 168 vols au hasard sans erreur ; 60 000 mouvements comparés à la version d'avant (seuls becs et
   Gifted diffèrent) ; chaque critique, GLOC par les boutons, Undo, oxygène, sauvegarde relue.
-- Pas fait : hélice en drapeau, moteur coupé, vitesse mini avec moteurs dissymétriques, choix du moteur touché (pertes comptées sur un seul),
-  vrille volontaire, décès ultérieur des blessures ; armes de nez d'un monomoteur supposées synchronisées ; un tour entier collé ne lance
+- Pas fait (moteurs et vrille volontaire : faits aux lots 29 et 30) :
+  décès ultérieur des blessures ; armes de nez d'un monomoteur supposées synchronisées ; un tour entier collé ne lance
   pas les jets de GLOC.
 
 ## Turn stall et derniers points de vol (lot 29 ; 05d, 05e, 05g, 05h, 05p, 05t, 03, 16/12/2026)
@@ -1537,7 +1537,25 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
   (`earthStep`, avant : faux après un roulis passant de l'endroit à l'inversé).
 - Vérifié (port 8825) : 40 000 mouvements comparés à la version d'avant (seuls les virages reportés trop lents diffèrent), 1 512 turn stalls
   joués jusqu'au bout sans erreur, bouton, Apply, Undo, Log relu.
-- Pas fait : MC « continu », moteur coupé, hélice en drapeau, moteurs dissymétriques.
+- Le reste (MC « continu », moteurs) est fait au lot 30.
+
+## MC continu et moteurs un par un (lot 30 ; 05d, 05e, 05p, 05h, 03, 05-panneau, 16/12/2026)
+
+- **MC continu (6.1.3)** : `mv.mcc` (0 = tout au départ, 1 ou 2 incréments par FP) ; VFPs opposés refusés tant que le MC n'est pas fini.
+  Même altitude finale, seul le trajet change. Pas lu dans un mouvement collé.
+- **Un état par moteur** : `engState(p)` (05d), calculé depuis `p.crits` (« Power loss (E2) », numéro seulement sur un multimoteur ;
+  critique sans numéro = ancienne partie ou monomoteur : premier moteur possible), `p.eng[i]` { so, off, ft, fe, fo, hits } (arrêt, hélice
+  en drapeau, fin du feu ; pas annulé par Undo, dés jetés) et `mv.eng` / `p.eth` (réglage à part cruise / idle, gardé). `count()` ignore
+  le numéro : utiliser `critBase` pour comparer un nom de critique.
+- Vitesse maxi : arrêté 5 pas, idle 4, cruise 2 ; puissance = somme des moteurs. Puissance dissymétrique : `unbAdd` (+0.5 / +1.0, +1.0 si
+  gouvernail perdu EN PLUS d'une dissymétrie : lecture choisie), turn stall au lieu du décrochage, +20 au jet de vrille.
+- Plafond abaissé par les pertes de puissance (aussi monomoteur) ; fiche sans plafond surchargé (Nell) : le dernier plafond connu sert.
+  Puissance nulle à plus de 3 000 ft au-dessus du plafond (12.0).
+- Feux, fuites et 2e coup comptés par moteur ; un feu n'est contrôlé qu'à partir du tour suivant (avant : `fireNew` n'était jamais rempli) ;
+  deux feux mineurs sur le même moteur = feu majeur.
+- Vérifié (port 8825) : 10 000 mouvements d'avions intacts identiques à la version d'avant, 4 000 séries de critiques sur un Nell sans
+  erreur, arrêt, drapeau, réglage, Apply, Undo et relecture de sauvegarde par les boutons.
+- Pas fait : moteurs réels à pas fixe non notés sur la fiche (le bouton « Feather » se fie au texte de la fiche) ; taux de montée (non modélisé).
 
 ## Partage d'une partie (tools/share.py, 5/12/2026, comme Warbirds Digital)
 

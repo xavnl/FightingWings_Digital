@@ -89,6 +89,17 @@ At the bottom, the page adds up the accel and decel points and shows the <b>End 
 <h3>Turn stall (4.6)</h3>
 <p>If a turn or a transition is below the minimum speed of its rate, the page writes the problem in red and gives you the choice: correct the move, or click <b class="btn">Fly it as a turn stall (rolls the dice)</b>. The page rolls the duration (D5 + pilot modifier), the direction of the roll and the FPs of stall-rolling, and replaces the line with « Turn stall ». The action is lost, its first decel is paid, then 5 decel + 1 per FP of stall-rolling. Lines written after it are removed: add them again if FPs are left.</p>
 <p>You may also choose the action <b>Turn stall</b> on a line to do it on purpose. If a carried turn is too tight for your new speed, the turn stall is mandatory and starts the move. FPs still to play are carried as « TS3 » and are played first next turn. A recruit who comes out of a turn stall flies the next move at random (« TSC »).</p>
+<h3>Mandatory altitude change (6.1.3)</h3>
+<p>The MC is taken at once, before the first FP. When there is one, a menu lets you spread it instead: 100 or 200 ft per FP, from the first FP. VFPs in the opposite direction are only allowed once the whole MC is taken.</p>
+<h3>Engines (4.1, 11.3)</h3>
+<p>The <b>Engines</b> box appears on multi-engine aircraft, and on a single-engine aircraft whose engine is hit. Each engine keeps its own damage.</p>
+<ul>
+<li><b class="btn">Shut off</b>: D10 ≤ 7, one attempt per turn. The engine stops at the start of the next turn and never restarts. If it burns, its fire goes out after D10 turns.</li>
+<li><b class="btn">Feather propeller</b> (multi-engine only): a stopped engine's propeller windmills for 2 decel per turn until it is feathered. D10 ≤ 7, one attempt per engine, one propeller per turn. Not possible on a seized engine.</li>
+<li>Each engine may be set to cruise or idle on its own. The setting is kept for the next turns.</li>
+<li><b>Unbalanced power</b>: with more engines pulling on one wing, all minimum speeds rise by 0.5 (one engine) or 1.0 (two or more), and by 1.0 more if the rudder is out. Below the minimum the aircraft turn stalls instead of stalling.</li>
+<li>Heavy power losses also lower the ceiling.</li>
+</ul>
 <h3>Stall, spin, dangerous dive, compressibility</h3>
 <p>When a check is needed, a button appears at the top of the move: stall / spin (% ≥ 60 spins), spin recovery (≤ 50), dangerous dive (≥ 95 destroys), compressibility (≥ 60), jamming control cables (D10: odd = TT rates at most this move), wallowing of a slatted-wing aircraft flown below its minimum speed (D5 decel, 5.8). The page rolls, with the modifiers shown, and flies the stall or spin move itself. All rolls are kept in <b>Game › Dice rolls</b>.</p>
 <p><b>Deliberate spin</b> (4.5): when the stall check appears, regular, veteran and gifted pilots may tick « Deliberate spin » before rolling.</p>

@@ -357,17 +357,19 @@
   }
   //  synchronisation des armes perdue (monomoteur, armes de nez) : risque à chaque tir
   const syncRisk = (p, use) => count(p, "Gun synchronization failed") > 0 && engCount(p) === 1 && !dmgOf(p).allOut && use.some(g => /^N/.test(g.id));
-  //  un moteur s'arrête (11.3) : ses pas de puissance ou ses fuites, cause de l'arrêt, ne comptent plus pour les autres moteurs
-  function seize(p, by) {
-    const n = engCount(p); if (count(p, "Engine seizes") >= n) return false;
-    if (n > 1 && by) p.crits = p.crits.filter(c => by === "power" ? c !== "Power loss" : c !== "Coolant leak" && c !== "Oil leak");
-    p.crits = (p.crits || []).concat("Engine seizes");
+  //  un moteur (numéro i sur un multimoteur) se grippe (11.3)
+  const engTag = (p, i) => engCount(p) > 1 ? " (E" + i + ")" : "";
+  function seize(p, i) {
+    const n = engCount(p), e = engState(p)[(i || 1) - 1]; if (!e || e.seized) return false;
+    p.crits = (p.crits || []).concat("Engine seizes" + engTag(p, e.i));
     if (n === 1) ((adcOf(p) || {}).guns || []).filter(g => /^N/.test(g.id) && !gunOut(p, g)).forEach(g => { p.gunsOut = (p.gunsOut || []).concat(g.id); });
     return true;
   }
   //  oxygène (11.3) : classe H, le premier coup est sans effet (circuit de secours) ; délai compté à partir de p.o2turn
   function loseO2(p) { p.crits = (p.crits || []).concat("Oxygen out"); const ok = count(p, "Oxygen out") >= (clsOf(p) === "H" ? 2 : 1); if (ok && !p.o2turn) p.o2turn = state.turn; return ok; }
   const o2Limit = p => 15 - 5 * Math.max(0, bandIdx(bandOf(p.alt)) - 2);
+  //  trop de fuites sur le même moteur (Combat Tables page 2) : 2 (refroidi par liquide), 3 (à air) → grippé
+  const leaksOut = (p, e) => radial(adcOf(p)) ? e.oil + e.cool >= 3 : e.oil + e.cool >= 2;
   const radial = a => /radial/i.test((a && a.enginePower) || "");
   const destroysAt = (p, k) => ["M", "H"].includes(clsOf(p)) ? 3 : 2;            // deux longerons / queues : F, L ; trois : M et plus
   function shotDown(tg, sh, why, L) {
@@ -389,25 +391,33 @@
     critEffect(tg, area, ctx, L, 0);
   }
   function critEffect(tg, area, ctx, L, depth) {
-    const ta = adcOf(tg), sh = ctx.sh, add = c => { tg.crits = (tg.crits || []).concat(c); }, has = c => count(tg, c);
+    const ta = adcOf(tg), sh = ctx.sh, add = c => { tg.crits = (tg.crits || []).concat(c); if (/fire/i.test(c)) tg.fireNew = Object.assign({}, tg.fireNew, { [c]: state.turn }); }, has = c => count(tg, c);
     const d10 = what => dieRoll(10, what, sh), out = t => L.push("    " + t);
     const kill = why => shotDown(tg, sh, why, L);
     if (area === "Hollow space") { out("no effect"); return; }
     if (area === "Engine") {
-      const prior = tg.engHits || 0, m = (radial(ta) ? 2 : 0) + (ta.prot.engine || 0) - (prior ? 2 : 0) - ((thisMove(tg) || {}).emer ? 1 : 0);
-      const d = d10("critical effect (engine)"), r = d + m; tg.engHits = prior + 1;
+      // multimoteur : quel moteur (au hasard, 11.2 ; un critique d'aile : un moteur d'aile) ; mods et effets propres à ce moteur
+      const all = engState(tg), pool = ctx.wingEng ? all.filter(e => e.side !== "C") : all;
+      const pick = pool.length > 1 ? pool[dieRoll(pool.length, "which engine (random, 11.2)", sh) - 1] : pool[0], ei = pick.i, tag = engTag(tg, ei), S = () => engState(tg)[ei - 1], multi = all.length > 1;
+      if (multi) out(engName(tg, pick));
+      const prior = multi ? ((tg.eng || {})[ei] || {}).hits || 0 : tg.engHits || 0, m = (radial(ta) ? 2 : 0) + (ta.prot.engine || 0) - (prior ? 2 : 0) - ((thisMove(tg) || {}).emer ? 1 : 0);
+      const d = d10("critical effect (engine)"), r = d + m; tg.engHits = (tg.engHits || 0) + 1;
+      if (multi) tg.eng = Object.assign({}, tg.eng, { [ei]: Object.assign({}, (tg.eng || {})[ei], { hits: prior + 1 }) });
+      const lose = k => { for (let j = 0; j < k; j++) add("Power loss" + tag); };
+      const fire = () => { if (count(tg, "Major fire") && tg.crits.includes("Major fire" + tag)) return "already a major fire on this engine"; if (!tg.crits || !tg.crits.includes("Minor fire" + tag)) { add("Minor fire" + tag); return "minor fire breaks out"; }
+        tg.crits = tg.crits.filter(c => c !== "Minor fire" + tag); add("Major fire" + tag); return "second minor fire on this engine: major fire"; };
       out("engine D10 " + d + modTxt(m) + " = " + r);
-      const leak = () => { const liq = !radial(ta); add(liq ? "Coolant leak" : "Oil leak"); out(liq ? "coolant leak (white smoke)" : "oil leak (white smoke)");
-        if ((liq && has("Coolant leak") + has("Oil leak") >= 2) || (!liq && has("Oil leak") >= 3)) { if (seize(tg, "leak")) out("too many leaks: engine seized"); } };
-      if (r <= 1) { if (seize(tg)) out("engine seized: no power, windmilling propeller (2 decel per turn), synchronized guns lost"); else out("engine already out: no more effect"); }
+      const leak = () => { const liq = !radial(ta); add((liq ? "Coolant leak" : "Oil leak") + tag); out(liq ? "coolant leak (white smoke)" : "oil leak (white smoke)");
+        if (leaksOut(tg, S()) && seize(tg, ei)) out("too many leaks: engine seized"); };
+      if (r <= 1) { if (seize(tg, ei)) out("engine seized: no power, windmilling propeller (2 decel per turn), synchronized guns lost"); else out("engine already out: no more effect"); }
       else if (r <= 3) leak();
-      else if (r === 4) { add("Minor fire"); out("minor fire breaks out"); }
-      else if (r <= 6) { add("Power loss"); out("lose 1 step of power"); }
-      else if (r === 7) { const e = d10("engine: odd minor fire, even 2 power steps"); if (e % 2) { add("Minor fire"); out("D10 " + e + ": minor fire"); } else { add("Power loss"); add("Power loss"); out("D10 " + e + ": lose 2 steps of power"); } }
-      else if (r === 8) { add("Oil leak"); const e = d10("oil leak: odd oil on canopy, even smoldering oil"); if (e % 2 && engines(ta) === 1) { add("Oil on canopy"); out("oil leak, D10 " + e + ": oil on canopy (no tailing, gunsight useless, −2 initiative)"); } else { add("Smoldering oil"); out("oil leak, D10 " + e + ": smoldering oil"); }
-        if (radial(ta) && has("Oil leak") >= 3 && seize(tg, "leak")) out("third oil leak: engine seized"); }
-      else { const e = d10("engine: odd 1 power step, even no effect"); if (e % 2) { add("Power loss"); out("D10 " + e + ": lose 1 step of power"); } else out("D10 " + e + ": no effect"); }
-      if (has("Power loss") >= 5 && seize(tg, "power")) out("five power steps lost: engine disabled");
+      else if (r === 4) out(fire());
+      else if (r <= 6) { lose(1); out("lose 1 step of power"); }
+      else if (r === 7) { const e = d10("engine: odd minor fire, even 2 power steps"); if (e % 2) out("D10 " + e + ": " + fire()); else { lose(2); out("D10 " + e + ": lose 2 steps of power"); } }
+      else if (r === 8) { add("Oil leak" + tag); const e = d10("oil leak: odd oil on canopy, even smoldering oil"); if (e % 2 && (!multi || pick.side === "C")) { add("Oil on canopy"); out("oil leak, D10 " + e + ": oil on canopy (no tailing, gunsight useless, −2 initiative)"); } else if (e % 2) out("oil leak, D10 " + e + ": no oil on the canopy (wing engine)"); else { add("Smoldering oil" + tag); out("oil leak, D10 " + e + ": smoldering oil"); }
+        if (leaksOut(tg, S()) && seize(tg, ei)) out("too many leaks: engine seized"); }
+      else { const e = d10("engine: odd 1 power step, even no effect"); if (e % 2) { lose(1); out("D10 " + e + ": lose 1 step of power"); } else out("D10 " + e + ": no effect"); }
+      if (S().loss >= 5 && all[ei - 1].loss < 5) { if (multi) out("five power steps lost: engine disabled, windmilling propeller"); else if (seize(tg)) out("five power steps lost: engine disabled"); }
       return;
     }
     if (area === "Fuel tanks") {
@@ -440,7 +450,7 @@
       else if (r === 4) { add("+1 Bank / Slip"); out("ailerons hit: +1 bank and slip / skid FPs, no snap rolls"); }
       else if (r === 5) wingGuns(2);
       else if (r === 6) { const e = d10("wing: odd gear, even flaps"); add(e % 2 ? "Landing gear damaged" : "Flaps jammed"); out("D10 " + e + ": " + (e % 2 ? "landing gear damaged" : "flaps jammed")); }
-      else if (r === 7) { const e = d10("wing: odd wing engine, even fuel"); if (e % 2) { if (engines(ta) > 1) { out("D10 " + e + ": wing engine critical"); critEffect(tg, "Engine", ctx, L, depth + 1); } else out("D10 " + e + ": no wing engine, no effect"); } else { out("D10 " + e + ": fuel critical"); critEffect(tg, "Fuel tanks", ctx, L, depth + 1); } }
+      else if (r === 7) { const e = d10("wing: odd wing engine, even fuel"); if (e % 2) { if (engines(ta) > 1) { out("D10 " + e + ": wing engine critical"); critEffect(tg, "Engine", Object.assign({}, ctx, { wingEng: true }), L, depth + 1); } else out("D10 " + e + ": no wing engine, no effect"); } else { out("D10 " + e + ": fuel critical"); critEffect(tg, "Fuel tanks", ctx, L, depth + 1); } }
       else if (r === 8) { if (tg.bomb) { const e = d10("bombs carried: explosion ≥ 6"); out("bombs carried, D10 " + e + (e >= 6 ? ": the aircraft explodes" : ": no explosion")); if (e >= 6) kill("bomb load explodes"); } else out("no bombs carried: no effect"); }
       else if (r === 9) wingGuns(1);
       else { add("+1 Decel"); out("torn surface skin: +1 decel per game turn"); }
@@ -471,8 +481,10 @@
       else if (r === 4) { if (has("Rudder out") || has("Elevators")) tail(); else { add("Rudder out"); out("rudder knocked out: no snap rolls, slips, skids or spin recovery"); } }
       else if (r === 5) { if (has("Rudder out") || has("Elevators")) tail(); else { add("Elevators"); out("elevators hit: TT rates or less"); } }
       else if (r === 6) { add("+1 Bank / Slip"); out("ailerons hit: +1 bank and slip / skid FPs, no snap rolls"); }
-      else if (r === 7) { const e = d10("throttle: odd cruise, even jammed"), c = e % 2 ? "Throttle: cruise max" : "Throttle jammed", n = engines(ta); add(c); out("D10 " + e + ": " + (e % 2 ? "engine limited to cruise power or less" : "throttle jammed in place") + (n > 1 ? " (one engine)" : ""));
-        for (let k = has(c); k < n; k++) { const f = d10("throttle: odd = another engine too (11.3)"); if (f % 2 === 0) { out("D10 " + f + ": no other engine affected"); break; } add(c); out("D10 " + f + ": another engine, same effect"); } }
+      else if (r === 7) { const e = d10("throttle: odd cruise, even jammed"), c = e % 2 ? "Throttle: cruise max" : "Throttle jammed", n = engCount(tg), hit = [];
+        const next = () => { const P = engState(tg).filter(x => !hit.includes(x.i)), x = P.length > 1 ? P[dieRoll(P.length, "throttle: which engine (11.3)", sh) - 1] : P[0]; hit.push(x.i); add(c + engTag(tg, x.i)); return n > 1 ? " (" + engName(tg, x) + ")" : ""; };
+        const who = next(); out("D10 " + e + ": " + (e % 2 ? "engine limited to cruise power or less" : "throttle jammed in place") + who);
+        for (let k = 1; k < n; k++) { const f = d10("throttle: odd = another engine too (11.3)"); if (f % 2 === 0) { out("D10 " + f + ": no other engine affected"); break; } out("D10 " + f + ": another engine, same effect" + next()); } }
       else if (r === 8) { add("Cables jamming"); out("control cables jamming: D10 at the start of each move, odd = TT rates or less"); }
       else if (r === 9) { add("Sluggish controls"); out("controls sluggish: allowed rates reduced by one (EZ always)"); }
       else { const g = ta.guns.find(x => !gunOut(tg, x) && (isDefGun(x) || /^W/.test(x.id))); if (g) { tg.gunsOut = (tg.gunsOut || []).concat(g.id); out(g.id + " disabled"); } else out("no defensive or wing gun: no effect"); }
@@ -520,6 +532,17 @@
       }
     });
     state.turn++;
+    // moteur arrêté ce tour (11.3) : son feu s'éteint en D10 tours ; les contrôles de progression continuent jusque-là
+    alive().forEach(p => Object.keys(p.eng || {}).forEach(i => {
+      const g = p.eng[i], tag = engTag(p, i), burning = () => (p.crits || []).some(c => c === "Minor fire" + tag || c === "Major fire" + tag), nm = callsign(p) + " " + engName(p, engState(p)[i - 1] || { i, side: "C" });
+      if (g.off === state.turn) {
+        let t = nm + " is shut down";
+        if (burning()) { const d = dieRoll(10, "engine shut down: fire out in D10 turns", p); p.eng = Object.assign({}, p.eng, { [i]: Object.assign({}, g, { fo: state.turn + d }) }); t += ": its fire goes out in " + d + " turn" + (d > 1 ? "s" : "") + " (D10)"; }
+        L.push(t + " (11.3)");
+      }
+      if (g.fe === state.turn) L.push(nm + ": propeller feathered (11.3)");
+      if (g.fo && state.turn >= g.fo) { if (burning()) L.push(nm + ": the fire goes out, engine shut down (Combat Tables page 2)"); p.crits = (p.crits || []).filter(c => c !== "Minor fire" + tag && c !== "Major fire" + tag); const q = Object.assign({}, g); delete q.fo; p.eng = Object.assign({}, p.eng, { [i]: q }); }
+    }));
     if (L.length) state.checks = (state.checks || []).concat({ turn: state.turn, key: "turn:" + state.turn, text: L.join("\n") });
   }
   function crewHit(tg, kind, ctx, L) {
@@ -847,9 +870,11 @@
   function endChecks() {
     const out = [];
     alive().forEach(p => {
-      ["Minor fire", "Major fire", "Fuel fire"].forEach(f => { if (count(p, f) && !(p.fireNew || {})[f + state.turn]) out.push({ kind: "fire", p, f }); });
+      // feux : contrôle à partir du tour qui suit celui où le feu a pris
+      [...new Set(p.crits || [])].filter(f => ["Minor fire", "Major fire", "Fuel fire"].includes(critBase(f))).forEach(f => { if ((p.fireNew || {})[f] !== state.turn) out.push({ kind: "fire", p, f }); });
       const mvt = thisMove(p);
-      if ((count(p, "Oil leak") || count(p, "Coolant leak")) && !(mvt && ["cruise", "idle"].includes(mvt.setting))) out.push({ kind: "leak", p, f: "leak" });
+      if (count(p, "Oil leak") + count(p, "Coolant leak") && adcOf(p) && !(mvt && ["cruise", "idle"].includes(mvt.setting)))
+        engState(p).filter(e => e.oil + e.cool && !e.out && !["cruise", "idle"].includes(e.choice)).forEach(e => out.push({ kind: "leak", p, f: "leak" + engTag(p, e.i), e: e.i }));
       if (p.o2turn && bandIdx(bandOf(p.alt)) >= 2 && state.turn > p.o2turn + o2Limit(p) && crewSt(p).some((s, i) => flyable(p.crew, i) && !asleep(p, i))) out.push({ kind: "o2", p, f: "oxygen" });
       Object.keys(p.jamDef || {}).forEach(g => { if (p.jamDef[g] === state.turn) out.push({ kind: "recharge", p, f: g }); });
     });
@@ -905,23 +930,23 @@
   function doCheck(c) {
     const L = [], p = c.p;
     if (c.kind === "fire") {
-      const major = c.f !== "Minor fire", fuel = c.f === "Fuel fire", mvt = thisMove(p) || {};
-      const m = fuel ? 0 : (mvt.emer ? -1 : 0) + (c.f === "Minor fire" && count(p, "Smoldering oil") ? -1 : 0) + (mvt.setting === "idle" ? 1 : 0);
-      const ms = (c.f === "Minor fire" ? p.speed >= 6 : p.speed >= 8) ? 1 : 0, d = dieRoll(10, c.f.toLowerCase() + " progress", p), r = d + m + ms;
+      const base = critBase(c.f), tag = c.f.slice(base.length), major = base !== "Minor fire", fuel = c.f === "Fuel fire", mvt = thisMove(p) || {};
+      const m = fuel ? 0 : (mvt.emer ? -1 : 0) + (!major && p.crits.includes("Smoldering oil" + tag) ? -1 : 0) + (mvt.setting === "idle" || (tag && engState(p)[+tag[3] - 1].choice === "idle") ? 1 : 0);
+      const ms = (!major ? p.speed >= 6 : p.speed >= 8) ? 1 : 0, d = dieRoll(10, c.f.toLowerCase() + " progress", p), r = d + m + ms;
       L.push(callsign(p) + " " + c.f.toLowerCase() + ": D10 " + d + modTxt(m + ms) + " = " + r);
-      const drop = f => { const i = p.crits.indexOf(f); if (i >= 0) p.crits.splice(i, 1); };
-      if (!major) { if (r <= 2) { drop("Minor fire"); p.crits.push("Major fire"); L.push("  → becomes a major fire"); } else if (r >= 10) { drop("Minor fire"); L.push("  → fire goes out"); } else L.push("  → fire continues"); }
+      const drop = f => { const i = p.crits.indexOf(f); if (i >= 0) p.crits.splice(i, 1); }, put = f => { p.crits.push(f); p.fireNew = Object.assign({}, p.fireNew, { [f]: state.turn }); };
+      if (!major) { if (r <= 2) { drop(c.f); put("Major fire" + tag); L.push("  → becomes a major fire"); } else if (r >= 10) { drop(c.f); L.push("  → fire goes out"); } else L.push("  → fire continues"); }
       else {
         if (r <= 2) { L.push("  → the aircraft explodes"); shotDown(p, null, c.f.toLowerCase(), L); }
         else if (r === 3) { L.push("  → one flight controls critical"); critEffect(p, "Flight controls", { sh: null }, L, 0); }
         else if (r <= 5) { const n = ["F", "L"].includes(clsOf(p)) ? 1 : 2; p.hits = (p.hits || 0) + n; L.push("  → " + n + " hit" + (n > 1 ? "s" : "")); const ta = adcOf(p); if (ta && p.hits > ta.dmg[1]) shotDown(p, null, "fire damage", L); }
         else if (r <= 9) L.push("  → fire continues");
-        else { drop(c.f); if (!fuel) p.crits.push("Minor fire"); L.push("  → " + (fuel ? "fire goes out (fuel fed fire diminishes)" : "diminishes to a minor fire")); if (fuel) p.crits.push("Major fuel leak"); }
+        else { drop(c.f); if (!fuel) put("Minor fire" + tag); L.push("  → " + (fuel ? "fire goes out (fuel fed fire diminishes)" : "diminishes to a minor fire")); if (fuel) p.crits.push("Major fuel leak"); }
       }
     } else if (c.kind === "leak") {
       const d = dieRoll(10, "extra leakage", p);
       L.push(callsign(p) + " leak check: D10 " + d + (d <= 2 ? " ≤ 2: another leak" : ": no change"));
-      if (d <= 2) { const liq = !radial(adcOf(p)); p.crits.push(liq ? "Coolant leak" : "Oil leak"); if (((liq && count(p, "Coolant leak") + count(p, "Oil leak") >= 2) || (!liq && count(p, "Oil leak") >= 3)) && seize(p, "leak")) L.push("  → engine seized"); }
+      if (d <= 2) { const i = c.e || 1, liq = !radial(adcOf(p)); p.crits.push((liq ? "Coolant leak" : "Oil leak") + engTag(p, i)); if (leaksOut(p, engState(p)[i - 1]) && seize(p, i)) L.push("  → engine seized"); }
     } else if (c.kind === "o2") {
       // sans oxygène (11.3) : D5 (+1 par bande au-dessus de ML) > D10 → la différence = membres tirés au sort, D10 impair = évanoui
       const a5 = Math.ceil(dieRoll(10, "oxygen loss, D5", p) / 2), up = bandIdx(bandOf(p.alt)) - 2, d = dieRoll(10, "oxygen loss, D10", p), N = crewNames(p);

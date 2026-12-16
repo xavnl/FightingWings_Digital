@@ -135,7 +135,9 @@
         //  rechargement des armes défensives (fin au tour), armes défensives enrayées (tour de l'enrayage)
         // emports (12.0) : bombe portée (texte, "" = rien), tir défensif et largage déclarés (multijoueur)
         bomb: String(p.bomb || ""), defDecl: p.defDecl && typeof p.defDecl === "object" ? p.defDecl : null, jettDecl: Math.round(+p.jettDecl || 0),
-        crew: Array.isArray(p.crew) ? p.crew.map(String) : [], engHits: Math.round(+p.engHits || 0), fuelHits: Math.round(+p.fuelHits || 0),
+        crew: Array.isArray(p.crew) ? p.crew.map(String) : [], engHits: Math.round(+p.engHits || 0),
+        // moteurs (11.3) : arrêt, hélice en drapeau, coups reçus par moteur ; réglages à part (multimoteur) ; feux commencés ce tour
+        eng: p.eng && typeof p.eng === "object" ? p.eng : {}, eth: p.eth && typeof p.eth === "object" ? p.eth : {}, fireNew: p.fireNew && typeof p.fireNew === "object" ? p.fireNew : {}, fuelHits: Math.round(+p.fuelHits || 0),
         reload: p.reload && typeof p.reload === "object" ? p.reload : {}, jamDef: p.jamDef && typeof p.jamDef === "object" ? p.jamDef : {},
         hhSide: p.hhSide && typeof p.hhSide === "object" ? p.hhSide : {},   // arme à main (G3M FG) : côté de tir { side, ready } (05p)
         // combat (05p) : hits reçus, munitions restantes par groupe, groupes hors d'usage, tour où l'avion a été abattu

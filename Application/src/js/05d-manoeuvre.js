@@ -33,7 +33,51 @@
   // ---- données de la fiche à la bande d'altitude de départ (valeurs entre parenthèses si p.var : variante des notes) ----
   const cellVal = (p, x) => !x ? null : (p.var && x.alt !== undefined) ? x.alt : (x.v === undefined ? null : x.v);
   // ---- charge (12.0) et dégâts (11.0) : Flight Tables page 1 (A/C Load Effects, Severe Damage Effects) ----
-  const count = (p, c) => (p.crits || []).filter(x => x === c).length;
+  const critBase = c => String(c).replace(/ \(E\d\)$/, "");                      // « Power loss (E2) » : critique du moteur 2 (multimoteur)
+  const count = (p, c) => (p.crits || []).filter(x => critBase(x) === c).length;
+  // ---- moteurs (4.1, 11.3) ---- un état par moteur : côté (L / C / R), pas de puissance perdus, fuites, grippé, arrêté (p.eng[i].off :
+  //  tour à partir duquel il est arrêté), hélice en drapeau (p.eng[i].fe), manette touchée (cruise, jam), réglage choisi à part
+  //  (p.mv.eng / p.eth : « cruise », « idle »). Critiques sans numéro (monomoteur, anciennes parties) : au premier moteur possible.
+  function engState(p) {
+    const n = engCount(p), G = p.eng || {}, th = (p.mv && p.mv.eng) || p.eth || {};
+    const E = Array.from({ length: n }, (_, k) => ({ i: k + 1, side: n % 2 && k === (n - 1) / 2 ? "C" : k < n / 2 ? "L" : "R", loss: 0, cool: 0, oil: 0, seized: false, cruise: false, jam: false, noProp: false }));
+    const put = (e, c) => { if (!e) return; if (c === "Power loss") e.loss++; else if (c === "Engine seizes") e.seized = true; else if (c === "Coolant leak") e.cool++; else if (c === "Oil leak") e.oil++;
+      else if (c === "Throttle: cruise max") e.cruise = true; else if (c === "Throttle jammed") e.jam = true; else if (c === "Propeller shot off") e.noProp = true; };
+    const free = [];
+    (p.crits || []).forEach(x => { const m = / \(E(\d)\)$/.exec(x); if (m) put(E[m[1] - 1], critBase(x)); else free.push(x); });
+    const out = e => e.seized || e.loss >= 5, first = f => E.find(f);
+    free.filter(c => c === "Engine seizes").forEach(c => put(first(e => !e.seized), c));
+    const hurt = first(e => !out(e));
+    free.forEach(c => { if (c === "Engine seizes") return; put(c === "Throttle: cruise max" ? first(e => !out(e) && !e.cruise) : c === "Throttle jammed" ? first(e => !out(e) && !e.jam) : c === "Propeller shot off" ? first(e => e.seized) : hurt, c); });
+    E.forEach(e => {
+      const g = G[e.i] || {};
+      e.shut = !!(g.off && state.turn >= g.off); e.out = out(e) || e.shut; e.feath = !!(g.fe && state.turn >= g.fe && !e.seized);
+      e.wind = e.out && !e.noProp && !e.feath;                       // hélice en moulinet : 2 decel par tour
+      e.choice = n > 1 && !e.out ? (e.jam ? (p.eth || {})[e.i] : th[e.i]) || "" : "";
+    });
+    return E;
+  }
+  const engName = (p, e) => "engine" + (engCount(p) > 1 ? " " + e.i + " (" + ({ L: "left", C: "center", R: "right" })[e.side] + ")" : "");
+  //  texte court des moteurs touchés ou réglés à part ("" si tout va bien)
+  function engText(p) {
+    return engState(p).map(e => {
+      const g = (p.eng || {})[e.i] || {}, t = [];
+      if (e.seized) t.push("seized"); else if (e.loss >= 5) t.push("disabled"); else if (e.shut) t.push("shut down"); else if (g.off) t.push("stops next turn");
+      if (e.out) t.push(e.feath ? "propeller feathered" : e.wind ? "windmilling" + (g.fe ? ", feathered next turn" : "") : "propeller lost");
+      if (!e.out && e.loss) t.push(e.loss + " power step" + (e.loss > 1 ? "s" : "") + " lost");
+      if (e.choice) t.push("at " + e.choice);
+      return t.length ? engName(p, e) + ": " + t.join(", ") : "";
+    }).filter(Boolean).join(" · ");
+  }
+  //  puissance dissymétrique (11.3) : une aile a un moteur de plus qui tourne au-dessus de l'idle → minis +0.5, deux ou plus → +1.0 ;
+  //  +1.0 encore si le gouvernail est hors d'usage. Sous la mini : turn stall au lieu du décrochage. Réglage : celui du plan, sinon du dernier mouvement.
+  function unbAdd(p) {
+    if (engCount(p) < 2) return 0;
+    const m = p.mvT || {}, lock = p.mv ? powerLock(p) : null, pw = p.mv ? (lock !== null ? lock : p.mv.power) : m.pw !== undefined && m.pw !== null ? m.pw : m.setting;
+    if (pw === "idle") return 0;
+    const E = engState(p).filter(e => !e.out && e.choice !== "idle"), k = Math.abs(E.filter(e => e.side === "L").length - E.filter(e => e.side === "R").length);
+    return k ? (k > 1 ? 1 : 0.5) + (count(p, "Rudder out") ? 1 : 0) : 0;
+  }
   const isSevere = p => { const a = adcOf(p); return !!(a && a.dmg && (p.hits || 0) > a.dmg[0]); };
   //  chargé : maxi et piqué −0.5, mini (palier et virages) +0.5, puissance 2/3 ; surchargé : −1.0, +1.0, +1 bank / slip, puissance 1/2
   //  (chargé : +1 bank / slip aussi si la moitié de la charge ou plus est sous les ailes, p.wingLoad, case de l'onglet Maneuver)
@@ -43,20 +87,23 @@
   //  gouvernail (pas de snap, slip, skid, sortie de vrille) ; profondeur (TT au plus) ; commandes molles (un rythme de moins) ;
   //  manette des gaz (cruise au plus) ; peau déchirée « +1 Decel » ; plus d'un pas de puissance perdu : pas d'urgence (11.3)
   function dmgOf(p) {
-    const sev = isSevere(p), pl = count(p, "Power loss"), L = loadOf(p), bs = count(p, "+1 Bank / Slip"), rud = count(p, "Rudder out") > 0;
-    // moteurs (11.3) : engOff = moteurs arrêtés (grippés, ou 5 pas de puissance perdus) ; un moteur arrêté = 5 pas perdus, un moteur
-    //  bloqué en cruise = 2 ; vitesse maxi −0.5 par pas (monomoteur) ou par groupe de « 2 à N » pas (N moteurs)
-    const n = engCount(p), engOff = Math.min(n, Math.max(count(p, "Engine seizes"), pl >= 5 ? 1 : 0)), rest = pl >= 5 ? 0 : pl;
-    const thr = Math.min(n - engOff, count(p, "Throttle: cruise max")), steps = 5 * engOff + rest + (n > 1 ? 2 * thr : 0);
-    const slow = n === 1 ? (engOff ? 0 : rest) : Math.floor(steps / n) + (steps % n >= 2 ? 1 : 0);
-    return { sev, L, n, engOff, thr, allOut: engOff >= n, windmill: Math.max(0, engOff - count(p, "Propeller shot off")),
-      jammed: n > engOff && count(p, "Throttle jammed") >= n - engOff, cables: count(p, "Cables jamming") > 0,
+    const sev = isSevere(p), L = loadOf(p), bs = count(p, "+1 Bank / Slip"), rud = count(p, "Rudder out") > 0;
+    // moteurs (11.3) : arrêté = 5 pas perdus, à l'idle = 4, en cruise quand les autres sont au-dessus = 2 ; vitesse maxi −0.5 par pas
+    //  (monomoteur) ou par groupe de « 2 à N » pas (N moteurs) ; slowCr : sans les moteurs en cruise (réglage général cruise)
+    const E = engState(p), n = E.length, run = E.filter(e => !e.out), up = run.filter(e => e.choice !== "idle"), atCr = e => e.cruise || e.choice === "cruise";
+    const steps = cr => E.reduce((t, e) => t + (e.out ? 5 : Math.max(e.loss, e.choice === "idle" ? 4 : cr && n > 1 && atCr(e) ? 2 : 0)), 0);
+    const slowOf = st => n === 1 ? (run.length ? st : 0) : Math.floor(st / n) + (st % n >= 2 ? 1 : 0);
+    const cruiseOnly = up.length > 0 && up.every(atCr), slow = slowOf(steps(!cruiseOnly)), slowCr = slowOf(steps(false));
+    // plafond (11.3) : 1/3 ou 1/2 des pas de puissance perdus = un ou deux crans de charge de plus ; au-delà de surchargé : plafond ÷ 2
+    const lost = E.reduce((t, e) => t + (e.out ? 5 : e.loss), 0), ceil = L.ceil + (lost >= Math.floor(5 * n / 2) ? 2 : lost >= Math.floor(5 * n / 3) ? 1 : 0);
+    return { sev, L, n, E, up, atCr, slow, slowCr, ceil, engOff: n - run.length, allOut: !up.length, windmill: E.filter(e => e.wind).length,
+      jammed: run.length > 0 && run.every(e => e.jam), cables: count(p, "Cables jamming") > 0,
       minAdd: (sev ? 0.5 : 0) + L.min, maxAdd: (sev ? -1 : 0) - 0.5 * slow + L.max,
       diveAdd: (sev ? -1 : 0) + L.dive - count(p, "Wing spar") - count(p, "Tail structure"),
       bankAdd: bs + (sev ? 1 : 0) + L.bank, slipAdd: bs + (sev ? 1 : 0) + L.bank, decel: count(p, "+1 Decel"),
-      noBT: count(p, "No BTs, ETs") > 0, powerLoss: rest, seized: engOff > 0,
+      noBT: count(p, "No BTs, ETs") > 0,
       noSnap: bs > 0 || rud, noSlip: rud, rudder: rud, maxRate: count(p, "Elevators") ? 1 : 4, sluggish: count(p, "Sluggish controls") > 0,
-      cruiseOnly: thr > 0 && thr >= n - engOff, noEmer: pl > 1 };
+      cruiseOnly };
   }
   //  dans l'ordre de réception : « Gear / flap systems hit » (Combat Tables page 2) coince les volets et laisse pendre le train
   //  rentrant (traînée du train sorti, 16.3.1), sauf si un résultat précédent l'avait déjà bloqué
@@ -90,12 +137,12 @@
     if (k === "max") return v + D.maxAdd;
     if (k === "dive") return v + D.diveAdd;
     if (k === "min") {                                           // 16.3.1 : volets en réglage atterrissage, −0.5 vitesse mini ajustée
-      const r = v + D.minAdd;
+      const r = v + D.minAdd + unbAdd(p);
       if (p.flaps !== "land" || flapsJammed(p)) return r;
       const floor = flapMinFloor(p);
       return floor === null ? r - 0.5 : Math.max(floor, r - 0.5);
     }
-    if (RATES.includes(k)) return v + D.minAdd;
+    if (RATES.includes(k)) return v + D.minAdd + unbAdd(p);
     return v;
   }
   // puissance (4.1) : militaire = nombre à gauche de la barre, urgence (emer) = à droite ; pertes de puissance (11.3, FVT),
@@ -104,13 +151,15 @@
     const a = adcOf(p); if (!a || !a.power[band]) return null;
     const i = powerCol(a, speed); if (i < 0) return null;
     const x = a.power[band][i];
-    let v = emer && x && x.emer !== undefined && !dmgOf(p).noEmer ? x.emer : cellVal(p, x); if (v === null) return null;
-    const D = dmgOf(p), n = engCount(p);
-    // multimoteur (4.1) : accel listée PAR MOTEUR ; les pertes de puissance des critiques sont comptées sur un seul moteur ; un moteur
-    //  dont la manette est touchée ne donne que la puissance de cruise (multimoteur ; monomoteur : réglage limité, simulate)
-    if (D.allOut) return 0;
-    const one = D.powerLoss ? fvt(v, [3, 2, 1, 0][D.powerLoss - 1]) : v, run = n - D.engOff, thr = n > 1 ? Math.min(run - 1, D.thr) : 0;
-    v = v * (run - 1 - thr) + one + thr * fvt(v, 1);
+    const mil = cellVal(p, x); if (mil === null) return null;
+    const D = dmgOf(p);
+    // multimoteur (4.1) : accel listée PAR MOTEUR, chacun avec ses pertes (plus d'un pas perdu : plus d'urgence, 11.3) ; un moteur en cruise
+    //  pendant que les autres sont au-dessus donne 1/3 (tous en cruise : c'est le réglage général qui est limité, simulate)
+    let v = D.up.reduce((t, e) => {
+      const cr = D.n > 1 && !D.cruiseOnly && D.atCr(e), full = emer && !cr && x.emer !== undefined && e.loss <= 1 ? x.emer : mil, w = e.loss ? fvt(full, [3, 2, 1, 0][e.loss - 1]) : full;
+      return t + (cr ? Math.min(w, fvt(mil, 1)) : w);
+    }, 0);
+    if (!v) return 0;
     if (D.sev) v = v - fvt(v, 0);
     if (D.L.pw >= 0) v = fvt(v, D.L.pw);
     return v;
@@ -119,7 +168,7 @@
   //  −1.5 (MH et au-dessous) ; cruise autres : le plus petit de maxi atteignable −0.5 ou maxi listée −1.0
   function maxAttain(p, band, setting) {
     const listed = perfRaw(p, band, "max"); if (listed === null) return null;
-    const att = listed + dmgOf(p).maxAdd, cls = (adcOf(p) || {}).cls || "F";
+    const D = dmgOf(p), att = listed + D.maxAdd + (setting === "cruise" ? 0.5 * (D.slow - D.slowCr) : 0), cls = (adcOf(p) || {}).cls || "F";
     let v = setting === "idle" || dmgOf(p).allOut ? fvt(listed, 2) :
       setting === "cruise" ? (/^(F|MF)/.test(cls) ? att - (["HI", "VH", "EH", "UH"].includes(band) ? 1 : 1.5) : Math.min(att - 0.5, listed - 1)) : att;
     if (gearActive(p)) v -= fvt(v, 1);   // 16.3.1 : train sorti ou en transit, −1/3 vitesse maxi atteignable
@@ -371,7 +420,7 @@
   // ---- plan par défaut : puissance militaire maxi, pas de transition, pas de ligne ----
   //  volets, train et aérofreins : comme au tour précédent tant que le joueur n'y touche pas (4.2, 16.3.1) ; turn stall en cours : 1re ligne
   function defaultPlan(p) {
-    return { power: "max", trans: "keep", oc: 0, end: "", fix: "nose", brakes: p.brakes || 0, flaps: p.flaps || "", gear: p.gear || "", lines: parseCarry(p.mcarry).ts ? [{ h: 0, v: 0, act: "tstall" }] : [] };
+    return { power: "max", trans: "keep", oc: 0, end: "", fix: "nose", brakes: p.brakes || 0, flaps: p.flaps || "", gear: p.gear || "", eng: Object.assign({}, p.eth), lines: parseCarry(p.mcarry).ts ? [{ h: 0, v: 0, act: "tstall" }] : [] };
   }
   const planOf = p => (p.mv = p.mv && Array.isArray(p.mv.lines) ? p.mv : defaultPlan(p));
 
@@ -387,6 +436,7 @@
     const pw = mv.power === "emer" ? "emer" : mv.power === "idle" ? "idle" : mv.power === "max" || +mv.power > fvt(powerMax(p, bandOf(p.alt), p.speed) || 0, 1) ? "mil" : "cruise";
     if (pw === "mil") add(multi ? 5 : 10, (multi ? "multi" : "single") + "-engine, military power");
     if (pw === "emer") add(multi ? 10 : 15, (multi ? "multi" : "single") + "-engine, emergency power");
+    if (unbAdd(p)) add(20, "unbalanced power");
     // vrille volontaire (4.5) : modificateurs négatifs du pilote inversés, +20
     const ds = !spinning && mv.dspin && mayForceSpin(p);
     add({ Recruit: 10, Green: 5, Veteran: ds ? 10 : -10 }[p.pq] || 0, p.pq.toLowerCase() + " pilot");
@@ -579,8 +629,8 @@
     }
     // ---- A. puissance (4.1, 4.3.1) : Idle, Cruise (0 à 1/3 de la militaire), Military (> 1/3 à toute), Emergency (toute l'urgence) ----
     const allOut = dmgOf(p).allOut, idle = mv.power === "idle" || allOut;   // 11.3 : plus aucun moteur → vitesse maxi et effets de l'idle
-    if (allOut) R.notes.push("No engine running: idle power effects and max attainable speed (11.3)");
-    if (!idle && dmgOf(p).cruiseOnly && (mv.power === "max" || mv.power === "emer" || (+mv.power > fvt(powerMax(p, bandOf(p.alt), p.speed) || 0, 1)))) err("throttle hit: cruise power or less (Combat Tables page 2)");
+    if (allOut) R.notes.push("No engine running" + (dmgOf(p).engOff < dmgOf(p).n ? " above idle" : "") + ": idle power effects and max attainable speed (11.3)");
+    if (!idle && dmgOf(p).cruiseOnly && (mv.power === "max" || mv.power === "emer" || (+mv.power > fvt(powerMax(p, bandOf(p.alt), p.speed) || 0, 1)))) err("every running engine is limited to cruise: cruise power or less (11.3, Combat Tables page 2)");
     if (cs.idle && !idle) err("No F.I. engine: idle power is forced this turn (negative-G effects last turn, 4.3.1)");
     const s = Math.max(0, p.speed - (idle ? 0.5 : 0));        // vitesse de départ pour tout le tour (idle : −0.5 avant de bouger)
     R.s = s;
@@ -596,19 +646,23 @@
     if (a && listedMax === null) err("the data card has no performance at this altitude band (" + band + ")");
     // plafond (6.3) : chargé / surchargé = 2e / 3e plafond de la fiche ; au-dessus : puissance ÷ 2, decel de montée, virages, manœuvres × 2
     const ceils = String((a && a.ceiling) || "").replace(/,/g, "").match(/\d{4,6}/g) || [];
-    const ceil = ceils.length ? +(ceils[dmgOf(p).L.ceil] || ceils[0]) : null, above = ceil !== null && p.alt > ceil;
+    const cI = dmgOf(p).ceil, ceil = ceils.length ? (cI > 2 ? (ceils[2] || ceils[ceils.length - 1]) / 2 : +(ceils[cI] || ceils[ceils.length - 1])) : null, above = ceil !== null && p.alt > ceil;
     const k2 = above ? 2 : 1;
-    if (above) warn("above the " + (dmgOf(p).L.k || "normal") + " ceiling (" + ceil + " ft): power halved, climb / turn / maneuver decel doubled (6.3)");
+    if (above) warn("above the " + (["normal", "loaded", "overload"][cI] || "halved overload") + " ceiling (" + ceil + " ft" + (cI > dmgOf(p).L.ceil ? ", lowered by the power losses, 11.3" : "") + "): power " + (p.alt > ceil + 3000 ? "zero (more than 3,000 ft above, 12.0)" : "halved") + ", climb / turn / maneuver decel doubled (6.3)");
     // ---- B. contrôle : décrochage (4.5), piqué dangereux et compressibilité (4.7) ----
     let stall = false, comp = 0;
     const stallS = stallMin(p, band);                          // becs (5.8) : 0.5 sous la mini ajustée sans décrocher
-    if (minS !== null && (s < stallS || mv.forceStall)) {
+    // puissance dissymétrique (11.3) : sous la mini, turn stall au lieu du décrochage (sauf s'il ne reste pas un FP entier)
+    const unb = unbAdd(p);
+    if (unb) R.notes.push("Unbalanced power" + (count(p, "Rudder out") ? ", rudder out" : "") + ": all minimum speeds +" + fmt1(unb) + "; below the minimum, turn stall instead of a stall (11.3)");
+    const unbLow = unb && !mv.forceStall && minS !== null && s < stallS && s >= 1;
+    if (minS !== null && !unbLow && (s < stallS || mv.forceStall)) {
       R.oocNeed = "stall";
       if (!ooc || !["stall", "spin"].includes(ooc.kind)) err("start speed " + fmt1(s) + " below the adjusted minimum speed " + fmt1(minS) + ": roll the stall / spin check before moving (4.5)");
       else if (ooc.kind === "spin") return spinMove(p, R, ooc, cs);
       else stall = true;
     }
-    const slatLow = !R.oocNeed && minS !== null && s < minS;
+    const slatLow = !R.oocNeed && !unbLow && minS !== null && s < minS;
     if (slatLow) {
       R.slatLow = true;
       const free = p.pq === "Veteran" && p.gifted;
@@ -644,7 +698,7 @@
     else if (maxL !== null && startOver > maxL + 1e-9) R.powerTxt = { mil: "MIL", emer: "EMG", cruise: "CRS" }[setting] + "(0) (start speed above max attainable)";
     else {
       power = setting === "emer" ? (pemer || 0) : setting === "mil" ? (mv.power === "max" ? (pmil || 0) : Math.min(+mv.power || 0, pmil || 0)) : Math.min(+mv.power || 0, third);
-      if (above) power = fvt(power, 2);
+      if (above) power = p.alt > ceil + 3000 ? 0 : fvt(power, 2);
       addA(power, "p", { mil: "military", emer: "emergency", cruise: "cruise" }[setting] + " power (4.1)" + (above ? ", halved above ceiling" : ""));
       R.powerTxt = { mil: "MIL", emer: "EMG", cruise: "CRS" }[setting] + "(" + num(power) + ")";
     }
@@ -715,8 +769,8 @@
     if (!auto) {
       const need = cs.turn && !cs.ts ? rateMin(p, band, cs.turn.rate, cs.turn.ng) : null;
       if (cs.ts) TS = { carried: true, total: cs.ts, skip: 0 };
-      else if (need !== null && s < need) {
-        R.tsNeed = "carried " + (cs.turn.ng ? "NG " : "") + cs.turn.rate + " turn needs speed " + fmt1(need) + ", start speed " + fmt1(s);
+      else if (unbLow || (need !== null && s < need)) {
+        R.tsNeed = unbLow ? "unbalanced power, start speed " + fmt1(s) + " below the minimum speed " + fmt1(stallS) : "carried " + (cs.turn.ng ? "NG " : "") + cs.turn.rate + " turn needs speed " + fmt1(need) + ", start speed " + fmt1(s);
         if (!mv.ts) { R.tsRoll = true; err("turn stall: " + R.tsNeed + " — roll before moving (4.6)"); }
         else TS = { fresh: true, skip: 0 };
       } else if (tsIdx >= 0) {
@@ -744,6 +798,9 @@
     if (p.pitch > 0 && a) addD(a.climbDecel * k2, "ca", "start attitude is a climb: ADC climb decel (4.2)");
     if (p.pitch < 0 && a) addA(a.diveAccel, "da", "start attitude is a dive: ADC dive accel (4.1)");
     const wm = dmgOf(p).windmill;
+    Object.keys(p.eng || {}).forEach(i => { const g = p.eng[i], nm = engName(p, engState(p)[i - 1] || { i, side: "C" });
+      if (g.so && g.so.turn === state.turn) R.notes.push("Shutting off " + nm + ": D10 " + g.so.d + (g.so.d <= 7 ? " ≤ 7, stopped from the start of next turn" : " > 7, no effect, try again next turn") + " (11.3)");
+      if (g.ft && g.ft.turn === state.turn) R.notes.push("Feathering the propeller of " + nm + ": D10 " + g.ft.d + (g.ft.d <= 7 ? " ≤ 7, feathered from the start of next turn" : " > 7, windmilling for good") + " (11.3)"); });
     if (wm) addD(2 * wm, "wm", "engine out: windmilling propeller" + (wm > 1 ? "s, 2 × " + wm : "") + " (11.3)");
     if (+mv.brakes && /dive brakes/i.test((a && a.notes) || "")) addD(clamp(+mv.brakes, 5, 10), "db", "dive brakes (4.2)");
     // ---- configuration (16.3.1) : un seul des deux systèmes par tour ; decel selon le changement de réglage des volets
@@ -791,7 +848,13 @@
     R.mc = mc * 100;
     let pos = { c: p.c, r: p.r, hex2: p.hex2 ? { c: p.hex2.c, r: p.hex2.r } : null }, head = p.head, bank = p.bank, alt = p.alt;
     R.track.push({ c: pos.c, r: pos.r, hex2: pos.hex2, alt, head, b: bank });
-    if (mc) { alt += mc * 100; R.track.push({ c: pos.c, r: pos.r, hex2: pos.hex2, alt, head, b: bank }); }
+    // MC tout de suite, ou « continu » (6.1.3) : 1 ou 2 incréments par FP à partir du premier (mv.mcc)
+    const mcRate = !auto && mc && fps ? clamp(Math.round(+mv.mcc || 0), 0, 2) : 0;
+    let mcLeft = mcRate ? mc : 0;
+    const mcStep = k => { const d = Math.sign(mcLeft) * Math.min(Math.abs(mcLeft), k); mcLeft -= d; alt += d * 100; };
+    R.mcRate = mcRate;
+    if (mcRate) R.notes.push("MC taken continuously, " + mcRate * 100 + " ft per FP from the first FP (6.1.3)");
+    if (mc && !mcRate) { alt += mc * 100; R.track.push({ c: pos.c, r: pos.r, hex2: pos.hex2, alt, head, b: bank }); }
 
     // ---- G. les lignes du mouvement ----
     let roll = cs.roll ? Object.assign({}, cs.roll, { carried: true, h: 0, v: 0 }) : null;
@@ -886,12 +949,13 @@
       const playH = () => { for (let k = 0; k < h; k++) {
         const nx = stepFrom(pos, scr(head));
         if (!nx) { lerr("off the map" + (flyRandom(p) ? " (random flight: bring all aircraft back first, Map tab, Shift)" : "")); break; }
-        pos = nx; seq.push("H"); R.track.push({ c: pos.c, r: pos.r, hex2: pos.hex2, alt, head, fp: true, trn: turning, b: bank });
+        mcStep(mcRate); pos = nx; seq.push("H"); R.track.push({ c: pos.c, r: pos.r, hex2: pos.hex2, alt, head, fp: true, trn: turning, b: bank });
       } };
       if (act !== "tstall") playH();
       if (v) {
         if (!vDir) lerr("VFPs are not allowed in level flight without a transition (3.6)");
-        for (let k = 0; k < v; k++) { alt += vDir * 300; seq.push("V"); R.track.push({ c: pos.c, r: pos.r, hex2: pos.hex2, alt, head, fp: true, trn: turning, b: bank }); }
+        if (mcLeft && vDir * mcLeft < 0 && v) lerr("VFPs opposite to the mandatory change: only once the whole MC is taken (6.1.3)");
+        for (let k = 0; k < v; k++) { mcStep(mcRate); alt += vDir * 300; seq.push("V"); R.track.push({ c: pos.c, r: pos.r, hex2: pos.hex2, alt, head, fp: true, trn: turning, b: bank }); }
       }
       if (act === "tstall") playH();                             // turn stall : les VFPs d'abord (4.6.1)
       const before = used;
@@ -1202,6 +1266,7 @@
       out.note = (zero ? "" : (out.h && out.v ? out.h + "H/" + out.v + "V" : out.h ? out.h + "H" : out.v + "V") + (txt ? " " : "")) + txt + " (" + pName(pos) + ")";
       R.lines.push(out);
     });
+    if (mcLeft) mcStep(99);                                          // FPs encore à placer : le reste du MC
     // ---- H. contrôles de fin : FPs, VFPs du code, ordre en deux parties, reversal ----
     if (used !== fps) err("the lines use " + used + " FP" + (used > 1 ? "s" : "") + ", " + fps + " to play: all full FPs must be expended (3.5)");
     else {

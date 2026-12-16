@@ -43,6 +43,28 @@
     return (r.vLo === r.vHi ? r.vLo + " VFP" + (r.vLo === 1 ? "" : "s") : r.vLo + " to " + r.vHi + " VFPs") + (R.vDir > 0 ? " up" : R.vDir < 0 ? " down" : "") +
       (r.first && r.first.n ? ", first " + r.first.n + " FP" + (r.first.n > 1 ? "s" : "") + " as " + (r.first.type === "H" ? "HFPs" : "VFPs") : "");
   };
+  // moteurs (4.1, 11.3) : arrêt (D10 ≤ 7, un essai par tour), hélice en drapeau (multimoteur, un essai par moteur, une hélice par tour),
+  //  réglage à part d'un moteur (multimoteur) ; p.eng[i] = { off, so, fe, ft }, jamais annulé par Undo (dés déjà jetés)
+  const canFeather = p => engCount(p) > 1 && !/fixed[- ]pitch|(?:2|two)[- ]pitch|non[- ]?feather/i.test((adcOf(p) || {}).notes || "");
+  let engOpen = false;
+  function engPanel(p, mv) {
+    const E = engState(p), n = E.length, hurt = (p.crits || []).some(c => /fire|leak|Power loss|Engine seizes|Smoldering/i.test(c)), G = p.eng || {};
+    if (n === 1 && !hurt && !G[1]) return "";
+    const busy = p.moved === state.turn || pilotGone(p), tried = Object.keys(G).some(i => G[i].so && G[i].so.turn === state.turn), fed = Object.keys(G).some(i => G[i].ft && G[i].ft.turn === state.turn && G[i].ft.d <= 7);
+    const btn = (k, i, t, off) => ' <button type="button" data-eng="' + k + ":" + i + '"' + (off ? ' disabled data-auto="1"' : "") + ">" + t + "</button>";
+    const rows = E.map(e => {
+      const g = G[e.i] || {}, crits = (p.crits || []).filter(c => n === 1 ? /fire|leak|Smoldering/i.test(c) && !/fuel/i.test(c) : c.endsWith("(E" + e.i + ")") && !/Power loss|Engine seizes/.test(c)).map(critBase);
+      const st = e.seized ? "seized" : e.loss >= 5 ? "disabled" : e.shut ? "shut down" : g.off ? "running, stops next turn" : "running" + (e.loss ? ", " + e.loss + " power step" + (e.loss > 1 ? "s" : "") + " lost" : "");
+      const prop = e.out ? (e.feath ? ", propeller feathered" : e.wind ? ", windmilling (2 decel)" + (g.fe ? ", feathered next turn" : g.ft ? " for good" : "") : "") : "";
+      let s = "<p><b>" + esc(engName(p, e).replace(/^e/, "E")) + "</b>: " + st + prop + (crits.length ? " · " + esc(crits.join(", ")) : "");
+      if (n > 1 && !e.out) s += ' <select data-x="eng" data-e="' + e.i + '"' + (e.jam ? ' disabled data-auto="1"' : "") + ">" + opt("", "power as chosen above", e.choice) + opt("cruise", "this engine at cruise", e.choice) + opt("idle", "this engine at idle", e.choice) + "</select>";
+      if (!e.out && !g.off) s += btn("off", e.i, "Shut off (D10 ≤ 7)", busy || tried);
+      if (e.out && e.wind && canFeather(p) && !e.seized && !g.ft) s += btn("fe", e.i, "Feather propeller (D10 ≤ 7)", busy || fed);
+      return s + "</p>";
+    }).join("");
+    return '<details data-engbox' + (engOpen || hurt || engText(p) ? " open" : "") + "><summary>Engines (11.3)" + (unbAdd(p) ? ": unbalanced power, minimum speeds +" + fmt1(unbAdd(p)) : "") + "</summary>" + rows +
+      "<small>A shut off engine never restarts. One shut off attempt per turn." + (n > 1 ? " One feathering attempt per engine. With an engine out on one wing, idling an engine on the other wing balances the power." : "") + "</small></details>";
+  }
   const autoNow = R => R.stall || R.spin || R.comp || R.hh || R.random || R.oocNeed;
   function renderMv() {
     const p = selected, a = adcOf(p); let R = simulate(p);
@@ -78,6 +100,7 @@
     }
     const cs = parseCarry(p.mcarry);
     if (cs.turn || cs.roll || cs.slip) info.push("carried: " + carryText(Object.assign({}, cs, { notes: [], idle: false, ng: 0, dd: 0, comp: 0, gloc: 0, ts: 0, conf: false })));
+    if (a && engText(p)) info.push(esc(engText(p)));
     if (cs.ts) info.push("turn stall: <b>" + cs.ts + " FP" + (cs.ts > 1 ? "s" : "") + "</b> left to play first");
     $("mvInfo").innerHTML = info.join("<br>");
     // puissance (4.1) : Military (> 1/3 à toute), Emergency, Cruise (0 à 1/3), Idle
@@ -110,6 +133,8 @@
     if (R.fixNeed) ex.push('<label title="5.5, 5.9">After ' + esc(R.fixNeed) + ' <select data-x="fix">' + opt("nose", "nose one step toward the earth", mv.fix || "nose") + opt("alt", "lose 100 ft per 30°", mv.fix || "nose") + "</select></label>");
     if (a && /dive brakes/i.test(a.notes || "")) ex.push('<label title="4.2: 5 to 10 decel, declared at the start of the move">Dive brakes (kept until you close them) <select data-x="brakes">' +
       [0, 5, 6, 7, 8, 9, 10].map(v => opt(String(v), v ? v + " decel" : "closed", String(mv.brakes || 0))).join("") + "</select></label>");
+    if (R.mc && !autoNow(R) && Math.abs(p.pitch) > 0) ex.push('<label title="6.1.3: all at once, or 1 or 2 increments per FP from the first FP">Mandatory altitude change <select data-x="mcc">' + opt("0", "all at the start", String(mv.mcc || 0)) + opt("1", "100 ft per FP", String(mv.mcc || 0)) + opt("2", "200 ft per FP", String(mv.mcc || 0)) + "</select></label>");
+    if (a) { const ep = engPanel(p, mv); if (ep) ex.push(ep); }
     if (p.load === "loaded") ex.push('<label title="12.0: +1 to bank and slip / skid FPs"><input type="checkbox" data-x="wingLoad"' + (p.wingLoad ? " checked" : "") + "> At least half the load is under the wings (+1 bank / slip FP)</label>");
     if (R.oocNeed === "stall" && !mv.ooc && mayForceSpin(p)) ex.push('<label title="4.5: pilot modifiers reversed, +20 to the roll"><input type="checkbox" data-x="dspin"' + (mv.dspin ? " checked" : "") + "> Deliberate spin: try to enter a spin</label>");
     if (cs.spin) ex.push('<label title="4.5.2">On spin recovery <select data-x="rec">' + opt("STD", "steep dive", mv.rec || "STD") + opt("VD", "vertical dive", mv.rec || "STD") + "</select></label>");
@@ -183,8 +208,18 @@
   $("mvExtra").addEventListener("change", e => {
     const k = e.target.dataset.x; if (!k) return;
     if (k === "wingLoad") { selected.wingLoad = e.target.checked; mvChanged(); return; }   // propre à l'avion, pas au tour
+    if (k === "eng") { const mv = planOf(selected); mv.eng = Object.assign({}, mv.eng || selected.eth); if (e.target.value) mv.eng[e.target.dataset.e] = e.target.value; else delete mv.eng[e.target.dataset.e]; mvChanged(); return; }
     planOf(selected)[k] = e.target.type === "checkbox" ? e.target.checked : (k === "brakes" || k === "hhBank" ? +e.target.value : e.target.value);
     mvChanged();
+  });
+  $("mvExtra").addEventListener("toggle", e => { if (e.target.matches("[data-engbox]")) engOpen = e.target.open; }, true);
+  $("mvExtra").addEventListener("click", e => {
+    const b = e.target.closest("[data-eng]"); if (!b) return;
+    const p = selected, [k, i] = b.dataset.eng.split(":"), x = engState(p)[i - 1], g = Object.assign({}, (p.eng || {})[i]); if (!x || p.moved === state.turn) return;
+    const d = dieRoll(10, (k === "off" ? "shut off " : "feather propeller, ") + engName(p, x) + " (11.3)", p);
+    if (k === "off") { g.so = { turn: state.turn, d }; if (d <= 7) g.off = state.turn + 1; }
+    else { g.ft = { turn: state.turn, d }; if (d <= 7) g.fe = state.turn + 1; }
+    p.eng = Object.assign({}, p.eng, { [i]: g }); mvChanged();
   });
   $("mvLines").addEventListener("input", e => {
     const tr = e.target.closest("tr[data-i]"), k = e.target.dataset.k; if (!tr || !k || e.target.tagName !== "INPUT") return;
@@ -262,7 +297,7 @@
   });
 
   // ---- fin du tour de l'avion : position, vitesse, reports ; contrôles d'overstress et de black / red out ; Log et trace ; Undo ----
-  const UNDO_KEYS = ["c", "r", "hex2", "head", "alt", "speed", "half", "acc", "pitch", "bank", "mcarry", "mv", "logs", "trail", "moved", "status", "crits", "mvT", "lastV", "fixOut", "form", "flaps", "gear", "brakes", "glocC"];
+  const UNDO_KEYS = ["c", "r", "hex2", "head", "alt", "speed", "half", "acc", "pitch", "bank", "mcarry", "mv", "logs", "trail", "moved", "status", "crits", "mvT", "lastV", "fixOut", "form", "flaps", "gear", "brakes", "eth", "glocC"];
   function applyMove() {
     const p = selected, R = simulate(p), mv = R.mvUsed || planOf(p); if (R.errs.length || p.moved === state.turn || p.status) return;
     p.undo = JSON.stringify(UNDO_KEYS.reduce((o, k) => (o[k] = p[k] === undefined ? null : p[k], o), {}));
@@ -310,7 +345,7 @@
     // VFPs joués (exception VFP de la transition suivante, 6.1.4) ; pas d'exception après un reversal, un décrochage, une sortie de vrille ou une correction NG
     const noExc = (R.trans && R.trans.e.rv) || R.stall || R.recovered || R.fixNeed || R.spin || R.tsDone;
     Object.assign(p, { c: R.endPos.c, r: R.endPos.r, hex2: R.endPos.hex2, head: R.endHead, alt: R.endAlt, speed: R.end, half: R.newHalf, acc: R.rem,
-      pitch: R.endPitch, bank: R.endBank, mcarry: carry, mv: null, moved: state.turn, lastV: noExc ? null : R.vTot, flaps: mv.flaps || "", gear: mv.gear || "", brakes: +mv.brakes || 0 });
+      pitch: R.endPitch, bank: R.endBank, mcarry: carry, mv: null, moved: state.turn, lastV: noExc ? null : R.vTot, flaps: mv.flaps || "", gear: mv.gear || "", brakes: +mv.brakes || 0, eth: Object.assign({}, mv.eng || p.eth) });
     if (R.destroyed) p.status = "destroyed"; else if (R.crash) p.status = "crashed";
     // ce que le combat doit savoir du mouvement : un point par FP (cap, virage en cours), rythme le plus haut, snap rolls,
     //  slip / skid, ET, NG, arc de fin, rang d'arrivée (le dernier entré dans un hex est décalé en arrière)

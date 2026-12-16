@@ -34,7 +34,7 @@
     $("sLead").innerHTML = '<option value="">— none —</option>' + state.planes.filter(q => q !== p && q.side === p.side).map(q => '<option value="' + q.id + '"' + (q.id === p.lead ? " selected" : "") + ">" + esc(callsign(q)) + "</option>").join("");
     $("sForm").value = selected.form || ""; $("sNoRadio").checked = !!selected.noRadio;
     $("sCrits").textContent = "hits " + (p.hits || 0) + (isSevere(p) ? " (severe)" : "") + " · " + ((p.crits || []).length ? p.crits.join(", ") : p.critW ? "" : "no critical hit") + critWTxt(p) +
-      (p.wia ? " · pilot WIA" : "") + ((p.gunsOut || []).length ? " · out: " + p.gunsOut.join(", ") : "");
+      (adcOf(p) && engText(p) ? " · " + engText(p) : "") + (p.wia ? " · pilot WIA" : "") + ((p.gunsOut || []).length ? " · out: " + p.gunsOut.join(", ") : "");
     $("sStatus").textContent = p.status ? "Back in play (now " + p.status + ")" : "Remove from play (destroyed)"; $("sPq").value = p.pq; $("sAce").checked = p.ace; $("sHero").checked = p.hero; $("sGifted").checked = !!p.gifted; $("sCrack").value = String(p.crack);
     const hasCopilot = pilotIdxs(p).length > 1; $("sPq2Lbl").hidden = $("sPq2").hidden = !hasCopilot; if (hasCopilot) $("sPq2").value = p.pq2;
     if (document.activeElement !== $("sNotes")) $("sNotes").value = p.notes || "";
