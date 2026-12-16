@@ -79,7 +79,8 @@
   //  angles morts de la fiche : « 6:00 line low », « Rear », « Rear low », « None » ; vue « Poor » : aveugle aussi sur les lignes 05 / 07
   function blindTo(v, q) {
     const a = adcOf(v); if (!a) return false;
-    const t = String(a.blind || "").toLowerCase(), b = relBearing(v, q); if (b === null || !t || /none/.test(t)) return false;
+    const t = String(a.blind || "").toLowerCase(), b = relBearing(v, q); if (b === null || !t) return false;
+    if (/none/.test(t) && (!tailManDead(v) || rearCovered(v, q))) return false;   // homme de queue tué : « None » devient « Rear » (8.1.2, 05p)
     const dAlt = q.alt - v.alt, hft = rangeHex(v, q) * 300, vft = Math.abs(dAlt), inv = isInv(v.bank), poor = /poor/i.test(a.view || "");
     const rear = poor ? inRear(b) : Math.abs(b) > 150 + EPS;              // vue Fair / Good : voit sur les lignes 05 et 07
     const line6 = Math.abs(b) >= 180 - EPS;

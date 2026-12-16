@@ -239,7 +239,9 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
   « 6:00 line low », vue « Poor » aveugle sur les lignes 05 / 07, cas verticaux de la table). « If a line, only one blind » : lot 31.
 - Figés au jet (state.init) : ooc, unsighted, fixed, inForm. Scénario Jolly Rogers : leaders d'après l'ordre de la liste (8.5) — Val
   #1 mène #2, #3 et les leaders #4 (#5, #6) et #7 (#8, #9), formation fixe ; Zero #1 (flexible) mène #2, #3, #4 (#5, #6), #7 (#8, #9) ;
-  Corsair #1 (flexible) mène #2, #4 (le #3 manque au fichier) et #5 (#6). À FAIRE CONFIRMER par l'utilisateur.
+  Corsair #1 (flexible) mène #2, #4 (le #3 manque au fichier) et #5 (#6). Vérifié le 16/12/2026 (PDF, règle 8.5, formationCheck) :
+  le PDF ne nomme aucun leader, l'ordre de la liste décide ; Val et Corsair conformes. Zéros : 3 × 3 gardé (permis, seul partage égal de 9), mais la
+  mise en place du PDF (6 Zéros) colle mieux à 4 + 2 (#1 : #2, #3 (#4) ; #5 (#6)) : en 3 × 3, #5 y est hors formation de #4. 3 × 3 CONFIRMÉ par l'utilisateur (16/12/2026).
 - Vérifié (15/11/2026, navigateur) : jet, ordre (9 Val en X d'abord, en rang), tests de tailing et d'angles morts sur des cas construits.
 - Tailing (ajouté le 26/11/2026) : section « Can … tail? » de l'onglet Initiative (avion sélectionné contre tous les autres, raisons, bouton
   Declare). Moment de la déclaration (8.1.1, tailPhase) : « end » = tous les avions ont bougé → state.nextTails { turn: N + 1, tails },
@@ -1574,7 +1576,16 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
   roquettes et fratricide par les boutons, déclaration et résolution PBEM, sauvegarde relue.
 - Choix de lecture : les mitrailleuses d'une rafale de réglage gardent leur force de tir à leur portée (« they add no firepower » = au-delà).
 - Pas fait : éclatement des WGr.21 (zone de type AAA, la page dit de le jouer à la main), « tail stinger » (TS, aucune fiche du projet),
-  armes fixes rechargeables (soulignées sur la fiche, pas lues), mitrailleur de queue tué → angle mort « Rear ».
+  armes fixes rechargeables (soulignées sur la fiche, pas lues).
+
+## Mitrailleur de queue tué : angle mort arrière (lot 32 ; 05p, 05g, 05b, 16/12/2026)
+
+- Règle 8.1.2 : homme le plus en arrière tué → « None » devient « Rear » (mêmes règles de vue et d'attitude verticale), sauf dans le champ de
+  tir (secteur ET hauteur) d'une autre arme défensive dont le mitrailleur est valide. Tout est déduit de `p.crew` (rien de plus à sauvegarder).
+- `tailManIdx` : mitrailleur du TG / TS, sinon de l'arme au secteur le plus étroit couvrant la ligne 6:00 (Nell : DG = « gunner 1 » ; choix de
+  lecture, la fiche ne le dit pas), sinon le dernier de l'équipage. `rearCovered` / `gunCovers` (05p), lu par `blindTo` (05g).
+- « Tué » au sens strict (KIA) : un mitrailleur seulement blessé (OUT) ne rend pas aveugle, mais son arme ne couvre plus pour un autre.
+- Affiché dans le Log du combat et l'onglet ADC. Vérifié (port 8825) sur un Nell : DG tué seul = la tourelle TT couvre encore en haut derrière.
 
 ## Partage d'une partie (tools/share.py, 5/12/2026, comme Warbirds Digital)
 

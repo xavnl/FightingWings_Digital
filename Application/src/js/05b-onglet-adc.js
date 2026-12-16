@@ -55,7 +55,7 @@
       kv("Victory points", esc(a.vp)) +
       kv("Protection", "C " + signedInt(a.prot.cockpit) + " · F " + signedInt(a.prot.fuel) + " · E " + signedInt(a.prot.engine), "Added to critical hit effect rolls in the area (8.2)") +
       kv("Climb decel / dive accel", fmt1(a.climbDecel) + " / " + fmt1(a.diveAccel), "Start pitch climb / dive (6.2.4, 6.2.5)") +
-      kv("Cockpit view", esc(a.view) + (a.blind ? ' <small>blind ' + esc(a.blind) + "</small>" : "")) + kv("Endurance", esc(a.endurance)) +
+      kv("Cockpit view", esc(a.view) + (a.blind ? ' <small>blind ' + esc(a.blind) + (/none/i.test(a.blind) && tailManDead(p) ? ", now Rear: rearmost crewman killed (8.1.2)" : "") + "</small>" : "")) + kv("Endurance", esc(a.endurance)) +
       "</dl></section>" +
       '<section><h2>Aircraft performance chart <small>current band ' + band + " (" + altName(p.alt) + ")</small></h2><div class=\"table-wrap\"><table class=\"adct\"><thead><tr><th>Band</th><th>Min speed</th><th>Max speed</th><th>Max dive</th>" +
       ["TT", "HT", "BT", "ET"].map(k => "<th>Min " + k + (td[k] === undefined ? "" : " (" + fmt1(td[k]).replace(/\.0$/, "") + ")") + "</th>").join("") + "<th>Rate of climb</th></tr></thead><tbody>" + perfRows + "</tbody></table></div>" +

@@ -585,6 +585,7 @@
     if (kind === "KIA" || (!isPilot && C[i]) || (isPilot && (C[i] === "OUT" || (tg.dis || {})[i]))) {
       C[i] = "KIA"; L.push("    " + who + " killed" + (kind === "WIA" ? " (" + (isPilot ? "third" : "second") + " wound)" : ""));
       if (isPilot) downIfNoPilot("pilot killed");
+      else if (i === tailManIdx(tg) && /none/i.test((adcOf(tg) || {}).blind || "")) L.push("    Rearmost crewman killed: blind to the rear except where another manned defensive gun covers (8.1.2)");
       return;
     }
     if (isPilot) {
@@ -770,6 +771,24 @@
     if (i > 0) return off(i) ? crewNames(p)[i] : null;
     return C.length > 1 && C.slice(1).every((s, k) => off(k + 1)) ? "gunner" : null;
   }
+  // ---- mitrailleur de queue tué (8.1.2) : « None » redevient « Rear », sauf là où une autre arme défensive encore servie couvre ----
+  //  homme le plus en arrière : celui du « TG » / « TS », sinon de l'arme au secteur le plus étroit parmi celles qui couvrent la ligne 6:00
+  function tailManIdx(p) {
+    const defs = ((adcOf(p) || {}).guns || []).filter(isDefGun), n = crewNames(p).length; if (!defs.length || n < 2) return -1;
+    const span = g => { const A = defArcOf(p, g), x = A && (A.arcs || []).find(q => inArc(180, q)); return x ? (x[1] - x[0] >= 12 ? 12 : ((x[1] - x[0]) % 12 + 12) % 12) : 99; };
+    const g = defs.find(x => /^T[GS]/.test(x.id)) || defs.slice().sort((x, y) => span(x) - span(y))[0], i = g ? gunnerIdx(p, g) : -1;
+    return i > 0 ? i : n - 1;
+  }
+  const tailManDead = p => { const i = tailManIdx(p); return i > 0 && crewSt(p)[i] === "KIA"; };
+  //  t est-il dans le champ de tir (lignes d'horloge et hauteur, sans limite de portée) de l'arme g, servie par un homme valide ?
+  function gunCovers(p, g, t) {
+    const A = defArcOf(p, g); if (!A || gunnerOut(p, g)) return false;
+    const b = relBearing(p, t), h = rangeHex(p, t), dAlt = t.alt - p.alt, hs = A.sides && hhSideOf(p, g), sf = vShift(p, b);
+    if (!(A.sides ? (hs ? [A.sides[hs.side]] : Object.values(A.sides)) : A.arcs).some(x => inArc(b, x))) return false;
+    const within = x => dAlt <= vLim(sf(x.hi), h) && dAlt >= vLim(sf(x.lo), h), E = (A.ex || []).filter(x => b !== null && inArc(b, x.arc));
+    return within(E.filter(x => !x.blind).slice(-1)[0] || A) && !E.some(x => x.blind && within(x));
+  }
+  const rearCovered = (p, t) => ((adcOf(p) || {}).guns || []).some(g => isDefGun(g) && gunCovers(p, g, t));
   const gunnerWia = (p, g) => { const C = crewSt(p), i = gunnerIdx(p, g); return i > 0 ? C[i] === "WIA" : C.slice(1).some(s => s === "WIA"); };
   const firedDef = (p, g) => (state.shots || []).some(s => s.turn === state.turn && s.def && (s.guns || []).includes(p.id + ":" + g.id));
   // facteur selon la ligne d'horloge de la CIBLE par laquelle le tir arrive (Defensive Firepower Strength Modifiers)
