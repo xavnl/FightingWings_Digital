@@ -24,6 +24,14 @@ même que les fiches ADC et les parties.
 `Application/scenarios/`. Auteur des commits (config du dépôt) : xavnl, xavnl@users.noreply.github.com. Commit / push seulement
 sur demande de l'utilisateur ; avant chaque commit, vérifier `git status` : aucun PDF, image, .vmod ni fichier de partie.
 
+**Deux copies du projet (16/12/2026)** : l'autre copie est sur le SSD de l'utilisateur (`E:\Projets Jeux\FightingWings digital`, mise à jour depuis ce PC le 16/12/2026 ; version d'avant dans « … - ancienne version 13-12-2026 ») ; les commits du 26/11 au
+13/12/2026 en viennent, reçus sur ce PC (« XAV ») par `git pull`. Les fichiers hors Git (`Documents originaux/`, `scenarios/`, `adc_manual/`, `build/boxes/`, `build/data/`) ne suivent pas.
+Un fichier cité ici mais absent du disque : le demander sur le SSD avant de le croire perdu (« PERDU », « avait disparu » plus bas = cette cause). Le 16/12/2026, les 30 fichiers qui
+manquaient ont été recopiés du SSD (Pions, Six-Pack, Vicious Bees.pdf, airpower40.vdmx, règles TW ; `rules.txt` rangé dans `Régles, aides\`). Les fiches de `adc_manual` refaites ici
+ont les mêmes chiffres que les originales du SSD. `build/data/adc.js` (20 fiches) et
+`counters.js` (vrais noms, airpower40.vdmx revenu) refaits le même jour. Commande complète : extract_adc.py A6M3 D3A2 F4U-1D Mk-IIB A6M2 G3M "Tempest Mk.V" "G-6U3" "75-A3" H6K4 "Ki-43" "Ki.27" "I-15bis" "I-16" "P-400".
+Mettre l'autre copie à jour : copier sans effacer, après sauvegarde, et vérifier les empreintes.
+
 ## Projet (démarré le 15/11/2026)
 
 Table de vol numérique pour **Fighting Wings** (J.D. Webster, Clash of Arms, 3e édition), copiée de **Tiger Wings Digital**

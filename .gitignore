@@ -14,3 +14,4 @@ Application/adc_manual/
 # Python
 __pycache__/
 *.pyc
+/rules.txt
