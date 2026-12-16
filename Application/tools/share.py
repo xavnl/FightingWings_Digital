@@ -76,6 +76,17 @@ def main():
     have = {a["id"] for a in G.get("adcLib") or []}   # la page ne contient aucune fiche (lot 8) : celles qui manquent à la partie y sont ajoutées
     G["adcLib"] = (G.get("adcLib") or []) + [lib[a] for a in adcs if a not in have]
 
+    # armes fixes rechargeables (nom souligné sur la fiche, 10.1) : build/data/recharge.json { id de fiche : true / false } ; la page
+    # les lit elle-même dans le PDF, mais les fiches déjà gardées dans une partie ne l'ont pas
+    rpath = os.path.join(ROOT, "build", "data", "recharge.json")
+    if os.path.exists(rpath):
+        with open(rpath, encoding="utf-8") as f:
+            rc = json.load(f)
+        for a in G["adcLib"]:
+            for g in a.get("guns") or []:
+                if a["id"] in rc and g.get("rc") is None:
+                    g["rc"] = rc[a["id"]]
+
     out = os.path.join(ROOT, "build", "partage", folder)
     if os.path.isdir(out):
         shutil.rmtree(out)

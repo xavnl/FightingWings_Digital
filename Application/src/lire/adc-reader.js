@@ -29,11 +29,44 @@
     for (const r of rows) r.words.sort((a, b) => a.x - b.x);
     return rows;
   }
+  // traits horizontaux fins de la page (soulignements) : [{ x, x2, y }], dans le repère des mots ; lus dans les tracés du PDF
+  async function underlinesOfPage(page) {
+    const O = window.pdfjsLib.OPS, L = await page.getOperatorList(), out = [], stack = [];
+    let m = [1, 0, 0, 1, 0, 0];
+    const mul = (a, b) => [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]];
+    const pt = (x, y) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+    const add = (p, q) => { if (Math.abs(p[1] - q[1]) < 1.6 && Math.abs(p[0] - q[0]) > 1) out.push({ x: Math.min(p[0], q[0]), x2: Math.max(p[0], q[0]), y: (p[1] + q[1]) / 2 }); };
+    L.fnArray.forEach((fn, i) => {
+      const a = L.argsArray[i];
+      if (fn === O.save || fn === O.paintFormXObjectBegin) { stack.push(m); if (fn !== O.save && a && a[0]) m = mul(m, a[0]); }
+      else if (fn === O.restore || fn === O.paintFormXObjectEnd) m = stack.pop() || m;
+      else if (fn === O.transform) m = mul(m, a);
+      else if (fn === O.constructPath) {
+        const ops = a[0], c = a[1]; let k = 0, cur = null;
+        ops.forEach(op => {
+          if (op === O.rectangle) { add(pt(c[k], c[k + 1]), pt(c[k] + c[k + 2], c[k + 1] + c[k + 3])); k += 4; }
+          else if (op === O.moveTo) { cur = pt(c[k], c[k + 1]); k += 2; }
+          else if (op === O.lineTo) { const q = pt(c[k], c[k + 1]); if (cur) add(cur, q); cur = q; k += 2; }
+          else if (op === O.curveTo) { cur = pt(c[k + 4], c[k + 5]); k += 6; }
+          else if (op === O.curveTo2 || op === O.curveTo3) { cur = pt(c[k + 2], c[k + 3]); k += 4; }
+        });
+      }
+    });
+    //  certaines fiches tracent un petit trait par lettre : on recolle ceux qui se suivent
+    out.sort((p, q) => Math.abs(p.y - q.y) > 0.3 ? q.y - p.y : p.x - q.x);
+    return out.reduce((R, u) => {
+      const l = R[R.length - 1];
+      if (l && Math.abs(l.y - u.y) <= 0.3 && u.x - l.x2 < 1.5) l.x2 = Math.max(l.x2, u.x2); else R.push(Object.assign({}, u));
+      return R;
+    }, []).filter(u => u.x2 - u.x > 8);
+  }
   async function rowsOfFile(bytes) {
     const pdfjs = window.pdfjsLib;
     if (!pdfjs) throw new Error("PDF reader not loaded");
     const doc = await pdfjs.getDocument({ data: bytes, disableFontFace: true, isEvalSupported: false }).promise;
-    return rowsOfPage(await doc.getPage(1));   // tout est sur la page 1 (comme tools/extract_adc.py, -f 1 -l 1)
+    const page = await doc.getPage(1), rows = await rowsOfPage(page);
+    try { rows.under = await underlinesOfPage(page); } catch (e) { rows.under = null; }   // illisible : case à cocher dans l'onglet ADC
+    return rows;   // tout est sur la page 1 (comme tools/extract_adc.py, -f 1 -l 1)
   }
 
   // mots d'une ligne entre deux x (bornes incluses/exclues comme Array.filter)
@@ -193,13 +226,21 @@
     const gunRe = new RegExp("^\\s*(" + GID + "\\*?(?:\\s*,\\s*" + GID + ")*)\\s+(One|Two|Three|Four|Five|Six|Twin|Quad|\\d)\\s+(\\S.*?)\\s+" +
       "(\\(\\d+x\\d+\\)\\*?|\\d+(?:\\.\\d+)?(?:\\s*\\(\\d+(?:\\.\\d+)?(?:x\\d+)?\\)\\*?)?)\\s+(\\d+)\\s*$");
     const guns = [];
-    for (const l of lines) {
+    //  arme soulignée = « rechargeable » (désenrayable en vol, 2.4 et 10.1) : trait sous la ligne, sous le nom de l'arme
+    const underlined = (row, word) => {
+      const w = row.words.find(x => x.s.trim().startsWith(word) || new RegExp("\\s" + word + "\\b").test(x.s)); if (!w) return false;
+      const x0 = w.s.trim().startsWith(word) ? w.x : w.x + w.w * w.s.indexOf(word) / w.s.length;
+      return rows.under.some(u => u.y < w.y + 0.5 && u.y > w.y - 4.5 && u.x < x0 + 12 && u.x2 > x0 + 25 && u.x2 - u.x < 200);
+    };
+    for (let li = 0; li < lines.length; li++) {
+      const l = lines[li];
       const lft = l.replace(/\s{3,}(?:43\+|\d{1,2}\s*-\s*\d{1,2})\s+(?:UH|EH|VH|HI|MH|ML|LO|VL)\b.*$/, "");
       const m = gunRe.exec(lft);
       if (!m) continue;
       for (const i of m[1].split(/\s*,\s*/)) {
         const g = { id: i.replace(/\*$/, ""), weapon: (m[2] + " " + m[3]).trim(), crit: +m[5] };
         if (i.endsWith("*")) g.handheld = true;
+        if (rows.under) g.rc = underlined(rows[li], m[2]);
         const a = m[4];
         const mm = /\((\d+)x(\d+)\)/.exec(a);
         if (mm) {

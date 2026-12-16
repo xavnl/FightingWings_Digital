@@ -19,7 +19,7 @@
     $("cbGuns").innerHTML = a ? a.guns.filter(g => !isDefGun(g)).map(g => {
       const out = gunOut(p, g), am = ammoLeft(p, g), on = !out && am > 0 && (!o.groups || o.groups.includes(g.id));
       return '<label title="' + esc(g.weapon) + '"><input type="checkbox" data-g="' + g.id + '"' + (on ? " checked" : "") + (out || am <= 0 ? " disabled" : "") + "> " + g.id +
-        " <small>" + esc(g.weapon) + (isBig(g) ? " · separate attack (10.4)" : "") + " · ammo " + num(am) + (out ? " · OUT" : "") + " · crit " + g.crit + "</small></label>";
+        " <small>" + esc(g.weapon) + (isBig(g) ? " · separate attack (10.4)" : "") + " · ammo " + num(am) + (out ? ((p.jamDef || {})[g.id] > 0 ? " · JAMMED" + (g.rc ? " (recharge at the end of a turn)" : "") : " · OUT") : "") + " · crit " + g.crit + "</small></label>";
     }).join("") || '<small class="note">no fixed gun</small>' : "";
     // le mouvement du tireur ce tour-ci (rempli d'après Maneuver, modifiable ; à régler à la main pour un mouvement sur papier)
     const fof = o.fof !== undefined ? o.fof : (mvt ? mvt.fof : ""), rate = o.rate !== undefined ? +o.rate : (mvt ? mvt.rateMax : -1);
@@ -51,7 +51,7 @@
       const c = hitChance(S.mod, S.col);
       $("cbChance").textContent = (c ? "Chance to hit: " + num(c) + " % (" + ODDS_COLS[S.col] + ", LH mods " + (S.mod > 0 ? "+" : "") + S.mod + ")" : "No chance to hit at these odds.") + (S.second ? " 37mm or larger guns: " + num(hitChance(S.second.mod, S.second.col)) + " % or more." : "");
     } else $("cbChance").textContent = "";
-    renderFrat(); renderDefFire(); renderRockets(); renderStores();
+    renderFrat(); renderDefFire(); renderSting(); renderRockets(); renderStores();
     // tirs du tour, contrôles de fin de tour
     const shots = (state.shots || []).filter(s => s.turn === state.turn);
     $("cbShots").textContent = shots.length ? shots.map(s => s.text).join("\n\n") : "No shot this turn.";
@@ -68,11 +68,12 @@
       " · critical hits: " + ((p.crits || []).join(", ") || (p.critW ? "" : "none")) + critWTxt(p) + (ct ? " · crew: " + ct : "") + (p.status ? " · " + p.status.toUpperCase() : "");
   }
   // ---- roquettes (10.7) : même cible que les armes fixes ----
-  const rkOpt = p => { const o = optOf(p); return { tgt: o.tgt, rk: o.rkN === undefined ? (rktN(p) ? rktN(p) - rktN(p) % RKT[p.rkt.t].mult : 0) : o.rkN, mates: !!o.rkMates }; };
+  const rkOpt = p => { const o = optOf(p); return { tgt: o.tgt, rk: o.rkN === undefined ? (rktN(p) ? rktN(p) - rktN(p) % RKT[p.rkt.t].mult : 0) : o.rkN, mates: !!o.rkMates, conc: !!o.rkConc }; };
   function renderRockets() {
     const p = selected; $("cbRkSec").hidden = !rktN(p); if (!rktN(p)) { $("cbRkFire").dataset.bad = "1"; return; }
     const o = rkOpt(p), S = rocketOf(p, o), N = rktMates(p);
     if (document.activeElement !== $("cbRkN")) $("cbRkN").value = o.rk; $("cbRkN").max = rktN(p); $("cbRkN").step = RKT[p.rkt.t].mult; $("cbRkN").min = RKT[p.rkt.t].mult;
+    $("cbRkConcRow").hidden = !RKT[p.rkt.t].burst; $("cbRkConc").checked = o.conc;
     $("cbRkMatesRow").hidden = !N.length; $("cbRkMates").checked = o.mates; $("cbRkMatesTxt").textContent = "same volley from " + N.map(callsign).join(", ");
     $("cbRkPreview").textContent = S.chance !== undefined ? rocketText(S) : rktN(p) + " × " + RKT[p.rkt.t].name + " carried";
     $("cbRkErrs").innerHTML = S.errs.map(e => '<p class="warnline">' + esc(e) + "</p>").join("") + S.warns.map(e => '<p class="note warn">' + esc(e) + "</p>").join("");
@@ -81,6 +82,7 @@
   }
   $("cbRkN").addEventListener("input", e => { optOf(selected).rkN = Math.max(0, Math.round(+e.target.value || 0)); refresh(); });
   $("cbRkMates").addEventListener("change", e => { optOf(selected).rkMates = e.target.checked; refresh(); });
+  $("cbRkConc").addEventListener("change", e => { optOf(selected).rkConc = e.target.checked; refresh(); });
   $("cbRkFire").addEventListener("click", () => { const p = selected, rec = fireRockets(p, rkOpt(p)); if (!rec) return; delete cbOpt[p.id].rkN; $("cbResult").textContent = rec.text; refresh(); });
   $("cbRkDecl").addEventListener("click", () => { const p = selected; p.decl = Object.assign(rkOpt(p), { turn: state.turn }); refresh(); });
   // ---- tir fratricide (10.5) : un contrôle par chasseur ami, puis l'arme choisie par le joueur adverse ----
@@ -103,8 +105,20 @@
   // ---- tir défensif : armes défensives de l'avion sélectionné et des avions de sa formation (FW, 10.5) ----
   function defGunners(p) {
     const root = q => chainUp(q).slice(-1)[0], mates = alive().filter(q => q.side === p.side && root(q) === root(p));
-    return [p].concat(mates.filter(q => q !== p)).flatMap(q => ((adcOf(q) || {}).guns || []).filter(isDefGun).map(g => ({ p: q, g })));
+    return [p].concat(mates.filter(q => q !== p)).flatMap(q => ((adcOf(q) || {}).guns || []).filter(g => isDefGun(g) && !isStinger(g)).map(g => ({ p: q, g })));
   }
+  // ---- tail stinger (10.5) : seulement contre un avion sur la ligne 6:00 qui annonce un tir ; en multijoueur, joué par « Resolve declared attacks » ----
+  function renderSting() {
+    const p = selected, G = stingers(p); $("cbStSec").hidden = !G.length; if (!G.length) return;
+    const T = alive().filter(t => enemies(p, t) && Math.abs(relBearing(p, t) || 0) >= 180 - EPS);
+    $("cbSt").innerHTML = G.map(g => '<p class="note">' + g.id + " <small>ammo " + num(ammoLeft(p, g)) + (gunOut(p, g) ? " · OUT" : "") + "</small> " + (T.length ? T.map(t => { const w = stingOf(p, g, t).errs;
+      return '<button type="button" class="mini" data-st="' + g.id + ":" + t.id + '"' + (w.length || (mpOn() && !isRef()) ? " disabled" : "") + ">At " + esc(callsign(t)) + "</button>" + (w.length ? " <small>" + esc(w.join("; ")) + "</small>" : ""); }).join(" ") : "no enemy on the 6:00 line") + "</p>").join("") +
+      '<p class="note">Only against an aircraft that declares a shot from the 6:00 line: one ammunition point, D10 = 1 gives a shot.' + (mpOn() ? " The referee’s « Resolve declared attacks » plays it automatically." : "") + "</p>";
+  }
+  $("cbSt").addEventListener("click", e => {
+    const k = e.target.dataset && e.target.dataset.st; if (!k || e.target.disabled) return;
+    const i = k.indexOf(":"), g = stingers(selected).find(x => x.id === k.slice(0, i)), t = planeById(k.slice(i + 1)), rec = g && t && stingFire(selected, g, t); if (rec) { $("cbResult").textContent = rec.text; refresh(); }
+  });
   function renderDefFire() {
     const p = selected, G = defGunners(p), sec = $("cbDefSec");
     sec.hidden = !G.length; if (!G.length) return;

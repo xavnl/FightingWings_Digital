@@ -210,7 +210,7 @@
       </section>
       <section aria-labelledby="cbrTitle" id="cbRkSec">
         <h2 id="cbrTitle">Rockets <small>(10.7; at the target chosen above, instead of the fixed guns)</small></h2>
-        <div class="form"><label for="cbRkN">Rockets to fire</label><div class="inl"><input id="cbRkN" type="number" min="1" step="1" class="short"><label id="cbRkMatesRow"><input type="checkbox" id="cbRkMates"> <span id="cbRkMatesTxt"></span></label></div></div>
+        <div class="form"><label for="cbRkN">Rockets to fire</label><div class="inl"><input id="cbRkN" type="number" min="1" step="1" class="short"><label id="cbRkMatesRow"><input type="checkbox" id="cbRkMates"> <span id="cbRkMatesTxt"></span></label> <label id="cbRkConcRow" title="Barrage zone one hex smaller, +30 instead of +40 to the burst roll (24.3.1)"><input type="checkbox" id="cbRkConc"> concentrated burst</label></div></div>
         <pre class="lines pbem" id="cbRkPreview" style="margin-top:10px"></pre>
         <div id="cbRkErrs"></div>
         <div class="actions"><button type="button" id="cbRkFire">Fire rockets (%)</button><button type="button" id="cbRkDecl" hidden>Declare rocket attack</button><span class="msg" id="cbRkChance"></span></div>
@@ -235,6 +235,10 @@
         <div class="actions"><button type="button" id="cbDFire">Defensive fire (%)</button><button type="button" id="cbDDecl" hidden title="Multiplayer: the referee resolves it in the Combat Phase, before the fixed gun attacks">Declare defensive fire</button><span class="msg" id="cbDChance"></span></div>
         <p class="note" id="cbDDeclTxt"></p>
         <pre class="lines pbem" id="cbDResult" style="margin-top:8px"></pre>
+      </section>
+      <section aria-labelledby="cbsTitle" id="cbStSec">
+        <h2 id="cbsTitle">Tail stinger <small>(10.5; resolved before the attack it answers)</small></h2>
+        <div id="cbSt"></div>
       </section>
       <section aria-labelledby="cbtTitle">
         <h2 id="cbtTitle">Shots this turn</h2>

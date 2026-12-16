@@ -24,6 +24,18 @@
     return seg.length > 1 && location.protocol === "file:" && /\/Application\/build\/dist\//.test(location.pathname)
       ? "../../../Documents%20originaux/ADC/" + path(seg.slice(-2).join("/")) : "";
   }
+  //  armes rechargeables (soulignées) d'une fiche relue, reportées sur la même fiche déjà dans la partie
+  function rcFill(card) {
+    let n = 0;
+    adcLibOf().filter(a => a.name === card.name && adcPdfKey(a.file) === adcPdfKey(card.file)).forEach(a => (a.guns || []).forEach(g => {
+      const c = (card.guns || []).find(x => x.id === g.id); if (c && c.rc !== undefined && g.rc === undefined) { g.rc = c.rc; n++; }
+    }));
+    return n;
+  }
+  $("adcBody").addEventListener("change", e => {
+    const k = e.target.dataset && e.target.dataset.rc, g = k && ((adcOf(selected) || {}).guns || []).find(x => x.id === k); if (!g) return;
+    g.rc = e.target.checked; refresh();
+  });
   const signedInt = v => (v > 0 ? "+" : "") + v;
   function renderAdc() {
     const p = selected, a = adcOf(p), box = $("adcBody");
@@ -63,8 +75,9 @@
       '<section><h2>Power versus speed chart <small>' + (/^\s*(two|three|four|six)/i.test(a.engine || "") ? "per engine (× " + ({ two: 2, three: 3, four: 4, six: 6 })[/^\s*(\w+)/.exec(a.engine)[1].toLowerCase()] + " engines, 4.1) · " : "") + "speed " + speedText(p) + "</small></h2><div class=\"table-wrap\"><table class=\"adct\"><thead><tr><th>Band</th>" +
       a.powerCols.map((c, i) => '<th class="' + (i === col ? "cur" : "") + '">' + esc(c) + "</th>").join("") + "</tr></thead><tbody>" + pwrRows +
       fpRow("Banking FPs" + (a.bankFPsR ? " (left / right)" : ""), a.bankFPsR ? a.bankFPs.map((v, i) => v + " / " + a.bankFPsR[i]) : a.bankFPs) + fpRow("Side slip FPs", a.slipFPs) + "</tbody></table></div></section>" +
-      '<section><h2>Fire power chart</h2><div class="table-wrap"><table class="adct arm"><thead><tr><th>Guns</th><th>Type weapons</th><th>Ammo</th><th>Criticals</th></tr></thead><tbody>' +
-      a.guns.map(g => "<tr><td>" + g.id + "</td><td>" + esc(g.weapon) + "</td><td>" + (g.mags ? "(" + g.mags[0] + "×" + g.mags[1] + ")" : g.ammo) + "</td><td>" + g.crit + "</td></tr>").join("") + "</tbody></table></div>" +
+      '<section><h2>Fire power chart</h2><div class="table-wrap"><table class="adct arm"><thead><tr><th>Guns</th><th>Type weapons</th><th>Ammo</th><th>Criticals</th><th title="Guns that can be unjammed in flight (10.1): all defensive guns, and the fixed guns underlined on the card">Recharge</th></tr></thead><tbody>' +
+      a.guns.map(g => "<tr><td>" + g.id + "</td><td>" + esc(g.weapon) + "</td><td>" + (g.mags ? "(" + g.mags[0] + "×" + g.mags[1] + ")" : g.ammo) + "</td><td>" + g.crit + "</td><td>" + (isDefGun(g) ? "yes" : '<label><input type="checkbox" data-rc="' + g.id + '"' + (g.rc ? " checked" : "") + ">" + (g.rc === undefined ? " ?" : "") + "</label>") + "</td></tr>").join("") + "</tbody></table></div>" +
+      '<p class="note">Recharge: tick the fixed guns whose name is underlined on the card; they can be unjammed in flight (10.1).' + (a.guns.some(g => !isDefGun(g) && g.rc === undefined) ? " ? = not known for this card: tick them, or choose its PDF again above." : "") + "</p>" +
       '<div class="table-wrap" style="margin-top:10px"><table class="adct"><thead><tr><th>Range</th>' + gIds.map(g => "<th>" + g + "</th>").join("") + "<th>Total</th></tr></thead><tbody>" + afRows + "</tbody></table></div></section>" +
       (a.dgCover ? '<section><h2>Defensive gun coverage</h2><p class="adcnotes">' + esc(a.dgCover) + "</p></section>" : "") + '<section><h2>Notes &amp; variants</h2><p class="adcnotes">' + esc(a.notes) + "</p></section>";
   }

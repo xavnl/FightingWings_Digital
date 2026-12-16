@@ -77,7 +77,7 @@
     if (!S.tg) { S.errs.push("choose a target"); return S; }
     if (!T || !rktN(sh)) { S.errs.push("no rockets carried"); return S; }
     if (!adcOf(sh) || !adcOf(S.tg)) { S.errs.push("no data card for the shooter or the target"); return S; }
-    S.T = T;
+    S.T = T; S.conc = !!opt.conc;
     S.team = [sh].concat(opt.mates ? rktMates(sh) : []);
     S.team.forEach(p => { attackBans(p, S.tg, S.errs); rktBans(p).forEach(w => S.errs.push(callsign(p) + ": " + w + " (10.7)")); });
     const each = Math.round(+opt.rk || 0);
@@ -117,8 +117,73 @@
     L.push("Range: " + S.range + "; distance to altitude ratio: " + S.ratio);
     L.push("Rocket danger zone: " + S.rdz.map(callsign).join(", "));
     S.notes.forEach(n => L.push(n));
+    if (S.T.burst) L.push("Rockets that do not hit burst at range 7 + D5: " + (S.conc ? "concentrated " : "") + "barrage zone, radius up to " + burstR(S.n, S.conc) + ", friends included");
     L.push("Mods: " + modsTxt(S) + "; one hit at LH −20, one more per −20 below, " + S.mult + " at most");
     return L.join("\n");
+  }
+  //  éclatement des WGr.21 (10.7, 24.3.1, Combat Tables page 6) : les n roquettes restantes explosent ensemble à la portée last, sur la ligne
+  //  tireur → cible : zone de barrage (n canons lourds, 15 de puissance chacun), amis et ennemis, ± 500 ft ; rayon réduit d'un hex si concentrée
+  const burstR = (n, conc) => (n <= 2 ? 1 : n <= 6 ? 2 : n <= 12 ? 3 : 4) - (conc ? 1 : 0);
+  function burstZone(S, n, last, conc, L) {
+    const f = last / Math.max(1, S.range), A = posPoint(S.sh), T = posPoint(S.tg), h = hexAt(A.x + (T.x - A.x) * f, A.z + (T.z - A.z) * f), alt = Math.round((S.sh.alt + S.dAlt * f) / 100) * 100, R = burstR(n, conc);
+    const where = n + " rocket" + (n > 1 ? "s" : "") + " burst at range " + last + (h ? ", hex " + hexName(h.c, h.r) : ", off the map") + ", " + altName(alt) + ": " + (conc ? "concentrated " : "") + "barrage zone, radius " + R + ", ± 500 ft (10.7, 24.3.1)";
+    const Z = h ? state.planes.filter(q => !q.status && adcOf(q) && rangeHex({ c: h.c, r: h.r }, q) <= R && Math.abs(q.alt - alt) <= 500) : [];
+    if (!Z.length) { L.push(where + "; no aircraft in it"); return; }
+    L.push(where + "; in it: " + Z.map(callsign).join(", "));
+    const pen = Z.reduce((t, q) => t + (heavy(q) ? 2 : 1), 0), mod = -15 * n + (conc ? 30 : 40) - pen, B = rollLH(S.sh, "WGr.21 burst: damage rolls"), fin = B.base + mod;
+    const k = fin <= -20 ? Math.min(2 * n, Math.floor(-fin / 20)) : 0, N = Math.max(Z.length, R), got = Z.map(() => 0);
+    L.push("  Roll " + B.txt + " → LH " + (B.base > 0 ? "+" : "") + B.base + " - " + 15 * n + " firepower + " + (conc ? 30 : 40) + " barrage - " + pen + " aircraft = " + fin + " → " + (k ? k + " damage roll" + (k > 1 ? "s" : "") + " at 1-1" : "no damage roll"));
+    for (let i = 0; i < k; i++) {
+      const d = N > 1 ? dieRoll(N, "WGr.21 burst: which target" + (N > Z.length ? " (above " + Z.length + " = none)" : ""), S.sh) - 1 : 0;
+      if (d >= Z.length) L.push("  Damage roll " + (i + 1) + ": phantom target, no effect"); else if (got[d] >= 3) L.push("  Damage roll " + (i + 1) + ": " + callsign(Z[d]) + " already had three, miss"); else got[d]++;
+    }
+    Z.forEach((q, j) => {
+      let hits = 0;
+      for (let i = 0; i < got[j] && !q.status; i++) {
+        const U = rollLH(S.sh, "WGr.21 burst, 1-1 on " + callsign(q)), x = hitsAt(U.base, 3);
+        L.push("  " + callsign(q) + ": 1-1, roll " + U.txt + " → " + (x ? x + " hit" + (x > 1 ? "s" : "") : "no damage"));
+        if (U.r === 100 && U.base < 0) {                                // « 00 » impair : coup direct
+          const d = dieRoll(10, "direct hit: even destroyed, odd explodes", S.sh); L.push("  Direct hit, D10 " + d + (d % 2 ? ", odd: explodes" : ", even: major structural loss") + " (24.3.1)");
+          if (d % 2) explode(q, S.sh, "direct hit of a rocket", false, L); else { q.wreck = true; shotDown(q, S.sh, "direct hit of a rocket", L); }
+        }
+        hits += x;
+      }
+      if (hits && !q.status) applyHits(q, S.sh, hits, [{ crit: 2 }], { sh: null, range: 9 }, L);
+    });
+  }
+
+  // ---- « tail stinger » (10.5) : arme fixe vers l'arrière, seulement contre un avion qui déclare un tir depuis la ligne 6:00 ----
+  const stingers = p => ((adcOf(p) || {}).guns || []).filter(isStinger);
+  function stingOf(p, g, t) {
+    const S = { errs: [], mods: [], tg: t }, e = w => S.errs.push(w), ta = adcOf(t), b = relBearing(p, t);
+    if (!canFire(p)) e("out of play"); if (gunOut(p, g)) e(g.id + " out of action"); if (ammoLeft(p, g) <= 0) e("no ammunition");
+    if ((state.shots || []).some(s => s.turn === state.turn && s.sting && s.sh === p.id && s.tg === t.id && s.gun === g.id)) e("already tried against this attacker this turn");
+    if (b === null || Math.abs(b) < 180 - EPS) e("the attacker is not on the 6:00 line (" + (b === null ? "same position" : clockOf(b)) + ")");
+    S.range = totalRange(p, t);
+    if (!inVArc(-p.pitch, rangeHex(p, t), t.alt - p.alt)) e("not in the vertical field of fire opposite the aircraft's attitude");
+    if (!ta) { e("no data card for the attacker"); return S; }
+    const af = ((adcOf(p).gunAF[g.id] || [])[S.range]) || 0; if (!af) e("range " + S.range + ": out of range");
+    const bT = relBearing(t, p), m = defMult(bT); S.fp = Math.round(af * m * 100) / 100; S.odds = oddsOf(S.fp, ta.def);
+    if (S.range > 1) S.mods.push({ v: 10 * (S.range - 1), t: "unaimed, range " + S.range });
+    if (S.odds && S.odds.over) S.mods.push({ v: -10 * S.odds.over, t: "odds over 10-1" }); if (S.odds && S.odds.under) S.mods.push({ v: 5 * S.odds.under, t: "odds under 1-6" });
+    S.mod = modsSumC(S.mods); S.af = af; S.mult = m; S.front = bT !== null && Math.abs(bT) <= 30.01; S.rear = bT !== null && Math.abs(bT) >= 149.99; S.on12 = bT !== null && Math.abs(bT) < 0.01;
+    return S;
+  }
+  function stingFire(p, g, t) {
+    const S = stingOf(p, g, t); if (S.errs.length) return null;
+    const L = [callsign(p) + " tail stinger " + g.id + " against " + callsign(t) + ", attacking from the 6:00 line at range " + S.range + " (10.5)"], d = dieRoll(10, "tail stinger: 1 = a shot", p);
+    p.ammo = Object.assign({}, p.ammo, { [g.id]: Math.max(0, ammoLeft(p, g) - 1) });
+    L.push("D10 " + d + (d === 1 ? ": the stinger bears" : ": no shot") + " (one shot of ammunition used)");
+    if (d === 1) {
+      const R = rollLH(p, "tail stinger % vs " + callsign(t)), fin = R.base + S.mod, hits = hitsAt(fin, S.odds.col), up = alive();
+      L.push("Attack: AF " + num(S.af) + " × " + defMultTxt(S.mult) + " = " + num(S.fp) + ":" + adcOf(t).def + " = " + ODDS_COLS[S.odds.col] + " Mods: " + modsTxt(S));
+      L.push("Roll: " + R.txt + " → base LH " + (R.base > 0 ? "+" : "") + R.base + modTxt(S.mod) + " = " + fin + " → " + (hits ? hits + " hit" + (hits > 1 ? "s" : "") : "miss"));
+      if (R.r !== 100 && R.r >= 98) { p.gunsOut = (p.gunsOut || []).concat(g.id); p.jamDef = Object.assign({}, p.jamDef, { [g.id]: state.turn }); L.push("Gun jam (roll " + R.txt + "): " + g.id + " jammed (10.1)"); }
+      if (hits) applyHits(t, p, hits, [g], { sh: p, raw: R.r, front: S.front, rear: S.rear, on12: S.on12, beam: false, range: S.range, def: true }, L);
+      up.filter(q => q.status).forEach(q => { q.killedStep = "def"; L.push(callsign(q) + " is out before the fixed gun attacks of this turn (8.3)"); });
+    }
+    const rec = { turn: state.turn, sh: p.id, tg: t.id, text: L.join("\n"), range: S.range, def: true, sting: true, gun: g.id, crit: null };
+    logShot(p, rec); return rec;
   }
   function fireRockets(sh, opt) {
     const S = rocketOf(sh, opt); if (S.errs.length) return null;
@@ -141,7 +206,7 @@
       if (dmg) applyHits(tg, sh, dmg, [{ crit }], ctx, L);
       if (S.unarmed) break;
     }
-    if (T.burst && S.n - hits * T.mult > 0) L.push((S.n - hits * T.mult) + " rocket(s) burst together " + last + " hexes ahead on the same line: heavy AAA blast zone, firepower 15 each, to resolve by hand (10.7, 24.3)");
+    if (T.burst && S.n - hits > 0) burstZone(S, S.n - hits, last, !!opt.conc, L);
     S.part.forEach(x => { if (!rktN(x.p) && !x.p.bomb && x.p.load === "loaded") { x.p.load = ""; L.push(callsign(x.p) + " is no longer loaded"); } });
     const rec = { turn: state.turn, sh: sh.id, tg: S.tg.id, text: L.join("\n"), range: S.range, rkt: true, ts: false };
     logShot(sh, rec);
@@ -204,7 +269,7 @@
       text: callsign(f) + " threatens " + B.map(callsign).join(", ") + ": mistaken identity D10 " + d + " − 3 = " + (d - 3) + (hit ? " > " : " ≤ ") + r + " (range to " + callsign(near) + "): " + (hit ? "a bomber may fire at it, gun chosen by the enemy player" : "recognized as a friend") + " (10.5)" });
   }
   //  armes qui peuvent tirer sur le chasseur ami, après un contrôle positif
-  const fratGuns = f => threatens(f).flatMap(p => ((adcOf(p) || {}).guns || []).filter(isDefGun).map(g => ({ p, g }))).filter(x => !defFireWhy(x.p, x.g).length && defGunOn(x.p, x.g, f).ok);
+  const fratGuns = f => threatens(f).flatMap(p => ((adcOf(p) || {}).guns || []).filter(g => isDefGun(g) && !isStinger(g)).map(g => ({ p, g }))).filter(x => !defFireWhy(x.p, x.g).length && defGunOn(x.p, x.g, f).ok);
   //  ennemi plus proche, dans l'arc de l'arme, qui tire (déclaré) ou peut tirer sur le bombardier
   const fratRival = (f, p, g) => alive().find(e => e.side !== p.side && totalRange(p, e) < totalRange(p, f) && defGunOn(p, g, e).ok &&
     (e.decl && e.decl.turn === state.turn ? e.decl.tgt === p.id : !mpOn() && (S => S.hOk && S.vOk && S.af > 0)(shotOf(e, { tgt: p.id }))));

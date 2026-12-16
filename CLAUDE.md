@@ -64,7 +64,7 @@ voir « Tir défensif Tiger Wings » plus bas).
 
 Lot 11 — **Roulis + virage simultané (règle 5.2), FAIT (12/12/2026)**, voir « Roulis + virage simultané » plus bas.
 
-Suite possible (rien de décidé) : voir les « Pas fait » de chaque lot (combat : lot 31 ; tir défensif des
+Suite possible (rien de décidé) : voir les « Pas fait » de chaque lot (tir défensif des
 bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
 
 ## Documents (dans le dossier du projet, jamais modifiés)
@@ -1575,8 +1575,7 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
 - Vérifié (port 8825) : 6 000 tirs au hasard (armes fixes et défensives) identiques à la version d'avant ; chaque règle sur un cas construit ;
   roquettes et fratricide par les boutons, déclaration et résolution PBEM, sauvegarde relue.
 - Choix de lecture : les mitrailleuses d'une rafale de réglage gardent leur force de tir à leur portée (« they add no firepower » = au-delà).
-- Pas fait : éclatement des WGr.21 (zone de type AAA, la page dit de le jouer à la main), « tail stinger » (TS, aucune fiche du projet),
-  armes fixes rechargeables (soulignées sur la fiche, pas lues).
+- Le reste (éclatement des WGr.21, tail stinger, armes fixes rechargeables) est fait au lot 33.
 
 ## Mitrailleur de queue tué : angle mort arrière (lot 32 ; 05p, 05g, 05b, 16/12/2026)
 
@@ -1586,6 +1585,22 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
   lecture, la fiche ne le dit pas), sinon le dernier de l'équipage. `rearCovered` / `gunCovers` (05p), lu par `blindTo` (05g).
 - « Tué » au sens strict (KIA) : un mitrailleur seulement blessé (OUT) ne rend pas aveugle, mais son arme ne couvre plus pour un autre.
 - Affiché dans le Log du combat et l'onglet ADC. Vérifié (port 8825) sur un Nell : DG tué seul = la tourelle TT couvre encore en haut derrière.
+
+## Armes rechargeables, éclatement des WGr.21, tail stinger (lot 33 ; 05p, 05pz, 05q, 05h, 05b, adc-reader, share.py, 16/12/2026)
+
+- **Recharge (10.1)** : `g.rc` sur chaque arme de la fiche (true / false, absent = inconnu). Le lecteur lit le SOULIGNEMENT du nom de l'arme
+  dans les tracés du PDF (`underlinesOfPage`, page 1 ; l'A6M2 a un trait par lettre, recollés) ; case « Recharge » dans l'onglet ADC. Fiche
+  déjà dans une partie : relire son PDF (`rcFill`, fiche ou dossier) ou cocher. Dossiers de partage : `build/data/recharge.json` (hors dépôt).
+  Vérifié sur 11 fiches : soulignées = A6M2, A6M3, Ki-43, F4U-1D, Hawk 75A-3, P-39D, Bf 109G-6/U3, D3A2 (aussi Bf 109E-3, page 4 vue à
+  part) ; pas soulignées = Hurricane IIB Trop, P-38E, Nell (que des armes défensives, toujours rechargeables).
+- `rechargeList` : conditions du tour maintenant contrôlées, aussi pour les armes défensives ; l'essai attend le premier tour qui convient ;
+  un seul essai par enrayage, un groupe par homme et par tour.
+- **WGr.21** : `burstZone` (zone au point d'éclatement, amis compris, choix « concentrated burst ») ; toutes les roquettes qui n'ont pas touché.
+- **Tail stinger** (`isStinger`, `stingOf`, `stingFire`) : arme TS, hors du tir défensif normal ; boutons dans Combat, joué tout seul par
+  « Resolve declared attacks ». Aucune fiche du projet n'en a : vérifié sur une fiche de test seulement.
+- Rafale de réglage (10.2.1) relue : lecture du lot 31 gardée.
+- Piège de test : le cap d'un avion est `p.head` ; sélectionner par `select(p)`.
+- Pas fait : lecture du soulignement sur une fiche qui n'est pas en page 1 de son PDF (cocher à la main).
 
 ## Partage d'une partie (tools/share.py, 5/12/2026, comme Warbirds Digital)
 

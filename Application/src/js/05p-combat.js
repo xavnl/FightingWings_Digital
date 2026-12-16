@@ -90,7 +90,7 @@
   const ammoLeft = (p, g) => p.ammo && p.ammo[g.id] !== undefined ? p.ammo[g.id] : g.ammo;
   const gunOut = (p, g) => (p.gunsOut || []).includes(g.id);
   const DEF_IDS = /^(FG|DG|VG|TG|RG|LG|WG|WT|FT|TT|BT|RT|TS)\d?/;
-  const isDefGun = g => DEF_IDS.test(g.id);
+  const isDefGun = g => DEF_IDS.test(g.id), isStinger = g => /^TS/.test(g.id);   // TS : arme fixe vers l'arrière, non pointée (10.5, 05pz)
   const hitsBefore = p => (p.hitsLog || []).filter(x => x.turn < state.turn).reduce((t, x) => t + x.n, 0);
   const severeBefore = p => { const a = adcOf(p); return !!(a && a.dmg && hitsBefore(p) > a.dmg[0]); };
   const thisMove = p => p.mvT && p.mvT.turn === state.turn ? p.mvT : null;
@@ -653,7 +653,8 @@
     //  rafale de réglage (10.2.1) : mitrailleuses de nez 2 ; canons 0.5 (1 en rafale longue) si le tir manque
     S.use.forEach(g => { sh.ammo[g.id] = Math.max(0, ammoLeft(sh, g) - (S.sighting && isNoseMg(g) ? 2 : S.sighting && isCannon(g) && !hits ? (S.burst === "long" ? 1 : 0.5) : use1)); });
     //  MK 108 et ShKAS : une de ces armes s'enraye dès 85, quelle que soit la rafale, en plus de l'enrayage normal (10.1)
-    const jam = (G, why) => { if (!G.length) return; const g = G[G.length > 1 ? dieRoll(G.length, "gun jam: which group", sh) - 1 : 0]; sh.gunsOut = (sh.gunsOut || []).concat(g.id); L.push("Gun jam (roll " + R.txt + "): " + g.id + " jammed" + why + " (10.1)"); };
+    const jam = (G, why) => { if (!G.length) return; const g = G[G.length > 1 ? dieRoll(G.length, "gun jam: which group", sh) - 1 : 0]; sh.gunsOut = (sh.gunsOut || []).concat(g.id); sh.jamDef = Object.assign({}, sh.jamDef, { [g.id]: state.turn });
+      L.push("Gun jam (roll " + R.txt + "): " + g.id + " jammed" + why + (g.rc ? "; recharge D10 ≤ 7 at the end of a turn" : g.rc === undefined ? "; if it is underlined on the data card, tick Recharge in the ADC tab" : "") + " (10.1)"); };
     if (R.r !== 100 && R.r >= 85) jam(S.use.filter(jamProne), ", unreliable type");
     if (R.r !== 100 && R.r >= (S.burst === "long" ? 85 : 98)) jam(S.use.filter(g => !gunOut(sh, g)), "");
     if (syncRisk(sh, S.use)) {
@@ -772,11 +773,11 @@
     return C.length > 1 && C.slice(1).every((s, k) => off(k + 1)) ? "gunner" : null;
   }
   // ---- mitrailleur de queue tué (8.1.2) : « None » redevient « Rear », sauf là où une autre arme défensive encore servie couvre ----
-  //  homme le plus en arrière : celui du « TG » / « TS », sinon de l'arme au secteur le plus étroit parmi celles qui couvrent la ligne 6:00
+  //  homme le plus en arrière : celui du « TG », sinon de l'arme au secteur le plus étroit parmi celles qui couvrent la ligne 6:00
   function tailManIdx(p) {
-    const defs = ((adcOf(p) || {}).guns || []).filter(isDefGun), n = crewNames(p).length; if (!defs.length || n < 2) return -1;
+    const defs = ((adcOf(p) || {}).guns || []).filter(g => isDefGun(g) && !isStinger(g)), n = crewNames(p).length; if (!defs.length || n < 2) return -1;
     const span = g => { const A = defArcOf(p, g), x = A && (A.arcs || []).find(q => inArc(180, q)); return x ? (x[1] - x[0] >= 12 ? 12 : ((x[1] - x[0]) % 12 + 12) % 12) : 99; };
-    const g = defs.find(x => /^T[GS]/.test(x.id)) || defs.slice().sort((x, y) => span(x) - span(y))[0], i = g ? gunnerIdx(p, g) : -1;
+    const g = defs.find(x => /^TG/.test(x.id)) || defs.slice().sort((x, y) => span(x) - span(y))[0], i = g ? gunnerIdx(p, g) : -1;
     return i > 0 ? i : n - 1;
   }
   const tailManDead = p => { const i = tailManIdx(p); return i > 0 && crewSt(p)[i] === "KIA"; };
@@ -944,6 +945,16 @@
   }
 
   // ---- fin du tour : feux, fuites, recharge des armes défensives, collisions (3.2, 3.3, 10.1, Combat Tables page 2) ----
+  //  armes enrayées à recharger (10.1) : défensives, ou fixes soulignées sur la fiche (g.rc) ; un seul essai par enrayage, à la fin d'un tour
+  //  sans rythme > HT, G négatifs, tonneau rapide, vol vertical ou inversé ; un groupe par homme et par tour (le pilote pour les armes fixes)
+  function rechargeList(p) {
+    const J = p.jamDef || {}, m = thisMove(p), tried = g => (state.checks || []).some(c => c.turn === state.turn && c.key === "recharge:" + p.id + ":" + g.id);
+    if (rateUsed(p) > 2 || (m && (m.ng || m.snaps || m.anyInv || m.ooc || m.rnd)) || isInv(p.bank) || Math.abs(p.pitch) === 3) return [];
+    const G = ((adcOf(p) || {}).guns || []), man = g => isDefGun(g) && !isStinger(g) ? gunnerIdx(p, g) : 0, busy = new Set(G.filter(tried).map(man));
+    return G.filter(g => J[g.id] > 0 && J[g.id] <= state.turn && gunOut(p, g) && (isDefGun(g) || g.rc) && !busy.has(man(g)) &&
+      (isDefGun(g) && !isStinger(g) ? !gunnerOut(p, g) : activePilot(p) !== undefined && !pilotOutNow(p)) &&
+      !(/^N/.test(g.id) && engCount(p) === 1 && dmgOf(p).allOut));      // moteur unique grippé : armes de nez perdues
+  }
   function endChecks() {
     const out = [];
     alive().forEach(p => {
@@ -953,7 +964,7 @@
       if (count(p, "Oil leak") + count(p, "Coolant leak") && adcOf(p) && !(mvt && ["cruise", "idle"].includes(mvt.setting)))
         engState(p).filter(e => e.oil + e.cool && !e.out && !["cruise", "idle"].includes(e.choice)).forEach(e => out.push({ kind: "leak", p, f: "leak" + engTag(p, e.i), e: e.i }));
       if (p.o2turn && bandIdx(bandOf(p.alt)) >= 2 && state.turn > p.o2turn + o2Limit(p) && crewSt(p).some((s, i) => flyable(p.crew, i) && !asleep(p, i))) out.push({ kind: "o2", p, f: "oxygen" });
-      Object.keys(p.jamDef || {}).forEach(g => { if (p.jamDef[g] === state.turn) out.push({ kind: "recharge", p, f: g }); });
+      rechargeList(p).forEach(g => out.push({ kind: "recharge", p, f: g.id }));
     });
     // empilements (3.2) : même position, même altitude ; limites sûres selon la formation et la classe
     const A = alive(), seen = new Set(), I = initOf();

@@ -11,13 +11,13 @@
     const pdfs = Array.from(files).filter(f => /\.pdf$/i.test(f.name));
     $("scAdcMsg").textContent = "Reading…";
     adcFolderCards = [];
-    let fail = 0;
+    let fail = 0, rc = 0;
     for (const f of pdfs) {
       try {
         const rows = await window.FWD_ADC_READER.rowsOfFile(new Uint8Array(await f.arrayBuffer()));
         const card = window.FWD_ADC_READER.parseCard(rows);
         card.file = f.webkitRelativePath || f.name; adcPdfKeep(f);
-        adcFolderCards.push(card);
+        adcFolderCards.push(card); rc += rcFill(card);
       } catch (e) { fail++; }
     }
     // avions déjà en jeu sans fiche (partie reçue ou créée sans les PDF) : la fiche de leur type, par nom
@@ -26,10 +26,10 @@
       p.adc = id; const k = !p.ctr && counterFor(adcById(id)); if (k) p.ctr = k;
       return true;
     });
-    if (got.length) { refreshAdcOptions(); refresh(); } else renderAdc();   // liens vers les PDF (onglet ADC)
+    if (got.length) refreshAdcOptions(); refresh();   // liens vers les PDF (onglet ADC)
     $("scAdcMsg").textContent = adcFolderCards.length + " data card(s) read" +
       (fail ? " (" + fail + " file(s) could not be read, skipped)" : "") + " from " + pdfs.length + " PDF(s) in the folder. " +
-      (got.length ? got.length + " aircraft in play got their data card (matched by name: check them in the Aircraft tab). " : "") + "Create aircraft below: a matching type gets its data card automatically.";
+      (got.length ? got.length + " aircraft in play got their data card (matched by name: check them in the Aircraft tab). " : "") + (rc ? "Rechargeable guns added to the cards already in this game. " : "") + "Create aircraft below: a matching type gets its data card automatically.";
   }
   // avion → fiche, par nom (même principe que counterFor : la désignation de la fiche, sans son constructeur ni son
   // surnom — shortName, 02b-adc.js — doit être le DÉBUT du nom/type de l'avion, code d'opérateur en tête ignoré comme

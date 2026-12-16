@@ -64,7 +64,7 @@
       if (o.step === "DEC") { if (d.tail) I.tails[id] = d.tail; else delete I.tails[id]; I.follow[id] = d.follow !== false; }
       else {                                                      // tir déjà résolu : pas touché
         if (!(state.shots || []).some(s => s.turn === state.turn && s.sh === id && isFixedShot(s))) p.decl = d.decl || null;
-        if (!(state.shots || []).some(s => s.turn === state.turn && s.sh === id && s.def && !s.frat)) p.defDecl = d.defDecl || null;
+        if (!(state.shots || []).some(s => s.turn === state.turn && s.sh === id && s.def && !s.frat && !s.sting)) p.defDecl = d.defDecl || null;
         if (!(state.shots || []).some(s => s.turn === state.turn && s.sh === id && s.jett)) p.jettDecl = d.jett ? state.turn : 0;
       }
     });
@@ -97,6 +97,8 @@
       if (!G.length || S.errs.length) { msgs.push(callsign(p) + ": no defensive fire (" + (S.errs[0] || "no gun can fire") + ")"); return; }
       defFire(tg, G); msgs.push(callsign(p) + ": defensive fire at " + callsign(tg));
     });
+    //  tail stingers (10.5) : contre chaque tir déclaré depuis la ligne 6:00, avant les tirs aux armes fixes
+    declaredAttacks().forEach(p => { const t = planeById(p.decl.tgt); if (t && !attackOf(p, p.decl).errs.length) stingers(t).forEach(g => { if (stingFire(t, g, p)) msgs.push(callsign(t) + ": tail stinger against " + callsign(p)); }); });
     declaredAttacks().sort((a, b) => ord.indexOf(a) - ord.indexOf(b)).forEach(p => {
       const S = attackOf(p, p.decl);
       if (S.errs.length) { msgs.push(callsign(p) + ": no attack (" + S.errs[0] + ")"); p.decl = null; return; }
