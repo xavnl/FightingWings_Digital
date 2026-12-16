@@ -134,6 +134,9 @@
         // combat FW (05p) : état de l'équipage ("", "WIA", "OUT", "KIA" par membre), critiques moteur / carburant déjà reçus,
         //  rechargement des armes défensives (fin au tour), armes défensives enrayées (tour de l'enrayage)
         // emports (12.0) : bombe portée (texte, "" = rien), tir défensif et largage déclarés (multijoueur)
+        //  bombSoft : force « soft » totale des bombes (explosion, 11.3) ; rkt : roquettes { t: type (RKT, 05pz), n: nombre }
+        bombSoft: Math.max(0, Math.round(+p.bombSoft || 0)), rkt: p.rkt && typeof p.rkt === "object" && p.rkt.t ? { t: String(p.rkt.t), n: clamp(Math.round(+p.rkt.n || 0), 0, 48) } : null,
+        boom: Math.round(+p.boom || 0), wreck: !!p.wreck,               // tour de son explosion ; épave entière (risque de collision, 3.3)
         bomb: String(p.bomb || ""), defDecl: p.defDecl && typeof p.defDecl === "object" ? p.defDecl : null, jettDecl: Math.round(+p.jettDecl || 0),
         crew: Array.isArray(p.crew) ? p.crew.map(String) : [], engHits: Math.round(+p.engHits || 0),
         // moteurs (11.3) : arrêt, hélice en drapeau, coups reçus par moteur ; réglages à part (multimoteur) ; feux commencés ce tour
@@ -162,6 +165,7 @@
     out.shots = Array.isArray(g.shots) ? g.shots.filter(s => s && s.text) : [];       // tirs (05p)
     out.checks = Array.isArray(g.checks) ? g.checks.filter(s => s && s.text) : [];    // feux, collisions de fin de tour
     out.dz = Array.isArray(g.dz) ? g.dz.filter(x => x && x.a && x.b) : [];            // zones de danger du head-on (10.3, 05p)
+    out.lineDraw = g.lineDraw && typeof g.lineDraw === "object" ? g.lineDraw : {};       // « If on a line, only one is blind » (10.5, 05pz)
     out.mp = g.mp && typeof g.mp === "object" ? g.mp : null;                         // multijoueur (05h-mp.js)
     out.phase = ["I", "M", "C"].includes(g.phase) ? g.phase : "I";                    // phase du bandeau solo (05s-tour.js)
     out.seq = Math.round(+g.seq || 0);                                                // ordre d'arrivée des mouvements (7.1.5)
@@ -174,7 +178,7 @@
   if (!state) state = cleanGame(clone(window.TWD_START || DEFAULT));
   setBoard(state.scen.board);
   let selected = state.planes.find(p => p.id === state.sel) || state.planes[0];
-  const gameData = () => ({ v: 1, turn: state.turn, phase: state.phase, scen: state.scen, sel: selected.id, dice: state.dice || [], init: state.init || null, boost: state.boost || {}, nextTails: state.nextTails || null, shots: state.shots || [], checks: state.checks || [], dz: state.dz || [], seq: state.seq || 0, mp: state.mp || null, adcLib: state.adcLib || [],
+  const gameData = () => ({ v: 1, turn: state.turn, phase: state.phase, scen: state.scen, sel: selected.id, dice: state.dice || [], init: state.init || null, boost: state.boost || {}, nextTails: state.nextTails || null, shots: state.shots || [], checks: state.checks || [], dz: state.dz || [], lineDraw: state.lineDraw || {}, seq: state.seq || 0, mp: state.mp || null, adcLib: state.adcLib || [],
     planes: state.planes.map(p => { const q = Object.assign({}, p); delete q.obj; return q; }) });
   function save() { try { localStorage.setItem(GAME_KEY, JSON.stringify(gameData())); } catch (e) {} }
 
@@ -301,10 +305,10 @@
   // avion p après la ligne lue d : charge gardée si la ligne n'en parle pas, munitions et hits écrits comptés (absorbNotes)
   function mergeLine(p, d, exact) {
     const q = Object.assign({}, p, d, { load: d.unl ? "" : d.load || p.load }); delete q.unl; delete q.hand;
-    if (d.unl) q.bomb = "";
+    if (d.unl) { q.bomb = ""; if (q.rkt) q.rkt = { t: q.rkt.t, n: 0 }; }
     return absorbNotes(q, adcOf(p), exact, p.moved === state.turn ? state.turn : state.turn - 1);
   }
-  const LINE_KEYS = ["load", "bomb", "mcarry", "ammo", "hits", "hitsLog", "critW"];
+  const LINE_KEYS = ["load", "bomb", "rkt", "mcarry", "ammo", "hits", "hitsLog", "critW"];
   // ce que la ligne change au compte de la page, en clair (« LG 1/5x5, 1H/0C »), "" si rien
   function noteChange(p, d) {
     const q = mergeLine(p, d), out = [];

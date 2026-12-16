@@ -64,7 +64,7 @@
       if (o.step === "DEC") { if (d.tail) I.tails[id] = d.tail; else delete I.tails[id]; I.follow[id] = d.follow !== false; }
       else {                                                      // tir déjà résolu : pas touché
         if (!(state.shots || []).some(s => s.turn === state.turn && s.sh === id && isFixedShot(s))) p.decl = d.decl || null;
-        if (!(state.shots || []).some(s => s.turn === state.turn && s.sh === id && s.def)) p.defDecl = d.defDecl || null;
+        if (!(state.shots || []).some(s => s.turn === state.turn && s.sh === id && s.def && !s.frat)) p.defDecl = d.defDecl || null;
         if (!(state.shots || []).some(s => s.turn === state.turn && s.sh === id && s.jett)) p.jettDecl = d.jett ? state.turn : 0;
       }
     });
@@ -83,21 +83,24 @@
   // ---- tirs déclarés (Combat › Declare attack) : résolus par l'arbitre, dans l'ordre de mouvement ----
   const declaredAttacks = () => state.planes.filter(p => p.decl && p.decl.turn === state.turn && canFire(p) && !(state.shots || []).some(s => s.turn === state.turn && s.sh === p.id && isFixedShot(s)));
   const declaredDef = () => state.planes.filter(p => p.defDecl && p.defDecl.turn === state.turn && canFire(p));
-  const declaredJett = () => state.planes.filter(p => p.jettDecl === state.turn && !p.status && p.bomb);
+  const declaredJett = () => state.planes.filter(p => p.jettDecl === state.turn && !p.status && storesTxt(p));
   function resolveDeclared() {
     const O = orderOf(), ord = O ? O.list : state.planes, msgs = [];
-    // 8.3 : tir défensif d'abord, puis tirs air-air, puis largages
-    declaredDef().sort((a, b) => ord.indexOf(a) - ord.indexOf(b)).forEach(p => {
+    const fr = fratList().filter(x => !fratRec(x.f) || fratRec(x.f).frat); if (fr.length) return ["Mistaken identity checks first (Combat tab, 10.5): " + fr.map(x => callsign(x.f)).join(", ") + "."];
+    // 8.3 : tir défensif d'abord (formations fixes, puis classe H, M, puis les autres), puis tirs air-air, puis largages
+    const rank = p => (initOf().fixed || {})[p.id] ? 0 : /^H/.test(cardCls(p)) ? 1 : heavy(p) ? 2 : 3;
+    declaredDef().sort((a, b) => rank(a) - rank(b) || ord.indexOf(a) - ord.indexOf(b)).forEach(p => {
       const d = p.defDecl, tg = state.planes.find(q => q.id === d.tgt);
-      const G = tg ? defGunners(p).filter(x => (d.sel || {})[x.p.id + ":" + x.g.id] && defGunOn(x.p, x.g, tg).ok && !defFireWhy(x.p).length) : [];
+      if (tg) drawLine(tg);                                             // même ligne aveugle à portée égale : tirage au sort (10.5)
+      const G = tg ? defGunners(p).filter(x => (d.sel || {})[x.p.id + ":" + x.g.id] && defGunOn(x.p, x.g, tg).ok && !defFireWhy(x.p, x.g).length) : [];
       const S = defOf(tg, G); p.defDecl = null;
       if (!G.length || S.errs.length) { msgs.push(callsign(p) + ": no defensive fire (" + (S.errs[0] || "no gun can fire") + ")"); return; }
       defFire(tg, G); msgs.push(callsign(p) + ": defensive fire at " + callsign(tg));
     });
     declaredAttacks().sort((a, b) => ord.indexOf(a) - ord.indexOf(b)).forEach(p => {
-      const S = shotOf(p, p.decl);
+      const S = attackOf(p, p.decl);
       if (S.errs.length) { msgs.push(callsign(p) + ": no attack (" + S.errs[0] + ")"); p.decl = null; return; }
-      fire(p, p.decl); p.decl = null; msgs.push(callsign(p) + " fired");
+      attack(p, p.decl); p.decl = null; msgs.push(callsign(p) + " fired");
     });
     declaredJett().forEach(p => { const r = jettison(p); msgs.push(callsign(p) + (r ? " jettisons its stores" : ": no jettison (" + jettWhy(p).join("; ") + ")")); p.jettDecl = 0; });
     return msgs.length ? msgs : ["No declared attack to resolve."];
@@ -186,7 +189,8 @@
   // ---- verrous : un joueur ne touche qu'à ses avions, à son tour ; les boutons de l'arbitre sont cachés ----
   function applyLocks() {
     const lock = mpOn() && !isRef(), p = selected, mine = ownsP(p), mover = curMover(), M = mpOf();
-    ["inRoll", "addPlane", "delPlane", "mvNextTurn", "gmPrev", "gmNext", "gmNew", "cbFire", "cbDFire", "cbJett", "sStatus"].forEach(id => { $(id).hidden = lock; });
+    ["inRoll", "addPlane", "delPlane", "mvNextTurn", "gmPrev", "gmNext", "gmNew", "cbFire", "cbDFire", "cbRkFire", "cbJett", "sStatus"].forEach(id => { $(id).hidden = lock; });
+    document.querySelectorAll("#cbFrat button, #cbLine button").forEach(el => { el.hidden = lock; });      // dés jetés par l'arbitre (10.5)
     $("inDecl").querySelectorAll("select, input").forEach(el => {
       const id = el.dataset.tail || el.dataset.follow, q = id && state.planes.find(x => x.id === id);
       if (lock && q && (q.owner !== meName() || M.step !== "DEC")) el.disabled = true;
@@ -201,9 +205,10 @@
     $("cbDeclare").hidden = !mpOn(); $("cbDeclare").disabled = !canDecl || !!$("cbFire").dataset.bad;
     $("cbUndecl").hidden = !(mpOn() && p.decl && p.decl.turn === state.turn); $("cbUndecl").disabled = !canDecl;
     $("cbDDecl").hidden = !mpOn(); $("cbDDecl").disabled = !canDecl;
-    $("cbJettDecl").hidden = !mpOn() || !p.bomb; $("cbJettDecl").disabled = !canDecl;
+    $("cbJettDecl").hidden = !mpOn() || !storesTxt(p);
+    $("cbRkDecl").hidden = !mpOn(); $("cbRkDecl").disabled = !canDecl || !!$("cbRkFire").dataset.bad; $("cbJettDecl").disabled = !canDecl;
     $("cbDGuns").querySelectorAll("input").forEach(el => { if (!mine) el.disabled = true; }); $("cbDTgt").disabled = !mine;
-    $("tab-cb").querySelectorAll("#cbTgt, #cbFof, #cbRate, #cbSlip, #cbSnaps, #cbTs, #cbBurst, #cbOvr, #cbTail, #cbCrack, #cbArea").forEach(el => { el.disabled = !mine; });
+    $("tab-cb").querySelectorAll("#cbTgt, #cbFof, #cbRate, #cbSlip, #cbSnaps, #cbTs, #cbBurst, #cbOvr, #cbTail, #cbCrack, #cbArea, #cbSight, #cbRkN, #cbRkMates").forEach(el => { el.disabled = !mine; });
     if (!mine) $("cbGuns").querySelectorAll("input").forEach(el => { el.disabled = true; });
     $("sLine").disabled = lock && !mine;
   }

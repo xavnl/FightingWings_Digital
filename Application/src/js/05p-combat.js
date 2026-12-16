@@ -153,24 +153,46 @@
     M(p.hero ? -5 : 0, "hero"); M(p.ace ? -10 : 0, "ace"); M(p.crack ? -10 : 0, (p.crack === 2 ? "double " : "") + "crack shot");
   }
 
+  // ---- interdits communs aux tirs du pilote (armes fixes, roquettes) ----
+  function attackBans(sh, tg, errs) {
+    const mvt = thisMove(sh), I = initOf();
+    if (!canFire(sh)) errs.push(callsign(sh) + " is out of play");
+    else if (!canShoot(sh)) errs.push(callsign(sh) + " was shot down by defensive fire, resolved before the fixed gun attacks (8.3)");
+    if (tg.status && tg.killedTurn !== state.turn) errs.push(callsign(tg) + " is out of play");
+    if (mvt && mvt.et) errs.push("ET rate used this turn: no gun fire (5.2)");
+    if (mvt && mvt.ooc) errs.push("stalled, spinning or in compressibility: no attacks (4.5, 4.7)");
+    if (parseCarry(sh.mcarry).hh && sh.moved === state.turn) errs.push("hammerhead declared this turn: no gun fire or stores (7.0)");
+    if (I.fixed && I.fixed[sh.id]) errs.push("started the turn in fixed formation: no fixed gun fire (8.5.1)");
+    if (I.unsighted && I.unsighted[tg.id]) errs.push(callsign(tg) + " started the turn unsighted: no attack (8.1.2)");
+    if (activePilot(sh) === undefined) errs.push("pilot out of action");
+    else if (pilotOutNow(sh)) errs.push("pilot unconscious: no combat action (5.7)");
+    if (sh.pq === "Recruit" && sh.wia) errs.push("a wounded recruit may not attack (13.1)");
+  }
+
   // ---- le tir aux armes fixes préparé : tout ce qui se calcule avant le jet ----
-  //  opt = { tgt, groups, burst ("normal" | "half" | "long" ; lb = long, compatibilité), ts, rate, slip, snaps, fof, ovr, crack, area, tail }
+  //  Gros canons (37 mm et plus, 10.4) : jamais avec les autres armes ; s'ils sont choisis ensemble, deux attaques (S.second = les gros
+  //  canons, après les petites armes) dans le même tir.
   function shotOf(sh, opt) {
+    const a = adcOf(sh), tg = state.planes.find(q => q.id === opt.tgt);
+    if (!a || !tg) return shotPart(sh, opt);
+    const use = a.guns.filter(g => !isDefGun(g) && (!opt.groups || opt.groups.includes(g.id)) && !gunOut(sh, g) && ammoLeft(sh, g) > 0);
+    const big = use.filter(isBig), small = use.filter(g => !isBig(g));
+    if (!big.length || !small.length) return shotPart(sh, opt);
+    const ids = L => Object.assign({}, opt, { groups: L.map(g => g.id) }), A = shotPart(sh, ids(small)), B = shotPart(sh, Object.assign(ids(big), { sight: false }));
+    if (!A.af && B.af) return B; if (!B.af) return A;
+    B.errs.filter(e => !A.errs.includes(e)).forEach(e => A.errs.push(BIG_TXT + e));
+    A.second = B;
+    return A;
+  }
+  const BIG_TXT = "37mm or larger guns: ";
+  //  opt = { tgt, groups, burst ("normal" | "half" | "long" ; lb = long, compatibilité), ts, rate, slip, snaps, fof, ovr, crack, area, tail }
+  function shotPart(sh, opt) {
     const a = adcOf(sh), tg = state.planes.find(q => q.id === opt.tgt), S = { errs: [], warns: [], mods: [], sh, tg, notes: [] };
     if (!a) { S.errs.push("no data card for " + callsign(sh)); return S; }
     if (!tg) { S.errs.push("choose a target"); return S; }
     const ta = adcOf(tg); if (!ta) { S.errs.push("no data card for the target"); return S; }
-    const mvt = thisMove(sh), I = initOf(), burst = opt.burst || (opt.lb ? "long" : "normal");
-    if (!canFire(sh)) S.errs.push(callsign(sh) + " is out of play");
-    else if (!canShoot(sh)) S.errs.push(callsign(sh) + " was shot down by defensive fire, resolved before the fixed gun attacks (8.3)");
-    if (tg.status && tg.killedTurn !== state.turn) S.errs.push(callsign(tg) + " is out of play");
-    if (mvt && mvt.et) S.errs.push("ET rate used this turn: no gun fire (5.2)");
-    if (mvt && mvt.ooc) S.errs.push("stalled, spinning or in compressibility: no attacks (4.5, 4.7)");
-    if (parseCarry(sh.mcarry).hh && sh.moved === state.turn) S.errs.push("hammerhead declared this turn: no gun fire or stores (7.0)");
-    if (I.fixed && I.fixed[sh.id]) S.errs.push("started the turn in fixed formation: no fixed gun fire (8.5.1)");
-    if (I.unsighted && I.unsighted[tg.id]) S.errs.push(callsign(tg) + " started the turn unsighted: no attack (8.1.2)");
-    if (activePilot(sh) === undefined) S.errs.push("pilot out of action");
-    else if (pilotOutNow(sh)) S.errs.push("pilot unconscious: no combat action (5.7)");
+    const mvt = thisMove(sh), burst = opt.burst || (opt.lb ? "long" : "normal");
+    attackBans(sh, tg, S.errs);
     // ---- position : même hex → l'avion arrivé en dernier est reculé d'un hex le long de son cap (8.2, 10.2) ----
     const h0 = rangeHex(sh, tg);
     let from = { c: sh.c, r: sh.r, hex2: sh.hex2 }, to = { c: tg.c, r: tg.r, hex2: tg.hex2 };
@@ -231,7 +253,14 @@
     //  automatique vers une demi-rafale par manque de munitions, plus bas, n'est pas un choix et reste permise)
     if (sh.pq === "Recruit" && burst !== "long") S.errs.push("recruits always fire long bursts, even without the bonus (13.1): choose long burst");
     if (sh.pq === "Green" && burst === "half") S.errs.push("green pilots may not deliberately use half bursts (13.1)");
-    if (sh.pq === "Recruit" && sh.wia) S.errs.push("a wounded recruit may not attack (13.1)");
+    // rafale de réglage (10.2.1) : mitrailleuses de nez avec 2 munitions, canons de 20 à 35 mm, portée 7 au plus
+    if (opt.sight && canSight(sh)) {
+      const mg = use.filter(isNoseMg), cn = use.filter(isCannon);
+      if (!mg.length || !cn.length) S.errs.push("sighting burst: select the nose machine guns and the cannons (10.2.1)");
+      else if (mg.some(g => ammoLeft(sh, g) < 2)) S.errs.push("sighting burst: 2 ammo points needed in the nose machine guns (10.2.1)");
+      else if (S.range > 7) S.errs.push("sighting burst: range 7 at most (10.2.1)");
+      else { S.sighting = true; S.notes.push("Sighting burst (10.2.1): nose machine guns use 2 ammo; on a miss the cannons use only " + (burst === "long" ? "1" : "0.5")); }
+    }
     // gyro : tracking → facteur −1
     S.sight = sightOf(sh);
     if (opt.ts && S.tsOk && S.sight === "gyro") { S.mult = Math.max(1, S.mult - 1); S.ds = ta.def * S.mult; S.notes.push("gyro gunsight with tracking shot: deflection factor −1"); }
@@ -305,18 +334,19 @@
       [S.ts ? "tracking" : "", S.burst === "long" ? "long burst" : "", S.burst === "half" ? "half burst" : "", S.beam ? "beam" : "", S.ammoShift ? "0.5 ammo" : ""].filter(Boolean).join(", ") + ")" : "") + " Mods: " + modsTxt(S));
     S.notes.forEach(n => L.push(n));
     L.push("Final: " + (S.col !== undefined ? ODDS_COLS[S.col] : "–") + "; " + (S.mod > 0 ? "+" : "") + pad2s(S.mod));
+    if (S.second) { const B = S.second; L.push("Then " + B.use.map(g => g.id + " " + g.weapon).join(", ") + ", resolved separately (10.4): " + num(B.af) + ":" + B.ds + ", final " + (B.col !== undefined ? ODDS_COLS[B.col] : "–") + "; " + (B.mod > 0 ? "+" : "") + pad2s(B.mod) + ", −5 per hit of the smaller guns. Mods: " + modsTxt(B)); }
     return L.join("\n");
   }
 
   // ---- coups critiques (11.2, Combat Tables page 2) ----
   //  nombre : une critique par multiple de la note des groupes ; notes différentes : hits distribués en cycle, de la note la plus basse
-  function critCount(hits, ratings) {
-    const R = ratings.slice().sort((x, y) => x - y); if (!R.length) return 0;
-    if (R.every(r => r === R[0])) return Math.floor(hits / R[0] + 1e-9);
-    let left = hits, n = 0;
-    for (let guard = 0; left > 1e-9 && guard < 100; guard++) for (const r of R) { if (left + 1e-9 >= r) { n++; left -= r; } else { left = 0; break; } }
-    return n;
+  //  renvoie l'arme à l'origine de chaque critique (les canons de 30 à 35 mm en font de doubles)
+  function critList(hits, guns) {
+    const R = guns.filter(g => g.crit > 0).sort((x, y) => x.crit - y.crit), out = []; if (!R.length) return out;
+    for (let left = hits; left > 1e-9;) for (const g of R) { if (left + 1e-9 >= g.crit) { out.push(g); left -= g.crit; } else { left = 0; break; } }
+    return out;
   }
+  const critCount = (hits, ratings) => critList(hits, ratings.map(crit => ({ crit }))).length;
   const AREA = d => d <= 2 ? "Engine" : d <= 4 ? "Fuel tanks" : d === 5 ? "Hollow space" : d === 6 ? "Cockpit" : d <= 8 ? "Wings" : d === 9 ? "Equipment" : "Flight controls";
   //  équipage de la fiche, un nom par membre ; « Two pilots » = pilot, co-pilot ; « 3 x gunners » = trois gunners (G3M)
   const NUMW = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
@@ -377,8 +407,8 @@
     tg.status = "destroyed"; tg.killedTurn = state.turn; tg.killedStep = ""; L.push(callsign(tg) + " is shot down (" + why + ")");
     if (sh && sh.side !== tg.side) { state.boost = Object.assign({}, state.boost, { [sh.side]: state.turn + 2 }); L.push(SIDES[sh.side].name + " side: +2 to initiative rolls for the next two game turns (8.1)"); }
   }
-  // un critique : zone (D10 + mods), puis effet ; ctx = { sh, defl, on12, beam, range, crack, area, dc (double crack), def (tir défensif), frontArc, rearArc }
-  function applyCrit(tg, ctx, L, i) {
+  // un critique : zone (D10 + mods), puis effet (times fois : critiques doubles ou triples des gros calibres, 11.2) ; ctx = { sh, defl, on12, beam, range, crack, area, dc (double crack), def (tir défensif), frontArc, rearArc }
+  function applyCrit(tg, ctx, L, i, times) {
     const ta = adcOf(tg), sh = ctx.sh;
     let am = 0; const why = [];
     if (ctx.front) { am--; why.push("−1 front"); if (ctx.on12) { am--; why.push("−1 12:00 line"); } }
@@ -387,13 +417,13 @@
     const ad = dieRoll(10, "critical area", sh), cr = ctx.range <= 2 && sh && sh.crack ? (+ctx.crack || 0) : 0;
     let area = AREA(ad + am + cr);
     if (ctx.area && sh && sh.crack === 2 && ctx.range <= 2) area = ctx.area;
-    L.push("  Crit " + i + ": area D10 " + ad + (why.length ? " " + why.join(" ") : "") + (cr ? " " + (cr > 0 ? "+" : "") + cr + " crack shot" : "") + " → " + area);
-    critEffect(tg, area, ctx, L, 0);
+    L.push("  Crit " + i + ": area D10 " + ad + (why.length ? " " + why.join(" ") : "") + (cr ? " " + (cr > 0 ? "+" : "") + cr + " crack shot" : "") + " → " + area + (times > 1 ? " (" + (times === 2 ? "double" : "triple") + " critical)" : ""));
+    for (let k = 0; k < (times || 1); k++) critEffect(tg, area, ctx, L, 0);
   }
   function critEffect(tg, area, ctx, L, depth) {
     const ta = adcOf(tg), sh = ctx.sh, add = c => { tg.crits = (tg.crits || []).concat(c); if (/fire/i.test(c)) tg.fireNew = Object.assign({}, tg.fireNew, { [c]: state.turn }); }, has = c => count(tg, c);
     const d10 = what => dieRoll(10, what, sh), out = t => L.push("    " + t);
-    const kill = why => shotDown(tg, sh, why, L);
+    const kill = why => shotDown(tg, sh, why, L), wreck = why => { if (!tg.status) tg.wreck = true; kill(why); };   // wreck : épave, risque de collision (3.3)
     if (area === "Hollow space") { out("no effect"); return; }
     if (area === "Engine") {
       // multimoteur : quel moteur (au hasard, 11.2 ; un critique d'aile : un moteur d'aile) ; mods et effets propres à ce moteur
@@ -424,7 +454,7 @@
       const prior = tg.fuelHits || 0, m = (ta.prot.fuel || 0) - (prior ? 2 : 0) - has("Major fuel leak");
       const d = d10("critical effect (fuel)"), r = d + m; tg.fuelHits = prior + 1;
       out("fuel D10 " + d + modTxt(m) + " = " + r);
-      if (r <= 1) { out("the aircraft explodes"); kill("fuel tank explosion"); }
+      if (r <= 1) { out("the aircraft explodes"); explode(tg, sh, "fuel tank explosion", false, L); }
       else if (r === 2 || (r === 3 && (ta.prot.fuel || 0) <= 0)) { add("Fuel fire"); out("fuel fed fire (major fire, large flames)"); }
       else if (r <= 4) { add("Major fuel leak"); out("major fuel leak"); }
       else if (r <= 8) { add("Fuel leak"); out("steady fuel leak"); }
@@ -445,13 +475,13 @@
       const m = (clsOf(tg) === "H" ? 1 : 0) - (isSevere(tg) ? 1 : 0), d = d10("critical effect (wing)"), r = d + m;
       out("wing D10 " + d + modTxt(m) + " = " + r);
       const wingGuns = n => { const G = ta.guns.filter(g => /^W/.test(g.id) && !gunOut(tg, g)).slice(0, n); if (!G.length) { out("no wing weapon left: hollow space"); return; } G.forEach(g => { tg.gunsOut = (tg.gunsOut || []).concat(g.id); }); out(G.map(g => g.id).join(", ") + " disabled"); };
-      if (r <= 1) { out("wing spar fails: the wing rips off"); kill("wing ripped off"); }
-      else if (r <= 3) { add("Wing spar"); out("wing spar damaged (−1.0 safe dive speed, BT+ overstress risk)"); if (has("Wing spar") >= destroysAt(tg)) kill(has("Wing spar") + " wing spar hits"); }
+      if (r <= 1) { out("wing spar fails: the wing rips off"); wreck("wing ripped off"); }
+      else if (r <= 3) { add("Wing spar"); out("wing spar damaged (−1.0 safe dive speed, BT+ overstress risk)"); if (has("Wing spar") >= destroysAt(tg)) wreck(has("Wing spar") + " wing spar hits"); }
       else if (r === 4) { add("+1 Bank / Slip"); out("ailerons hit: +1 bank and slip / skid FPs, no snap rolls"); }
       else if (r === 5) wingGuns(2);
       else if (r === 6) { const e = d10("wing: odd gear, even flaps"); add(e % 2 ? "Landing gear damaged" : "Flaps jammed"); out("D10 " + e + ": " + (e % 2 ? "landing gear damaged" : "flaps jammed")); }
       else if (r === 7) { const e = d10("wing: odd wing engine, even fuel"); if (e % 2) { if (engines(ta) > 1) { out("D10 " + e + ": wing engine critical"); critEffect(tg, "Engine", Object.assign({}, ctx, { wingEng: true }), L, depth + 1); } else out("D10 " + e + ": no wing engine, no effect"); } else { out("D10 " + e + ": fuel critical"); critEffect(tg, "Fuel tanks", ctx, L, depth + 1); } }
-      else if (r === 8) { if (tg.bomb) { const e = d10("bombs carried: explosion ≥ 6"); out("bombs carried, D10 " + e + (e >= 6 ? ": the aircraft explodes" : ": no explosion")); if (e >= 6) kill("bomb load explodes"); } else out("no bombs carried: no effect"); }
+      else if (r === 8) { if (tg.bomb || rktN(tg)) { const e = d10("bombs or rockets carried: explosion ≥ 6"); out("bombs or rockets carried, D10 " + e + (e >= 6 ? ": the aircraft explodes" : ": no explosion")); if (e >= 6) explode(tg, sh, "carried weapons explode", true, L); } else out("no bombs or rockets carried: no effect"); }
       else if (r === 9) wingGuns(1);
       else { add("+1 Decel"); out("torn surface skin: +1 decel per game turn"); }
       return;
@@ -475,7 +505,7 @@
     if (area === "Flight controls") {
       const big = ["M", "H"].includes(clsOf(tg)), d = d10("critical effect (flight controls)"), r = d + (big ? 1 : 0);
       out("flight controls D10 " + d + (big ? " + 1" : "") + " = " + r);
-      const tail = () => { add("Tail structure"); out("tail structure hit (−1.0 safe dive speed)"); if (has("Tail structure") >= destroysAt(tg)) kill(has("Tail structure") + " tail structure hits"); };
+      const tail = () => { add("Tail structure"); out("tail structure hit (−1.0 safe dive speed)"); if (has("Tail structure") >= destroysAt(tg)) wreck(has("Tail structure") + " tail structure hits"); };
       if (r <= 2) tail();
       else if (r === 3) { if (big && !has("Cables severed")) { add("Cables severed"); out("key control cables severed: no effect on the first hit for M class and larger"); } else { out("key control cables severed: aircraft permanently out of control"); kill("control cables severed"); } }
       else if (r === 4) { if (has("Rudder out") || has("Elevators")) tail(); else { add("Rudder out"); out("rudder knocked out: no snap rolls, slips, skids or spin recovery"); } }
@@ -567,13 +597,17 @@
     C[i] = "OUT"; L.push("    " + who + " wounded: out of action");
   }
   // dégâts d'un tir réussi (11.1, 11.2) : hits, critiques, sévère / détruit ; L reçoit le texte
-  function applyHits(tg, sh, hits, ratings, ctx, L) {
-    const ta = adcOf(tg);
-    tg.hits = (tg.hits || 0) + hits;
-    tg.hitsLog = (tg.hitsLog || []).concat({ turn: state.turn, n: hits, by: sh ? sh.id : "" });
-    const nc = critCount(hits, ratings);
-    if (nc) L.push("Critical hits: " + hits + " hits, ratings " + ratings.join(" / ") + " → " + nc);
-    for (let i = 0; i < nc; i++) applyCrit(tg, ctx, L, i + 1);              // toutes les critiques sont jouées, même si l'avion est déjà abattu (11.2)
+  //  guns : armes du tir (note de critique, calibre) ; ctx.raw = % brut. 37 mm et plus : dégâts et critiques × 2 (× 3 dès 50 mm) ;
+  //  30 à 35 mm : une critique sur deux est double, la première si le % brut est pair (11.2)
+  function applyHits(tg, sh, hits, guns, ctx, L) {
+    const ta = adcOf(tg), mult = guns.length && guns.every(g => bigMult(g) > 1) ? Math.max(...guns.map(bigMult)) : 1, list = critList(hits, guns), nc = list.length;
+    const dmg = hits * mult; if (mult > 1) L.push("Big guns: " + hits + " × " + mult + " = " + dmg + " points of damage, " + (mult === 2 ? "double" : "triple") + " critical hits (11.2)");
+    tg.hits = (tg.hits || 0) + dmg;
+    tg.hitsLog = (tg.hitsLog || []).concat({ turn: state.turn, n: dmg, by: sh ? sh.id : "" });
+    if (nc) L.push("Critical hits: " + hits + " hits, ratings " + guns.map(g => g.crit).join(" / ") + " → " + nc);
+    let mid = ctx.raw % 2 ? 1 : 0;
+    list.forEach((g, i) => applyCrit(tg, ctx, L, i + 1, mult > 1 ? mult : isMid(g) && mid++ % 2 === 0 ? 2 : 1));   // toutes jouées, même si l'avion est déjà abattu (11.2)
+    if (!tg.status && tg.hits > ta.dmg[1]) tg.wreck = true;
     if (!tg.status && tg.hits > ta.dmg[1]) shotDown(tg, sh, tg.hits + " hits > " + ta.dmg[1], L);
     else if (!tg.status && tg.hits > ta.dmg[0]) L.push(callsign(tg) + ": " + tg.hits + " hits > " + ta.dmg[0] + ", severely damaged (11.1)");
   }
@@ -598,29 +632,36 @@
       state.dz = (state.dz || []).concat({ a: sh.id, b: tg.id, turn: state.turn, inside: S.inside, pq: sh.pq, hero: !!(sh.hero || sh.ace), gifted: !!sh.gifted });
       if (r > S.detNeed) { const rec = { turn: state.turn, sh: sh.id, tg: tg.id, text: L.join("\n"), range: S.range, tail: !!opt.tail, ts: false, aborted: true }; logShot(sh, rec); return rec; }
     }
-    const R = rollLH(sh, "gun attack % vs " + callsign(tg)), fin = R.base + S.mod;
+    const h1 = shootPart(sh, S, opt, L, 0);
+    if (S.second) { L.push("37mm or larger guns (10.4):"); shootPart(sh, S.second, opt, L, h1); }
+    L.push("Ammo after the shot: " + a.guns.filter(g => !isDefGun(g)).map(g => g.id + " " + num(ammoLeft(sh, g)) + (gunOut(sh, g) ? " (out)" : "")).join(", "));
+    const rec = { turn: state.turn, sh: sh.id, tg: tg.id, text: L.join("\n"), range: S.range, tail: !!opt.tail, ts: S.ts };
+    logShot(sh, rec);
+    return rec;
+  }
+  //  une attaque (un jet) ; prior = hits des petites armes juste avant, −5 chacun au jet des gros canons (10.4). Renvoie les hits.
+  function shootPart(sh, S, opt, L, prior) {
+    const a = adcOf(sh), tg = S.tg, R = rollLH(sh, "gun attack % vs " + callsign(tg)), fin = R.base + S.mod - 5 * prior;
     let hits = hitsAt(fin, S.col);
     const nNose = S.use.filter(g => /^N/.test(g.id) && ((a.gunAF[g.id] || [])[S.range] || 0) > 0).reduce((t, g) => t + gunCount(g.weapon), 0);
     if (hits > 1 && nNose >= 4) { const b = Math.floor(nNose / 4); hits += b; L.push("Concentrated nose guns: +" + b + " hit" + (b > 1 ? "s" : "") + " (10.2)"); }
-    L.push("Roll: " + R.txt + " → base LH " + (R.base > 0 ? "+" : "") + R.base + (S.mod ? " " + (S.mod > 0 ? "+ " : "- ") + Math.abs(S.mod) : "") + " = " + (fin > 0 ? "+" : "") + fin + " → " + (hits ? hits + " hit" + (hits > 1 ? "s" : "") : "miss"));
+    L.push("Roll: " + R.txt + " → base LH " + (R.base > 0 ? "+" : "") + R.base + (S.mod ? " " + (S.mod > 0 ? "+ " : "- ") + Math.abs(S.mod) : "") + (prior ? " - " + 5 * prior + " (hits of the smaller guns)" : "") + " = " + (fin > 0 ? "+" : "") + fin + " → " + (hits ? hits + " hit" + (hits > 1 ? "s" : "") : "miss"));
     // munitions : normal 1, demi 0.5, long 2 ; enrayage : % brut ≥ 85 en long burst, ≥ 98 sinon (10.1)
     sh.ammo = Object.assign({}, sh.ammo);
     const use1 = S.burst === "long" ? 2 : S.burst === "half" ? 0.5 : 1;
-    S.use.forEach(g => { sh.ammo[g.id] = Math.max(0, ammoLeft(sh, g) - use1); });
-    if (R.r !== 100 && R.r >= (S.burst === "long" ? 85 : 98)) {
-      const g = S.use[dieRoll(S.use.length, "gun jam: which group", sh) - 1];
-      sh.gunsOut = (sh.gunsOut || []).concat(g.id); L.push("Gun jam (roll " + R.txt + "): " + g.id + " jammed (10.1)");
-    }
-    L.push("Ammo after the shot: " + a.guns.filter(g => !isDefGun(g)).map(g => g.id + " " + num(ammoLeft(sh, g)) + (gunOut(sh, g) ? " (out)" : "")).join(", "));
+    //  rafale de réglage (10.2.1) : mitrailleuses de nez 2 ; canons 0.5 (1 en rafale longue) si le tir manque
+    S.use.forEach(g => { sh.ammo[g.id] = Math.max(0, ammoLeft(sh, g) - (S.sighting && isNoseMg(g) ? 2 : S.sighting && isCannon(g) && !hits ? (S.burst === "long" ? 1 : 0.5) : use1)); });
+    //  MK 108 et ShKAS : une de ces armes s'enraye dès 85, quelle que soit la rafale, en plus de l'enrayage normal (10.1)
+    const jam = (G, why) => { if (!G.length) return; const g = G[G.length > 1 ? dieRoll(G.length, "gun jam: which group", sh) - 1 : 0]; sh.gunsOut = (sh.gunsOut || []).concat(g.id); L.push("Gun jam (roll " + R.txt + "): " + g.id + " jammed" + why + " (10.1)"); };
+    if (R.r !== 100 && R.r >= 85) jam(S.use.filter(jamProne), ", unreliable type");
+    if (R.r !== 100 && R.r >= (S.burst === "long" ? 85 : 98)) jam(S.use.filter(g => !gunOut(sh, g)), "");
     if (syncRisk(sh, S.use)) {
       const d = dieRoll(10, "gun synchronization failed: propeller shot off ≤ 3", sh);
       L.push("Gun synchronization failed: D10 " + d + (d <= 3 ? " ≤ 3: " + callsign(sh) + " shoots off its own propeller, engine out" : ": the propeller holds"));
       if (d <= 3) { seize(sh); sh.crits = sh.crits.concat("Propeller shot off"); }
     }
-    if (hits) applyHits(tg, sh, hits, S.use.map(g => g.crit), { sh, front: S.defl.fin >= 150, rear: S.defl.fin <= 30, on12: S.on12, beam: S.beam, range: S.range, crack: opt.crack, area: opt.area }, L);
-    const rec = { turn: state.turn, sh: sh.id, tg: tg.id, text: L.join("\n"), range: S.range, tail: !!opt.tail, ts: S.ts };
-    logShot(sh, rec);
-    return rec;
+    if (hits) applyHits(tg, sh, hits, S.use.filter(g => (a.gunAF[g.id] || [])[S.range] > 0), { sh, front: S.defl.fin >= 150, rear: S.defl.fin <= 30, on12: S.on12, beam: S.beam, range: S.range, crack: opt.crack, area: opt.area, raw: R.r }, L);
+    return hits;
   }
 
   // ---- tir défensif (10.5, Combat Tables page 5) ----
@@ -708,6 +749,13 @@
   const arcTxt = a => a[1] - a[0] >= 12 ? "360°" : a[0] === a[1] ? pad2(a[0] || 12) + ":00 line" : (a[2] ? "(" : "") + pad2(a[0] || 12) + (a[2] ? ")" : "") + " - " + (a[3] ? "(" : "") + pad2(a[1] % 12 || 12) + (a[3] ? ")" : "");
   //  limite verticale (ft) d'un code à h hex ; à portée 0 : table des codes (Combat Tables page 5 ; U = 600)
   const vLim = (n, h) => n === 0 ? 0 : Math.sign(n) * (h === 0 ? (isFinite(n) ? VZERO[Math.min(9, Math.ceil(Math.abs(n)))] : VZERO.U) : isFinite(n) ? 100 * Math.ceil(Math.abs(n) * h - 1e-9) : U);
+  //  décalage en attitude steep ou vertical (Combat Tables page 5) : secteur avant (09) à (03), secteur arrière 03 à 09 ; en montée, +5 (A/C : +3)
+  //  devant et −5 (−3) derrière, l'inverse en piqué ; U+ / U− : illimité ou ramené à 6 selon le sens
+  function vShift(p, b) {
+    if (Math.abs(p.pitch) < 2 || b === null) return n => n;
+    const up = (p.pitch > 0) === (Math.abs(b) < 89.99) ? 1 : -1;
+    return n => { if (!isFinite(n)) return (n > 0) === (up > 0) ? n : Math.sign(n) * 6; const x = n + up * (n === 0 ? 3 : 5); return Math.abs(x) > 9 ? Math.sign(x) * U : x; };
+  }
   const vTxt = n => n === 0 ? "A/C" : (isFinite(n) ? (Math.abs(n) === 0.5 ? "(1/2)" : Math.abs(n)) : "U") + (n > 0 ? "+" : "−");
   //  côté d'une arme à main : p.hhSide[g] = { side: "L" | "R", ready: tour où elle peut de nouveau tirer }
   const hhSideOf = (p, g) => (p.hhSide || {})[g.id] || null;
@@ -728,7 +776,9 @@
   const defMult = b => { if (b === null) return 1 / 2; const x = Math.abs(b); return x < 0.01 ? 1 : x <= 30.01 ? 2 / 3 : x <= 90.01 ? 1 / 2 : x < 149.99 ? 1 / 3 : 1 / 2; };
   const defMultTxt = m => m === 1 ? "full" : m > 0.6 ? "2/3" : m === 0.5 ? "1/2" : "1/3";
   // un avion peut-il tirer avec ses armes défensives ce tour-ci (10.5) ?
-  function defFireWhy(p) {
+  //  (tourelles FT, TT, BT, RT, WT : jusqu'à HT ; armes à main : TT, ou EZ pour un bombardier H ou M)
+  const isTurret = g => /^(FT|TT|BT|RT|WT)/.test(g.id);
+  function defFireWhy(p, g) {
     const mvt = thisMove(p), cls = (adcOf(p) || {}).cls || "F", fmd = /^(F|MF)/.test(cls) || /D/.test(cls), why = [];
     if (!canFire(p)) why.push("out of play");
     if (mvt && mvt.ng) why.push("negative-G this turn");
@@ -736,8 +786,8 @@
     if ((mvt && mvt.anyInv) || isInv(p.bank)) why.push("inverted during the turn");
     if (Math.abs(p.pitch) === 3 && !fmd) why.push("ended in a vertical attitude");
     if (mvt && mvt.ooc) why.push("out of control");
-    const r = rateUsed(p), lim = heavy(p) ? 0 : fmd ? 2 : 1;
-    if (r > lim) why.push(RATES[r] + " rate used (manual guns: " + RATES[lim] + " at most)");
+    const r = rateUsed(p), tur = g && isTurret(g), lim = tur || fmd ? 2 : heavy(p) ? 0 : 1;
+    if (r > lim) why.push(RATES[r] + " rate used (" + (tur ? "turrets: " : "manual guns: ") + RATES[lim] + " at most)");
     return why;
   }
   // un mitrailleur g de l'avion p peut-il tirer sur t ? { ok, why, range, af, mult }
@@ -757,25 +807,29 @@
     const side = A.sides ? (hs ? hs.side : Object.keys(A.sides).find(k => inArc(b, A.sides[k]))) : null;
     if (!arcs.some(x => inArc(b, x))) why.push("not in the " + arcs.map(arcTxt).join(" or ") + " clock lines (" + clockOf(b) + ")");
     // limites verticales : celles du secteur d'exception où se trouve la cible, sinon celles de l'arme ; angles morts
-    const X = (A.ex || []).filter(x => !x.blind && b !== null && inArc(b, x.arc)).slice(-1)[0] || A, hi = vLim(X.hi, h), lo = vLim(X.lo, h);
+    //  angle mort d'une seule ligne : seul l'avion le plus proche est gêné (« If on a line, only one is blind », 10.5)
+    const line = (A.ex || []).some(x => x.arc[0] === x.arc[1] && b !== null && inArc(b, x.arc)) ? lineBlind(t) : null, spared = line && !line.tie && line.who !== p.id;
+    const inEx = x => b !== null && inArc(b, x.arc) && !(spared && x.arc[0] === x.arc[1]), sf = vShift(p, b);
+    const X = (A.ex || []).filter(x => !x.blind && inEx(x)).slice(-1)[0] || A, hi = vLim(sf(X.hi), h), lo = vLim(sf(X.lo), h);
     const howAlt = "it is " + Math.abs(dAlt) + " ft " + (dAlt >= 0 ? "higher" : "lower");
-    if (dAlt > hi || dAlt < lo) why.push("not in the vertical field of fire (" + (X !== A ? arcTxt(X.arc) + ": " : "") + vTxt(X.hi) + " to " + vTxt(X.lo) + " per hex; " + howAlt + ")");
-    (A.ex || []).filter(x => x.blind && b !== null && inArc(b, x.arc)).forEach(x => {
-      if (dAlt <= vLim(x.hi, h) && dAlt >= vLim(x.lo, h)) why.push("blind area " + arcTxt(x.arc) + ", " + vTxt(x.hi) + " to " + vTxt(x.lo) + " per hex (" + howAlt + ")");
+    if (dAlt > hi || dAlt < lo) why.push("not in the vertical field of fire (" + (X !== A ? arcTxt(X.arc) + ": " : "") + vTxt(sf(X.hi)) + " to " + vTxt(sf(X.lo)) + " per hex" + (Math.abs(p.pitch) >= 2 ? ", shifted by the " + pitchName(p.pitch, p.bank) + " attitude" : "") + "; " + howAlt + ")" + (line && line.tie && X !== A ? " unless another aircraft on the same line is the blind one (draw it below)" : ""));
+    (A.ex || []).filter(x => x.blind && inEx(x)).forEach(x => {
+      if (dAlt <= vLim(sf(x.hi), h) && dAlt >= vLim(sf(x.lo), h)) why.push("blind area " + arcTxt(x.arc) + ", " + vTxt(sf(x.hi)) + " to " + vTxt(sf(x.lo)) + " per hex (" + howAlt + ")");
     });
+    const cr = crossedArcs(p, t); if (cr) why.push("no time to acquire: it moved after the gunner's aircraft and crossed from the " + cr + " arc with more HFPs than VFPs (10.5)");
     const range = totalRange(p, t), af = ((a.gunAF[g.id] || [])[range]) || 0;
     if (!af) why.push("range " + range + ": out of range");
     const mult = defMult(relBearing(t, p));
     return { ok: !why.length, why, range, af, mult, fp: Math.round(af * mult * 100) / 100, side };
   }
   // tir défensif combiné : gunners = [{ p, g }] ; règles de formation et de portée (8.5.3, 10.5)
-  function defOf(target, gunners) {
+  function defOf(target, gunners, o) {
     const S = { errs: [], warns: [], mods: [], notes: [], tg: target, parts: [] };
     if (!target) { S.errs.push("choose a target"); return S; }
     const ta = adcOf(target); if (!ta) { S.errs.push("no data card for the target"); return S; }
-    if ((initOf().unsighted || {})[target.id]) S.errs.push(callsign(target) + " started the turn unsighted (8.1.2)");
+    if (!(o && o.frat) && (initOf().unsighted || {})[target.id]) S.errs.push(callsign(target) + " started the turn unsighted (8.1.2)");
     gunners.forEach(({ p, g }) => {
-      const w = defFireWhy(p), d = defGunOn(p, g, target);
+      const w = defFireWhy(p, g), d = defGunOn(p, g, target);
       if (w.length || !d.ok) S.errs.push(callsign(p) + " " + g.id + ": " + w.concat(d.why).join("; "));
       else S.parts.push(Object.assign({ p, g }, d));
     });
@@ -791,7 +845,8 @@
     // une seule attaque par note de critique (10.5)
     const crits = [...new Set(S.parts.map(x => x.g.crit))]; if (crits.length > 1) S.errs.push("combine only guns with the same critical rating (10.5)");
     const prev = (state.shots || []).filter(s => s.turn === state.turn && s.def && s.tg === target.id && crits.includes(s.crit));
-    if (prev.length) S.errs.push(callsign(target) + " already attacked this turn by defensive fire of critical rating " + crits.join(" / ") + " (10.5)");
+    const turretF = planes.every(q => /^M?F/.test(cardCls(q)) && adcOf(q).guns.every(isDefGun));   // chasseur armé de sa seule tourelle : exempté (10.5)
+    if (prev.length && !turretF) S.errs.push(callsign(target) + " already attacked this turn by defensive fire of critical rating " + crits.join(" / ") + " (10.5)");
     S.fp = Math.round(S.parts.reduce((t, x) => t + x.fp, 0) * 100) / 100;
     const byPlane = planes.map(q => ({ q, fp: S.parts.filter(x => x.p === q).reduce((t, x) => t + x.fp, 0), r: totalRange(q, target) })).sort((x, y) => y.fp - x.fp || x.r - y.r);
     const ps = byPlane[0].q; S.prime = ps; S.range = byPlane[0].r;
@@ -818,7 +873,7 @@
     // danger et jet de détermination que le tir aux armes fixes (fire(), ligne ~276), mais déclenché par une arme
     // DÉFENSIVE de face — utile à un bombardier sans arme fixe vers l'avant. Pilote = celui de l'avion qui tire (ps),
     // pas le mitrailleur (10.3 : « Roll ... for each involved pilot »).
-    S.headOn = D.fin >= 150 && bT !== null && Math.abs(bT) <= 30.01;
+    S.headOn = !(o && o.frat) && D.fin >= 150 && bT !== null && Math.abs(bT) <= 30.01;
     if (S.headOn) {
       if (S.range === 0) S.errs.push("head-on attacks at range 0 are not allowed (10.3)");
       S.crr = Math.ceil((ps.speed + target.speed) / 3 - 1e-9); S.inside = S.crr + 1 - S.range;
@@ -838,8 +893,8 @@
     L.push("Final: " + (S.col !== undefined ? ODDS_COLS[S.col] : "–") + "; " + (S.mod > 0 ? "+" : "") + pad2s(S.mod));
     return L.join("\n");
   }
-  function defFire(target, gunners) {
-    const S = defOf(target, gunners); if (S.errs.length) return null;
+  function defFire(target, gunners, o) {
+    const S = defOf(target, gunners, o); if (S.errs.length) return null;
     const ps = S.prime, L = [defText(S)];
     // zone de danger (10.3) : activée dès la déclaration dans le CRR, que le tir parte ou non ; une seule tentative de
     // collision (endChecks/doCheck) — même mécanisme que fire(), ligne ~487, pour un tir défensif frontal.
@@ -849,7 +904,10 @@
       state.dz = (state.dz || []).concat({ a: ps.id, b: target.id, turn: state.turn, inside: S.inside, pq: ps.pq, hero: !!(ps.hero || ps.ace), gifted: !!ps.gifted });
       if (r > S.detNeed) { const rec = { turn: state.turn, sh: ps.id, tg: target.id, text: L.join("\n"), range: S.range, def: true, crit: S.crit, aborted: true }; logShot(ps, rec); return rec; }
     }
-    const R = rollLH(ps, "defensive fire % vs " + callsign(target)), fin = R.base + S.mod, hits = hitsAt(fin, S.col);
+    const R = rollLH(ps, "defensive fire % vs " + callsign(target)), fin = R.base + S.mod;
+    let hits = hitsAt(fin, S.col);
+    const quad = S.parts.filter(x => x.p === ps && isTurret(x.g) && gunCount(x.g.weapon) >= 4).reduce((t, x) => t + Math.floor(gunCount(x.g.weapon) / 4), 0);
+    if (hits > 1 && quad) { hits += quad; L.push("Four-gun turret of the prime shooter: +" + quad + " hit" + (quad > 1 ? "s" : "") + " (10.5)"); }
     L.push("Roll: " + R.txt + " → base LH " + (R.base > 0 ? "+" : "") + R.base + (S.mod ? " " + (S.mod > 0 ? "+ " : "- ") + Math.abs(S.mod) : "") + " = " + (fin > 0 ? "+" : "") + fin + " → " + (hits ? hits + " hit" + (hits > 1 ? "s" : "") : "miss"));
     S.parts.forEach(x => {
       const p = x.p, g = x.g; p.ammo = Object.assign({}, p.ammo); p.ammo[g.id] = Math.max(0, ammoLeft(p, g) - 1);
@@ -858,9 +916,9 @@
       if (g.mags && p.ammo[g.id] > 0 && (g.ammo - p.ammo[g.id]) % g.mags[1] === 0) { const d = Math.ceil(dieRoll(10, "reload time D5 (" + g.id + ")", p) / 2); p.reload = Object.assign({}, p.reload, { [g.id]: state.turn + d }); L.push(callsign(p) + " " + g.id + ": drum empty, reloading " + d + " turn" + (d > 1 ? "s" : "") + " (10.6)"); }
     });
     if (R.r !== 100 && R.r >= 98) { const x = S.parts[dieRoll(S.parts.length, "defensive gun jam: which gun", ps) - 1]; x.p.gunsOut = (x.p.gunsOut || []).concat(x.g.id); x.p.jamDef = Object.assign({}, x.p.jamDef, { [x.g.id]: state.turn }); L.push("Gun jam (roll " + R.txt + "): " + callsign(x.p) + " " + x.g.id + " jammed; recharge D10 ≤ 7 at the end of the turn (10.1)"); }
-    const wasUp = !target.status;
-    if (hits) applyHits(target, ps, hits, [S.crit], { sh: ps, front: S.front, rear: S.rear, on12: S.on12, beam: false, range: S.range, def: true }, L);
-    if (wasUp && target.status) { target.killedStep = "def"; L.push(callsign(target) + " is out before the fixed gun attacks of this turn (8.3)"); }
+    const up = alive();
+    if (hits) applyHits(target, ps, hits, S.parts.map(x => x.g), { sh: ps, raw: R.r, front: S.front, rear: S.rear, on12: S.on12, beam: false, range: S.range, def: true }, L);
+    up.filter(q => q.status).forEach(q => { q.killedStep = "def"; L.push(callsign(q) + " is out before the fixed gun attacks of this turn (8.3)"); });
     const rec = { turn: state.turn, sh: ps.id, tg: target.id, text: L.join("\n"), range: S.range, def: true, crit: S.crit, guns: S.parts.map(x => x.p.id + ":" + x.g.id) };
     logShot(ps, rec);
     return rec;
@@ -902,7 +960,12 @@
     });
     (state.shots || []).filter(s => s.turn === state.turn && s.range === 0 && !s.tail && !tailDeclared(s.sh, s.tg) && !s.def && !s.jett && !s.aborted).forEach(s => {
       const p = state.planes.find(q => q.id === s.sh), t = state.planes.find(q => q.id === s.tg);
-      if (p && !p.status && t) out.push({ kind: "shot0", p, pool: [t], why: "range 0 attack on " + callsign(t) });
+      if (p && !p.status && t && t.boom !== state.turn) out.push({ kind: "shot0", p, pool: [t], why: "range 0 attack on " + callsign(t) });
+    });
+    // épave (3.3) : détruit ce tour par les hits ou par la perte d'une aile ou de la queue, à portée 0 d'un autre (pas après une explosion)
+    state.planes.filter(p => p.status && p.wreck && p.killedTurn === state.turn && p.boom !== state.turn).forEach(p => {
+      const near = A.filter(q => totalRange(p, q) === 0 && !tailDeclared(p.id, q.id) && !tailDeclared(q.id, p.id) && !out.some(c => c.kind === "shot0" && c.p === q && c.pool.includes(p)));
+      if (near.length) out.push({ kind: "wreck", p, pool: near, why: "destroyed at range 0 of another aircraft" });
     });
     // zones de danger du head-on (10.3) : collision si l'un entre dans 1 hex / ± 300 ft de l'autre pendant le mouvement qui suit la
     //  déclaration ; expire au tour suivant si jamais déclenchée (simplifié, voir fire()) ; la zone n'est retirée qu'à sa résolution
@@ -937,7 +1000,7 @@
       const drop = f => { const i = p.crits.indexOf(f); if (i >= 0) p.crits.splice(i, 1); }, put = f => { p.crits.push(f); p.fireNew = Object.assign({}, p.fireNew, { [f]: state.turn }); };
       if (!major) { if (r <= 2) { drop(c.f); put("Major fire" + tag); L.push("  → becomes a major fire"); } else if (r >= 10) { drop(c.f); L.push("  → fire goes out"); } else L.push("  → fire continues"); }
       else {
-        if (r <= 2) { L.push("  → the aircraft explodes"); shotDown(p, null, c.f.toLowerCase(), L); }
+        if (r <= 2) { L.push("  → the aircraft explodes"); explode(p, null, c.f.toLowerCase(), false, L); }
         else if (r === 3) { L.push("  → one flight controls critical"); critEffect(p, "Flight controls", { sh: null }, L, 0); }
         else if (r <= 5) { const n = ["F", "L"].includes(clsOf(p)) ? 1 : 2; p.hits = (p.hits || 0) + n; L.push("  → " + n + " hit" + (n > 1 ? "s" : "")); const ta = adcOf(p); if (ta && p.hits > ta.dmg[1]) shotDown(p, null, "fire damage", L); }
         else if (r <= 9) L.push("  → fire continues");
@@ -978,7 +1041,7 @@
         const crrM = [0, 5, 10, 20, 30][Math.min(5, c.dz.inside) - 1]; if (crrM) M.push([crrM, "head-on shot CRR range"]);
         const turning = q => q.bank !== 0 && q.bank !== 3;
         if (turning(p)) M.push([-5, callsign(p) + " turning"]); if (turning(t0)) M.push([-5, callsign(t0) + " turning"]);
-        const firedAt = (x, y) => (state.shots || []).some(s => s.turn === state.turn && s.sh === x.id && s.tg === y.id && !s.def && !s.jett && !s.aborted);
+        const firedAt = (x, y) => (state.shots || []).some(s => s.turn === state.turn && s.sh === x.id && s.tg === y.id && !s.def && !s.jett && !s.rkt && !s.aborted);
         if (!firedAt(p, t0)) M.push([-5, callsign(p) + " did not fire fixed guns at " + callsign(t0)]);
         if (!firedAt(t0, p)) M.push([-5, callsign(t0) + " did not fire fixed guns at " + callsign(p)]);
         const ipq = { Recruit: 10, Green: 5, Veteran: -5 }[c.dz.pq] || 0; const ipqMod = ipq + (c.dz.hero ? -5 : 0) + (c.dz.gifted ? -5 : 0); if (ipqMod) M.push([ipqMod, "instigating pilot quality"]);

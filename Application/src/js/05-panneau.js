@@ -37,6 +37,8 @@
       (adcOf(p) && engText(p) ? " · " + engText(p) : "") + (p.wia ? " · pilot WIA" : "") + ((p.gunsOut || []).length ? " · out: " + p.gunsOut.join(", ") : "");
     $("sStatus").textContent = p.status ? "Back in play (now " + p.status + ")" : "Remove from play (destroyed)"; $("sPq").value = p.pq; $("sAce").checked = p.ace; $("sHero").checked = p.hero; $("sGifted").checked = !!p.gifted; $("sCrack").value = String(p.crack);
     const hasCopilot = pilotIdxs(p).length > 1; $("sPq2Lbl").hidden = $("sPq2").hidden = !hasCopilot; if (hasCopilot) $("sPq2").value = p.pq2;
+    if (document.activeElement !== $("sBomb")) $("sBomb").value = p.bomb || ""; if (document.activeElement !== $("sBombSoft")) $("sBombSoft").value = p.bombSoft || "";
+    $("sRkt").value = p.rkt && RKT[p.rkt.t] ? p.rkt.t : ""; if (document.activeElement !== $("sRktN")) $("sRktN").value = rktN(p) || ""; $("sRktN").disabled = !$("sRkt").value;
     if (document.activeElement !== $("sNotes")) $("sNotes").value = p.notes || "";
     $("sSide").textContent = SIDES[p.side].name; $("sSide").className = "chip " + p.side;
     if (document.activeElement !== $("sLine")) $("sLine").value = lineOf(p);
@@ -124,6 +126,11 @@
   $("sHero").addEventListener("change", e => { selected.hero = e.target.checked; refresh(); });
   $("sGifted").addEventListener("change", e => { selected.gifted = e.target.checked; refresh(); });
   $("sCrack").addEventListener("change", e => { selected.crack = +e.target.value; refresh(); });
+  // emports (12.0) : bombes (texte et force « soft », pour l'explosion) et roquettes
+  $("sBomb").addEventListener("change", e => { selected.bomb = e.target.value.trim(); refresh(); });
+  $("sBombSoft").addEventListener("change", e => { selected.bombSoft = Math.max(0, Math.round(+e.target.value || 0)); refresh(); });
+  $("sRkt").addEventListener("change", e => { const t = e.target.value; selected.rkt = t ? { t, n: rktN(selected) || RKT[t].mult } : null; refresh(); });
+  $("sRktN").addEventListener("change", e => { if (selected.rkt) selected.rkt = { t: selected.rkt.t, n: clamp(Math.round(+e.target.value || 0), 0, 48) }; refresh(); });
   $("sNotes").addEventListener("input", e => { selected.notes = e.target.value; save(); });
   $("sSide").addEventListener("click", () => { const p = selected; p.side = p.side === "blue" ? "red" : "blue"; destroyPlane(p); buildPlane(p); refresh(); });
   function applySelLine() {

@@ -100,7 +100,11 @@
     }
     return inv ? dAlt > 0 : dAlt < 0;
   }
-  const isUnsighted = q => { const V = alive().filter(v => enemies(v, q)); return V.length > 0 && V.every(v => blindTo(v, q)); };
+  //  « If a line, only one blind » (8.1.2) : deux avions « 6:00 line low » ou plus aveugles à q → un seul l'est, q est donc vu ; un seul :
+  //  tirage au sort au jet d'initiative (il peut ne pas l'être)
+  const lineLow = v => /6:00|six/i.test(String((adcOf(v) || {}).blind || ""));
+  const lineBlindTo = q => alive().filter(v => enemies(v, q) && lineLow(v) && blindTo(v, q));
+  const isUnsighted = q => { const V = alive().filter(v => enemies(v, q)); return V.length > 0 && V.every(v => blindTo(v, q)) && lineBlindTo(q).length < 2; };
 
   // ---- tailing (8.1.1) : test simple ou test de déflexion ; renvoie { ok, why[], test } ----
   function tailCheck(t, q) {
@@ -189,7 +193,7 @@
     // état au début du tour, figé : hors de contrôle, non repéré, formations
     //  (pilote évanoui, vol au hasard : avant tous les autres de sa classe, 5.7.1, comme les avions U)
     I.ooc = {}; I.gone = {}; I.unsighted = {}; I.fixed = {}; I.inForm = {};
-    alive().forEach(p => { I.gone[p.id] = flyRandom(p); I.ooc[p.id] = isOoc(p) || I.gone[p.id]; I.unsighted[p.id] = isUnsighted(p); });
+    alive().forEach(p => { I.gone[p.id] = flyRandom(p); I.ooc[p.id] = isOoc(p) || I.gone[p.id]; I.unsighted[p.id] = isUnsighted(p) && !(lineBlindTo(p).length && dieRoll(10, "hidden on the 6:00 line of " + callsign(lineBlindTo(p)[0]) + ": even = seen (8.1.2)", p) % 2 === 0); });
     alive().forEach(p => { I.fixed[p.id] = inFixed(p); const l = leaderOf(p); I.inForm[p.id] = !!(l && formationCheck(p, l).ok); });
     alive().forEach(p => {
       const d = dieRoll(10, "initiative", p), mods = initMods(p), mod = mods.reduce((t, m) => t + m[0], 0);

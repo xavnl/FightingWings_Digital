@@ -64,7 +64,7 @@ voir « Tir défensif Tiger Wings » plus bas).
 
 Lot 11 — **Roulis + virage simultané (règle 5.2), FAIT (12/12/2026)**, voir « Roulis + virage simultané » plus bas.
 
-Suite possible (rien de décidé) : voir les « Pas fait » de chaque lot (explosions, gros canons, roquettes, tir défensif des
+Suite possible (rien de décidé) : voir les « Pas fait » de chaque lot (combat : lot 31 ; tir défensif des
 bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
 
 ## Documents (dans le dossier du projet, jamais modifiés)
@@ -236,7 +236,7 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
   l'horizontal de 100 ft ; tailer en palier : horizontal > vertical de 100 ft ; déflexion = fonction du combat 05p, encore TW) ;
   même hex ; VC / VD ; recrue, green (12:00 sur 6:00), formation fixe, M / H vers plus agile, ami plus léger, U, cible en vrille.
 - Observation (8.1.2) : non repéré = dans les angles morts de TOUS les avions adverses (blindTo : « Rear », « Rear low »,
-  « 6:00 line low », vue « Poor » aveugle sur les lignes 05 / 07, cas verticaux de la table). « If a line, only one blind » : pas fait.
+  « 6:00 line low », vue « Poor » aveugle sur les lignes 05 / 07, cas verticaux de la table). « If a line, only one blind » : lot 31.
 - Figés au jet (state.init) : ooc, unsighted, fixed, inForm. Scénario Jolly Rogers : leaders d'après l'ordre de la liste (8.5) — Val
   #1 mène #2, #3 et les leaders #4 (#5, #6) et #7 (#8, #9), formation fixe ; Zero #1 (flexible) mène #2, #3, #4 (#5, #6), #7 (#8, #9) ;
   Corsair #1 (flexible) mène #2, #4 (le #3 manque au fichier) et #5 (#6). À FAIRE CONFIRMER par l'utilisateur.
@@ -282,8 +282,7 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
 - mvT (05e) : setting, emer, anyInv (inversé à un moment), jink (facings et pas de transition à HT+).
 - Pas fait à l'époque : zone de danger du head-on (fait depuis, lot 9) ; tir défensif hors D3A2 et G3M2 (fait depuis pour
   les fiches au format clock-lines, lot 21 ; les fiches en prose libre comme D3A2 restent à transcrire à la main).
-  Toujours pas fait : explosions sur les voisins, armes de 30 mm / 37 mm+, roquettes, décalages verticaux des armes
-  défensives en montée / piqué, « acquisition time », fratricide, « If a line ».
+  Le reste (explosions, gros calibres, roquettes, arcs en montée / piqué, fratricide…) : lot 31.
 - Vérifié (15/11/2026, navigateur, JS) : LH de base, table des odds, 4 déflexions, critiques mixtes, tir du F4U sur 6 Val (enrayage,
   critiques de chaque zone, bombe qui explose), tir défensif seul et combiné (3 Val), contrôle de fuite, onglet sans erreur.
 
@@ -330,7 +329,7 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
   par arme (gunnerIdx : « (FG) » dans le nom, sinon les « gunner » dans l'ordre) ; « Two pilots » = pilot + co-pilot, « 3 x gunners ».
   Vérifié (navigateur) : 6 positions autour d'un Nell (FG gauche / droite, TT arrière 6+ à 3+, DG (05)-(07), angles morts LG / RG),
   tir FG + TT, changement de côté sauvegardé ; Val de Jolly Rogers inchangé (ligne 6:00 plus haut seulement).
-- Pas fait : pilote tué d'un avion à co-pilote (encore « abattu »), décalages verticaux des arcs en montée / piqué, carburant Short / Long.
+- Pas fait : pilote tué d'un avion à co-pilote (fait, lot 23), décalages verticaux des arcs (faits, lot 31), carburant Short / Long.
 
 - **Tour 1 joué (12/12/2026)** : `Vicious Bees.json` = fin du mouvement du tour 1 (21 avions bougés, combat du tour 1 pas encore
   résolu, tir annoncé du Hurricane #1 sur le Nell #6), fiches ADC incluses (adcLib : la page n'en contient plus) ; position de
@@ -1250,7 +1249,7 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
 - Pas fait (hors de portée de cette demande) : les fiches en prose libre (format officiel « DEFENSIVE GUN COVERAGE »,
   comme le D3A2) restent à transcrire à la main dans `DEF_ARCS` si un futur bombardier en a une ; une seule exception
   par arme reconnue par le parseur (toutes les fiches vues jusqu'ici n'en ont qu'une) ; les décalages verticaux des
-  arcs en montée / piqué et les autres points déjà listés « Pas fait » du lot 4 / Vicious Bees restent inchangés.
+  arcs en montée / piqué (faits au lot 31) et les autres points déjà listés « Pas fait » du lot 4 / Vicious Bees restent inchangés.
 
 ## Zone de danger du head-on déclenchée par le tir défensif (lot 22 ; src/js/05p-combat.js, 05q-onglet-combat.js,
 13/12/2026)
@@ -1556,6 +1555,26 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
 - Vérifié (port 8825) : 10 000 mouvements d'avions intacts identiques à la version d'avant, 4 000 séries de critiques sur un Nell sans
   erreur, arrêt, drapeau, réglage, Apply, Undo et relecture de sauvegarde par les boutons.
 - Pas fait : moteurs réels à pas fixe non notés sur la fiche (le bouton « Feather » se fie au texte de la fiche) ; taux de montée (non modélisé).
+
+## Combat : calibres, roquettes, explosions, fratricide, arcs défensifs (lot 31 ; 05pz-armes.js nouveau, 05p, 05q, 05h, 05g, 03, 05-panneau, 16/12/2026)
+
+- Demande de l'utilisateur : « On continue avec les points de combat restants ». Cas particuliers dans 05pz ; le tir reste dans 05p.
+- **Calibres** (`calib`, lu dans le nom de l'arme) : 30 à 35 mm = une critique sur deux double ; 37 mm et plus = 2e attaque du même tir
+  (`shotOf` → `S.second`, −5 LH par hit des petites armes), dégâts et critiques × 2 (× 3 dès 50 mm) ; MK 108 / ShKAS : enrayage dès 85 ;
+  rafale de réglage (10.2.1, `opt.sight`). `applyHits` reçoit maintenant les ARMES (plus les notes seules).
+- **Explosions** (11.3, `explode`, `p.boom`) : 1-1 à portée 0, 1-4 à portée 1, amis compris ; armes emportées = équipage tué et −10 % de la
+  force « soft » (`p.bombSoft`, à saisir dans Aircraft ; roquettes calculées). Épave à portée 0 (3.3) : `p.wreck`, contrôle kind « wreck ».
+- **Roquettes** (10.7, table `RKT`) : `p.rkt { t, n }` (onglet Aircraft, gardé), panneau Combat › Rockets, zone de danger, salve commune des
+  avions empilés, `decl.rk` en multijoueur (`attackOf` / `attack`) ; `shots[].rkt` compte comme le tir fixe du tour. Largage et critique
+  d'aile 8 : `storesTxt` (bombes et roquettes).
+- **Tir défensif** : arcs décalés en steep / vertical (`vShift`, plus de 9 = illimité), tourelles jusqu'à HT (`defFireWhy(p, g)`), tourelle de 4 armes +1
+  hit, temps d'acquisition (`crossedArcs`), « If on a line » (`lineBlind`, tirage `state.lineDraw`), ordre par classe, fratricide (`fratList`,
+  `fratRoll`, `fratFire`, avant tout autre tir). Observation 8.1.2 : deux « 6:00 line low » aveugles = un seul l'est.
+- Vérifié (port 8825) : 6 000 tirs au hasard (armes fixes et défensives) identiques à la version d'avant ; chaque règle sur un cas construit ;
+  roquettes et fratricide par les boutons, déclaration et résolution PBEM, sauvegarde relue.
+- Choix de lecture : les mitrailleuses d'une rafale de réglage gardent leur force de tir à leur portée (« they add no firepower » = au-delà).
+- Pas fait : éclatement des WGr.21 (zone de type AAA, la page dit de le jouer à la main), « tail stinger » (TS, aucune fiche du projet),
+  armes fixes rechargeables (soulignées sur la fiche, pas lues), mitrailleur de queue tué → angle mort « Rear ».
 
 ## Partage d'une partie (tools/share.py, 5/12/2026, comme Warbirds Digital)
 

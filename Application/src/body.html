@@ -194,6 +194,7 @@
             <label title="10.1: one column right"><input type="checkbox" id="cbTs"> Tracking shot</label>
             <select id="cbBurst" class="short" title="10.1: half burst = 2 columns left (crack shot 1), 0.5 ammo; long burst = 1 column right, 2 ammo, jam on 85+">
               <option value="normal">Normal burst (1 ammo)</option><option value="half">Half burst (0.5 ammo, −2 col.)</option><option value="long">Long burst (2 ammo, +1 col.)</option></select>
+            <label id="cbSightRow" title="10.2.1: nose machine guns use 2 ammo; if the shot misses, the cannons use only 0.5 (long burst 1). Range 7 at most"><input type="checkbox" id="cbSight"> Sighting burst</label>
             <label id="cbOvrRow" title="Moved on paper: the page cannot check the field of fire FP by FP"><input type="checkbox" id="cbOvr"> checked on paper</label></div>
           <label></label><small class="note" id="cbLbNote"></small>
           <label for="cbTail">Range 0</label><div class="inl"><input type="checkbox" id="cbTail"><small>the shooter tails the target (no collision check, 8.6.2)</small></div>
@@ -207,10 +208,21 @@
         <p class="note" id="cbDecl"></p>
         <pre class="lines pbem" id="cbResult" style="margin-top:8px"></pre>
       </section>
+      <section aria-labelledby="cbrTitle" id="cbRkSec">
+        <h2 id="cbrTitle">Rockets <small>(10.7; at the target chosen above, instead of the fixed guns)</small></h2>
+        <div class="form"><label for="cbRkN">Rockets to fire</label><div class="inl"><input id="cbRkN" type="number" min="1" step="1" class="short"><label id="cbRkMatesRow"><input type="checkbox" id="cbRkMates"> <span id="cbRkMatesTxt"></span></label></div></div>
+        <pre class="lines pbem" id="cbRkPreview" style="margin-top:10px"></pre>
+        <div id="cbRkErrs"></div>
+        <div class="actions"><button type="button" id="cbRkFire">Fire rockets (%)</button><button type="button" id="cbRkDecl" hidden>Declare rocket attack</button><span class="msg" id="cbRkChance"></span></div>
+      </section>
       <section aria-labelledby="cbjTitle" id="cbStoreSec">
         <h2 id="cbjTitle">Stores <small>(12.0; jettisoned in the Combat Phase, after the air-to-air attacks)</small></h2>
         <p class="note" id="cbStore"></p>
         <div class="actions"><button type="button" id="cbJett">Jettison stores</button><button type="button" id="cbJettDecl" hidden>Declare jettison</button></div>
+      </section>
+      <section aria-labelledby="cbfTitle" id="cbFratSec">
+        <h2 id="cbfTitle">Mistaken identity <small>(10.5; before any defensive fire)</small></h2>
+        <div id="cbFrat"></div>
       </section>
       <section aria-labelledby="cbdTitle" id="cbDefSec">
         <h2 id="cbdTitle">Defensive fire <small id="cbdRuleTag">(10.5; resolved before the fixed gun attacks)</small></h2>
@@ -219,7 +231,7 @@
           <label id="cbDGunsLbl">Gunners</label><div class="ammo" id="cbDGuns"></div>
         </div>
         <pre class="lines pbem" id="cbDPreview" style="margin-top:10px"></pre>
-        <div id="cbDErrs"></div>
+        <div id="cbDErrs"></div><p class="note" id="cbLine"></p>
         <div class="actions"><button type="button" id="cbDFire">Defensive fire (%)</button><button type="button" id="cbDDecl" hidden title="Multiplayer: the referee resolves it in the Combat Phase, before the fixed gun attacks">Declare defensive fire</button><span class="msg" id="cbDChance"></span></div>
         <p class="note" id="cbDDeclTxt"></p>
         <pre class="lines pbem" id="cbDResult" style="margin-top:8px"></pre>
@@ -287,6 +299,8 @@
             <select id="sForm" class="short" title="Formation type led by this aircraft (8.5); wingmen and junior leaders take the type of their leader"><option value="">type: as my leader (flexible)</option><option value="flexible">leads a flexible formation</option><option value="fixed">leads a fixed formation</option></select>
             <label title="No radio (8.5.2): flexible wingmen need the fixed 3-3-3 parameters to use the leader's initiative"><input type="checkbox" id="sNoRadio"> no radio</label></div>
           <label>Critical hits</label><div class="inl"><small id="sCrits"></small><button type="button" class="mini" id="sStatus"></button></div>
+          <label for="sBomb">Bombs carried</label><div class="inl"><input id="sBomb" autocomplete="off" placeholder="none"><label title="Total soft attack strength of the bombs (A/C weapons tables): used if they explode with the aircraft (11.3)">soft strength <input id="sBombSoft" type="number" min="0" step="1" class="short"></label></div>
+          <label for="sRkt">Rockets</label><div class="inl"><select id="sRkt" class="short" title="Air-to-air rockets (10.7)"></select><input id="sRktN" type="number" min="0" max="48" step="1" class="short" aria-label="Number of rockets"></div>
           <label for="sNotes">Notes</label><input id="sNotes" autocomplete="off" placeholder="e.g. leader, M-25A engine">
         </div>
         <dl class="attitude">

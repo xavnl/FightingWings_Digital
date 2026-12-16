@@ -5,7 +5,7 @@
   const isFixedShot = s => !s.def && !s.jett;                       // tir aux armes fixes (pas un tir défensif, pas un largage)
   function jettWhy(p) {
     const why = [], mvt = thisMove(p);
-    if (!p.bomb) why.push("no stores carried");
+    if (!storesTxt(p)) why.push("no stores carried");
     if (p.status) why.push("out of play");
     else if (pilotOutNow(p)) why.push("pilot unconscious (5.7)");
     if (isInv(p.bank)) why.push("inverted attitude at the end of the move");
@@ -16,8 +16,8 @@
   }
   function jettison(p) {
     if (jettWhy(p).length) return null;
-    const what = p.bomb, L = [callsign(p) + " jettisons " + what + " (12.0): unaimed, no damage"];
-    p.bomb = ""; if (p.load === "loaded") { p.load = ""; L.push(callsign(p) + " is no longer loaded: normal speeds and power from next turn"); }
+    const what = storesTxt(p), L = [callsign(p) + " jettisons " + what + " (12.0): unaimed, no damage"];
+    p.bomb = ""; if (p.rkt) p.rkt = { t: p.rkt.t, n: 0 }; if (p.load === "loaded") { p.load = ""; L.push(callsign(p) + " is no longer loaded: normal speeds and power from next turn"); }
     p.jettDecl = 0;
     const rec = { turn: state.turn, sh: p.id, tg: "", text: L.join("\n"), jett: true };
     logShot(p, rec);

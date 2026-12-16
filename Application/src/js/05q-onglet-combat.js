@@ -19,7 +19,7 @@
     $("cbGuns").innerHTML = a ? a.guns.filter(g => !isDefGun(g)).map(g => {
       const out = gunOut(p, g), am = ammoLeft(p, g), on = !out && am > 0 && (!o.groups || o.groups.includes(g.id));
       return '<label title="' + esc(g.weapon) + '"><input type="checkbox" data-g="' + g.id + '"' + (on ? " checked" : "") + (out || am <= 0 ? " disabled" : "") + "> " + g.id +
-        " <small>" + esc(g.weapon) + " · ammo " + num(am) + (out ? " · OUT" : "") + " · crit " + g.crit + "</small></label>";
+        " <small>" + esc(g.weapon) + (isBig(g) ? " · separate attack (10.4)" : "") + " · ammo " + num(am) + (out ? " · OUT" : "") + " · crit " + g.crit + "</small></label>";
     }).join("") || '<small class="note">no fixed gun</small>' : "";
     // le mouvement du tireur ce tour-ci (rempli d'après Maneuver, modifiable ; à régler à la main pour un mouvement sur papier)
     const fof = o.fof !== undefined ? o.fof : (mvt ? mvt.fof : ""), rate = o.rate !== undefined ? +o.rate : (mvt ? mvt.rateMax : -1);
@@ -30,6 +30,7 @@
     if (o.burst === undefined && p.pq === "Recruit") o.burst = "long";  // 13.1 : recrue = toujours rafale longue (défaut seulement, un autre choix reste une erreur bloquante)
     const S = shotOf(p, o);
     $("cbBurst").value = o.burst || "normal"; $("cbTs").checked = !!o.ts; $("cbTail").checked = !!o.tail;
+    $("cbSightRow").hidden = !canSight(p); $("cbSight").checked = !!o.sight;
     $("cbLbNote").textContent = S.tg ? (S.paper ? (S.lbOk ? "tracking / long burst allowed (checked on paper)" : "tick « checked on paper » if the move allows a tracking shot or a long burst") :
       "target " + (S.movedBefore ? "moved before you" : "has NOT moved before you") + "; in your horizontal field of fire on " + S.fpIn + " of " + S.fpN + " FPs (2/3 = " + S.fpNeed + "), the last " + S.fpTail + " in a row" +
       (S.lbAmmo ? "" : "; not 2 ammo points in every group (no long burst)")) : "";
@@ -44,13 +45,13 @@
     // tir déclaré (multijoueur) : résolu par l'arbitre à la Combat Phase
     const dc = p.decl && p.decl.turn === state.turn ? p.decl : null, dt = dc && state.planes.find(q => q.id === dc.tgt);
     const allDecl = state.planes.filter(q => q.decl && q.decl.turn === state.turn && !(state.shots || []).some(s => s.turn === state.turn && s.sh === q.id && isFixedShot(s)));
-    $("cbDecl").textContent = (dc ? "Declared: " + callsign(p) + " at " + (dt ? callsign(dt) : "?") + (dc.ts ? ", tracking shot" : "") + (dc.burst && dc.burst !== "normal" ? ", " + dc.burst + " burst" : "") + (dc.groups ? ", guns " + dc.groups.join(" ") : "") + ". " : "") +
+    $("cbDecl").textContent = (dc ? "Declared: " + callsign(p) + " at " + (dt ? callsign(dt) : "?") + (dc.rk ? ", " + dc.rk + " rockets" + (dc.mates ? " per stacked aircraft" : "") : "") + (dc.sight && !dc.rk ? ", sighting burst" : "") + (dc.ts ? ", tracking shot" : "") + (dc.burst && dc.burst !== "normal" ? ", " + dc.burst + " burst" : "") + (dc.groups ? ", guns " + dc.groups.join(" ") : "") + ". " : "") +
       (mpOn() && allDecl.length ? "Declared attacks waiting for the referee: " + allDecl.map(q => callsign(q)).join(", ") + "." : "");
     if (S.col !== undefined && !S.errs.length) {
       const c = hitChance(S.mod, S.col);
-      $("cbChance").textContent = c ? "Chance to hit: " + num(c) + " % (" + ODDS_COLS[S.col] + ", LH mods " + (S.mod > 0 ? "+" : "") + S.mod + ")" : "No chance to hit at these odds.";
+      $("cbChance").textContent = (c ? "Chance to hit: " + num(c) + " % (" + ODDS_COLS[S.col] + ", LH mods " + (S.mod > 0 ? "+" : "") + S.mod + ")" : "No chance to hit at these odds.") + (S.second ? " 37mm or larger guns: " + num(hitChance(S.second.mod, S.second.col)) + " % or more." : "");
     } else $("cbChance").textContent = "";
-    renderDefFire(); renderStores();
+    renderFrat(); renderDefFire(); renderRockets(); renderStores();
     // tirs du tour, contrôles de fin de tour
     const shots = (state.shots || []).filter(s => s.turn === state.turn);
     $("cbShots").textContent = shots.length ? shots.map(s => s.text).join("\n\n") : "No shot this turn.";
@@ -66,6 +67,39 @@
     $("cbState").textContent = "Hits " + hb + (dm ? " (severe above " + dm[0] + ", destroyed above " + dm[1] + ")" : "") + (isSevere(p) ? " — SEVERELY DAMAGED" : "") +
       " · critical hits: " + ((p.crits || []).join(", ") || (p.critW ? "" : "none")) + critWTxt(p) + (ct ? " · crew: " + ct : "") + (p.status ? " · " + p.status.toUpperCase() : "");
   }
+  // ---- roquettes (10.7) : même cible que les armes fixes ----
+  const rkOpt = p => { const o = optOf(p); return { tgt: o.tgt, rk: o.rkN === undefined ? (rktN(p) ? rktN(p) - rktN(p) % RKT[p.rkt.t].mult : 0) : o.rkN, mates: !!o.rkMates }; };
+  function renderRockets() {
+    const p = selected; $("cbRkSec").hidden = !rktN(p); if (!rktN(p)) { $("cbRkFire").dataset.bad = "1"; return; }
+    const o = rkOpt(p), S = rocketOf(p, o), N = rktMates(p);
+    if (document.activeElement !== $("cbRkN")) $("cbRkN").value = o.rk; $("cbRkN").max = rktN(p); $("cbRkN").step = RKT[p.rkt.t].mult; $("cbRkN").min = RKT[p.rkt.t].mult;
+    $("cbRkMatesRow").hidden = !N.length; $("cbRkMates").checked = o.mates; $("cbRkMatesTxt").textContent = "same volley from " + N.map(callsign).join(", ");
+    $("cbRkPreview").textContent = S.chance !== undefined ? rocketText(S) : rktN(p) + " × " + RKT[p.rkt.t].name + " carried";
+    $("cbRkErrs").innerHTML = S.errs.map(e => '<p class="warnline">' + esc(e) + "</p>").join("") + S.warns.map(e => '<p class="note warn">' + esc(e) + "</p>").join("");
+    $("cbRkFire").disabled = !!S.errs.length; $("cbRkFire").dataset.bad = S.errs.length ? "1" : "";
+    $("cbRkChance").textContent = S.errs.length ? "" : "Chance of at least one hit: " + num(S.chance) + " %";
+  }
+  $("cbRkN").addEventListener("input", e => { optOf(selected).rkN = Math.max(0, Math.round(+e.target.value || 0)); refresh(); });
+  $("cbRkMates").addEventListener("change", e => { optOf(selected).rkMates = e.target.checked; refresh(); });
+  $("cbRkFire").addEventListener("click", () => { const p = selected, rec = fireRockets(p, rkOpt(p)); if (!rec) return; delete cbOpt[p.id].rkN; $("cbResult").textContent = rec.text; refresh(); });
+  $("cbRkDecl").addEventListener("click", () => { const p = selected; p.decl = Object.assign(rkOpt(p), { turn: state.turn }); refresh(); });
+  // ---- tir fratricide (10.5) : un contrôle par chasseur ami, puis l'arme choisie par le joueur adverse ----
+  function renderFrat() {
+    const L = fratList(), old = (state.checks || []).filter(c => c.turn === state.turn && /^frat:/.test(c.key)); $("cbFratSec").hidden = !L.length && !old.length;
+    $("cbFrat").innerHTML = L.filter(x => !fratRec(x.f)).map(x => '<p class="note">' + esc(callsign(x.f)) + " seems to threaten " + esc(x.B.map(callsign).join(", ")) + ': <button type="button" class="mini" data-frat="' + x.f.id + '">Roll D10</button></p>').join("") +
+      old.map(c => '<pre class="lines">' + esc(c.text) + "</pre>").join("") +
+      L.filter(x => (fratRec(x.f) || {}).frat).map(x => { const G = fratGuns(x.f); return '<p class="note">At ' + esc(callsign(x.f)) + ", gun chosen by the enemy player: " + (G.length ? G.map(y => { const r = fratRival(x.f, y.p, y.g);
+        return '<button type="button" class="mini" data-fg="' + x.f.id + ":" + y.p.id + ":" + y.g.id + '"' + (r ? ' title="' + esc(callsign(r)) + ' is closer in its arc: an odd D10 cancels"' : "") + ">" + esc(callsign(y.p)) + " " + y.g.id + (r ? " (odd D10 cancels)" : "") + "</button>"; }).join(" ") : "no gun can fire at it") +
+        ' <button type="button" class="mini" data-fgno="' + x.f.id + '">No shot</button></p>'; }).join("");
+  }
+  $("cbFrat").addEventListener("click", e => {
+    const d = e.target.dataset || {}; if (e.target.disabled) return;
+    if (d.frat) fratRoll(planeById(d.frat));
+    else if (d.fgno) { const c = fratRec(planeById(d.fgno)); if (c) { c.frat = false; c.text += "\nNo fratricide shot"; } }
+    else if (d.fg) { const [f, b, k] = d.fg.split(":").map((x, i) => i < 2 ? planeById(x) : x), g = adcOf(b).guns.find(x => x.id === k), rec = fratFire(f, b, g, fratRival(f, b, g)); if (rec) $("cbResult").textContent = rec.text; }
+    else return;
+    refresh();
+  });
   // ---- tir défensif : armes défensives de l'avion sélectionné et des avions de sa formation (FW, 10.5) ----
   function defGunners(p) {
     const root = q => chainUp(q).slice(-1)[0], mates = alive().filter(q => q.side === p.side && root(q) === root(p));
@@ -82,7 +116,7 @@
     const key = x => x.p.id + ":" + x.g.id;
     if (!o.sel) o.sel = {};
     $("cbDGuns").innerHTML = G.map(x => {
-      const d = tg ? defGunOn(x.p, x.g, tg) : { ok: false, why: [] }, w = defFireWhy(x.p), ok = d.ok && !w.length;
+      const d = tg ? defGunOn(x.p, x.g, tg) : { ok: false, why: [] }, w = defFireWhy(x.p, x.g), ok = d.ok && !w.length;
       if (o.sel[key(x)] === undefined) o.sel[key(x)] = x.p === p;
       // arme à main (G3M FG) : côté de tir, et changement de côté (3 tours sans tirer)
       const A = defArcOf(x.p, x.g), hs = A && A.sides && hhSideOf(x.p, x.g), sideN = s => s === "L" ? "left" : "right";
@@ -92,7 +126,9 @@
         (ok && d.side && !hs ? " (" + sideN(d.side) + " side)" : "") +
         " <small>ammo " + num(ammoLeft(x.p, x.g)) + (ok ? " · range " + d.range + ", AF " + num(d.af) + " × " + defMultTxt(d.mult) : " · " + esc(w.concat(d.why).join("; "))) + "</small></label>" + sw;
     }).join("");
-    const chosen = G.filter(x => o.sel[key(x)] && tg && defGunOn(x.p, x.g, tg).ok && !defFireWhy(x.p).length);
+    const chosen = G.filter(x => o.sel[key(x)] && tg && defGunOn(x.p, x.g, tg).ok && !defFireWhy(x.p, x.g).length);
+    const tie = tg && G.some(x => lineEx(x.p, relBearing(x.p, tg))) ? lineBlind(tg).tie : null;
+    $("cbLine").innerHTML = tie ? "On the same blind clock line of " + esc(tie.map(callsign).join(", ")) + ", at equal range: only one is blind (10.5) <button type=\"button\" class=\"mini\" id=\"cbLineDraw\">Draw which one</button>" : "";
     const S = defOf(tg, chosen);
     $("cbDPreview").textContent = S.parts && S.parts.length ? defText(S) : "";
     $("cbDErrs").innerHTML = (chosen.length ? S.errs : []).map(e => '<p class="warnline">' + esc(e) + "</p>").join("") + (chosen.length ? S.warns : []).map(e => '<p class="note warn">' + esc(e) + "</p>").join("");
@@ -105,8 +141,8 @@
   // ---- emports : largage (immédiat hors multijoueur ; déclaré en multijoueur, fait par l'arbitre à la Combat Phase) ----
   function renderStores() {
     const p = selected, done = (state.shots || []).find(s => s.turn === state.turn && s.sh === p.id && s.jett), w = jettWhy(p);
-    $("cbStoreSec").hidden = !p.bomb && !done;
-    $("cbStore").textContent = done ? done.text : callsign(p) + " carries " + p.bomb + (p.load ? " (" + p.load + ")" : "") + (w.length ? " — no jettison now: " + w.join("; ") : "") +
+    $("cbStoreSec").hidden = !storesTxt(p) && !done;
+    $("cbStore").textContent = done ? done.text : callsign(p) + " carries " + storesTxt(p) + (p.load ? " (" + p.load + ")" : "") + (w.length ? " — no jettison now: " + w.join("; ") : "") +
       (p.jettDecl === state.turn ? " — jettison declared for this Combat Phase" : "");
     $("cbJett").disabled = !!w.length;
     $("cbJettDecl").textContent = p.jettDecl === state.turn ? "Cancel jettison" : "Declare jettison";
@@ -119,6 +155,7 @@
     else { p.defDecl = { turn: state.turn, tgt: o.tgt, sel: Object.assign({}, o.sel) }; }
     refresh();
   });
+  $("cbLine").addEventListener("click", e => { const tg = e.target.id === "cbLineDraw" && planeById((dfOpt[selected.id] || {}).tgt); if (tg) { drawLine(tg); refresh(); } });
   $("cbDTgt").addEventListener("change", e => { (dfOpt[selected.id] = dfOpt[selected.id] || {}).tgt = e.target.value; refresh(); });
   $("cbDGuns").addEventListener("click", e => {
     const k = e.target.dataset && e.target.dataset.sw; if (!k) return;
@@ -133,7 +170,7 @@
   });
   $("cbDFire").addEventListener("click", () => {
     const p = selected, o = dfOpt[p.id] || {}, tg = state.planes.find(q => q.id === o.tgt); if (!tg) return;
-    const G = defGunners(p).filter(x => (o.sel || {})[x.p.id + ":" + x.g.id] && defGunOn(x.p, x.g, tg).ok && !defFireWhy(x.p).length);
+    const G = defGunners(p).filter(x => (o.sel || {})[x.p.id + ":" + x.g.id] && defGunOn(x.p, x.g, tg).ok && !defFireWhy(x.p, x.g).length);
     const rec = defFire(tg, G);
     if (!rec) return;
     $("cbDResult").textContent = rec.text; refresh();
@@ -147,7 +184,7 @@
   [["cbFof", "fof", v => v], ["cbRate", "rate", v => +v], ["cbSlip", "slip", v => v], ["cbCrack", "crack", v => +v], ["cbArea", "area", v => v], ["cbBurst", "burst", v => v]]
     .forEach(([id, k, f]) => $(id).addEventListener("change", e => { optOf(selected)[k] = f(e.target.value); refresh(); }));
   $("cbSnaps").addEventListener("input", e => { optOf(selected).snaps = Math.max(0, Math.round(+e.target.value || 0)); refresh(); });
-  [["cbTs", "ts"], ["cbTail", "tail"], ["cbOvr", "ovr"]].forEach(([id, k]) => $(id).addEventListener("change", e => { optOf(selected)[k] = e.target.checked; refresh(); }));
+  [["cbTs", "ts"], ["cbSight", "sight"], ["cbTail", "tail"], ["cbOvr", "ovr"]].forEach(([id, k]) => $(id).addEventListener("change", e => { optOf(selected)[k] = e.target.checked; refresh(); }));
   $("cbFire").addEventListener("click", () => {
     const p = selected, rec = fire(p, optOf(p)); if (!rec) return;
     delete cbOpt[p.id].burst; delete cbOpt[p.id].ts;

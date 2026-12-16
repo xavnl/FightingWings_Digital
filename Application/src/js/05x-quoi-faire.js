@@ -40,7 +40,8 @@
         I.push({ t: "« <b>Next</b> » in the phase bar: Combat Phase.", go: "ph:next", done: false });
       }
     } else {
-      I.push({ t: "Combat tab: for each aircraft that can, defensive fire first, then the fixed gun attacks, then the jettisons.", go: "tab:cb", done: null });
+      if (fratList().length) I.push({ t: "Combat tab › <b>Mistaken identity</b> (10.5): roll it before any defensive fire.", go: "tab:cb", done: fratList().every(x => fratRec(x.f)) });
+    I.push({ t: "Combat tab: for each aircraft that can, defensive fire first, then the fixed gun attacks, then the jettisons.", go: "tab:cb", done: null });
       I.push(wtdChecks(), { t: "« <b>Next game turn</b> » in the phase bar.", go: "ph:next", done: false });
     }
     return R;
@@ -95,6 +96,7 @@
       if (ref) {
         const nd = declaredAttacks().length + declaredDef().length + declaredJett().length;
         I.push({ t: "Optional: « <b>Request combat orders</b> » if the players may change their attacks after seeing the final positions.", go: "mp:cpo", done: null });
+        if (fratList().length) I.push({ t: "Combat tab › <b>Mistaken identity</b> (10.5): roll it before resolving the attacks.", go: "tab:cb", done: fratList().every(x => fratRec(x.f)) });
         I.push({ t: "« <b>Resolve declared attacks</b> »" + (nd ? " (" + nd + " to resolve)." : ": no declared attack left."), go: "mp:cbres", done: !nd });
         I.push(wtdChecks(), { t: "« <b>Next game turn</b> »: it also downloads the game file for the players.", go: "mp:next", done: false });
         R.act = true;
