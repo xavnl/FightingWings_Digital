@@ -1051,6 +1051,7 @@
         };
         // 5.2 : roulis entre LB et IL (ou RB et IR) : ces FPs peuvent AUSSI déclencher un nouveau virage dans le sens du
         //  bank (pas seulement continuer un virage déjà en cours) ; rythme choisi sur la ligne elle-même (L.rate)
+        if (turn && !turn.prog && !turn.paid && !turn.carried && sameSideRoll && !snap && L.rate && L.rate !== turn.rate) turn = null;   // virage fini : le suivant prend son propre rythme
         if (!turn && sameSideRoll && !snap && L.rate) {
           if (pureV) lerr("pure vertical flight: no turning, only vertical rolls (5.3)");
           else if (ng) lerr("positive-G turns are not allowed with an NG transition (6.5)");
@@ -1121,22 +1122,22 @@
           //  « Turn » à part pour porter le facing (le roulis a déjà pris tous les FPs disponibles) — exécuté ici à la place,
           //  dès que le virage est terminé (L.tfac, posé par la fusion du texte collé, 05t-check-move.js, ou choisi dans l'onglet
           //  Maneuver)
-          const tfac = Math.max(0, Math.round(+L.tfac || 0));
+          const td = turn.dir, tfac = Math.max(0, Math.round(+L.tfac || 0));   // td : sens du virage, pas la lettre du roulis (IL → LB se roule à droite, en virage à gauche)
           if (tfac && E && req !== null && turn.prog >= req) {
             const maxFac = E.deg ? E.deg / 30 : 1, dr2 = decelRate(turn.rate, s), dd2 = (turnDecel(p, dr2) + lowX(turn.rate)) * k2, key2 = turn.rate.toLowerCase();
             if (tfac > maxFac) lerr(E.deg ? "at most " + E.deg + "° per FP at this rate and speed (5.2)" : "one 30° facing per " + req + " FP" + (req > 1 ? "s" : "") + ": put the next one on another line (5.2)");
             else {
               for (let k = 1; k < tfac; k++) turnTot.pos += chargeTurn(dd2, key2, turn.rate + " turn, extra 30°" + lowTxt(turn.rate) + " (4.2)");
               if (isInv(bank)) invPosFac += tfac;
-              face(tfac, dir);
+              face(tfac, td);
               R.gUse.push({ rate: turn.rate, ng: false, n: tfac });
               if (turn.rate === "ET") R.etFac += tfac;
-              txt += (txt ? ", " : "") + (tiffUsedThisLine ? "TIFF " : "") + chartPfx + turn.rate + dir + " " + req + "/" + req + " " + dir + (30 * tfac) + " to " + HEADINGS[head] + (tiffUsedThisLine ? " (6.6)" : "");
-              turn = { rate: turn.rate, dir, ng: false, prog: 0, paid: false, second: E.req && E.req.length > 1 };
+              txt += (txt ? ", " : "") + (tiffUsedThisLine ? "TIFF " : "") + chartPfx + turn.rate + td + " " + req + "/" + req + " " + td + (30 * tfac) + " to " + HEADINGS[head] + (tiffUsedThisLine ? " (6.6)" : "");
+              turn = { rate: turn.rate, dir: td, ng: false, prog: 0, paid: false, second: E.req && E.req.length > 1 };
               maneuvers++;
             }
           } else {
-            txt += (txt ? ", " : "") + chartPfx + turn.rate + dir + " turn " + Math.min(turn.prog, Math.max(req || 0, turn.prog)) + "/" + (req === null ? "?" : req) +
+            txt += (txt ? ", " : "") + chartPfx + turn.rate + td + " turn " + Math.min(turn.prog, Math.max(req || 0, turn.prog)) + "/" + (req === null ? "?" : req) +
               (tfac ? " — turn in progress, facing after " + (req === null ? "?" : req) + " FP" + (req > 1 ? "s" : "") + " (carried if the move ends, 5.2)" : "");
           }
         }
@@ -1478,6 +1479,8 @@
     const fpTxt = R.hTot + "H/" + R.vTot + "V";
     L.push("Power=" + R.powerTxt + ", " + (R.transTxt || "") + ", " + fpTxt);
     L.push("MC=" + signedAlt(R.mc || 0) + ", VC=" + signedAlt(R.vChange) + ", OC=" + signedAlt(R.oc) + ", Total=" + signedAlt((R.endAlt !== undefined ? R.endAlt : p.alt) - p.alt));
+    const mv = R.mvUsed || planOf(p), cfg = [(mv.gear || "") !== (p.gear || "") && !R.ground ? "gear " + (mv.gear === "down" ? "down" : "up") : "", (mv.flaps || "") !== (p.flaps || "") ? "flaps " + ({ mvr: "maneuver", land: "landing" }[mv.flaps] || "up") : ""].filter(Boolean);
+    if (cfg.length) L.push("Configuration: " + cfg.join(", "));      // relu dans un texte collé (05t)
     L.push("");
     R.lines.forEach(x => L.push(x.note));
     if (R.endTxt) L.push(R.endTxt + " (" + pName(R.endPos) + ")");

@@ -346,7 +346,7 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
   « Zero #1 » = A6M2 #1 (surnom de la fiche), « [left] » = côté de l'arme à main ; un joueur inconnu (« (Pat) ») ne remplace pas owner.
 - Plusieurs avions dans le texte → `readReport` / `showReport` / `applyReport` : la DERNIÈRE position écrite d'un avion fait foi (le
   récapitulatif corrige les fautes de frappe), le moteur rejoue le mouvement pour le trajet et `mvT` ; un écart est montré, jamais
-  bloquant ; un avion déjà bougé est seulement corrigé ; refusé si le numéro de tour diffère. Pas de jets d'overstress / GLOC.
+  bloquant ; un avion déjà bougé est seulement corrigé ; refusé si le numéro de tour diffère. Jets d'overstress / GLOC : lot 40.
 - Vérifié avec le fichier du tour 1 : 19 avions sur 21 identiques au moteur. Pas fait : un roulis LB ↔ IL joué EN MÊME TEMPS
   qu'un nouveau virage (5.2, Zero #6) se lit maintenant dans le tableau de l'onglet Maneuver (lot 11), mais PAS encore ici si le
   joueur l'écrit comme deux codes à la suite dans son texte collé (« RR 2/2 to IR TTR 1/2 ») : `cmActions` les lit comme deux
@@ -739,12 +739,7 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
      slip/skid dans `parseCarry` (05d-manoeuvre.js) — l'une pour les rythmes de virage (EZ/TT/HT/BT/ET), l'autre pour le
      roulis générique (« R » + côté collés, avec ou sans espace avant les chiffres : « RR 1/2 » et « RL1/2 » tous les deux).
 - **Repéré, PAS corrigé (lacunes restantes, laissées de côté par prudence plutôt que de deviner une règle mal comprise)** :
-  - Notation « TIF » / « TIFF R30 to W » avec des VFPs non nuls devant (« 1V TIFF R30 to W », tours 19 et 20) : le code ne
-    reconnaît que « TIF » à 0 FP (règle 6.6) ; le glossaire PBEM confirme « TIF = Free Turn due to Transition » mais la forme
-    avec VFPs semble relever d'une règle différente (6.1.4, « Vertical FP Exception », peut-être déjà automatique via
-    `p.lastV`) — pas assez sûr de la bonne lecture pour l'implémenter sans risque d'erreur.
-  - Un renversement suivi d'un roulis SANS chiffres sur la même ligne (« RV to SE RL to RB », tour 19 #02) : `cmActions`
-    exige toujours un ratio « n/m » pour un roulis ; non géré (cas rare, pas rencontré ailleurs dans ce journal).
+  - « 1V TIFF R30 to W » et « RV to SE RL to RB » : lus depuis le lot 40.
   - Écart numérique constaté sur un tour (Turn 12 #02) entre la fin calculée et la fin écrite par le joueur, entièrement
     expliqué par une valeur de « vitesse maxi atteignable » probablement fausse dans la fiche Hawk 75A-3 extraite à la
     va-vite pour ce test (pas une erreur de moteur ni de parseur) — à revérifier si cet avion est extrait pour de bon un jour.
@@ -769,8 +764,7 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
   > 0 les derniers de la ligne, < 0 les premiers, 0 = tous) ; `simulate()` la joue en deux parties (`parts`) et réunit le texte.
   Onglet Maneuver : menus « facing » (L.tfac) et « roll: last FP… » (L.rn) sur ces lignes. Vérifié : même trajet qu'en deux lignes,
   aller-retour par le Log, changement à la main dans le tableau.
-- Pas fait : roulis plus long que le virage écrit sur la même ligne (encore deux lignes du tableau) ; roulis cumulé sur des lignes
-  précédentes qui ne le mentionnent pas (voir lot 11).
+- Pas fait : roulis plus long que le virage écrit sur la même ligne (encore deux lignes du tableau).
 
 ## Notes entre crochets comptées : munitions, impacts, charge (lot 14 ; src/js/03-partie.js, 05t, 05e, 05-panneau, 12/12/2026)
 
@@ -1521,8 +1515,7 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
 - Vérifié (port 8825, fiches TestFW) : 21 168 vols au hasard sans erreur ; 60 000 mouvements comparés à la version d'avant (seuls becs et
   Gifted diffèrent) ; chaque critique, GLOC par les boutons, Undo, oxygène, sauvegarde relue.
 - Pas fait (moteurs et vrille volontaire : faits aux lots 29 et 30) :
-  décès ultérieur des blessures ; armes de nez d'un monomoteur supposées synchronisées ; un tour entier collé ne lance
-  pas les jets de GLOC.
+  décès ultérieur des blessures ; armes de nez d'un monomoteur supposées synchronisées (tour entier collé : lot 40).
 
 ## Turn stall et derniers points de vol (lot 29 ; 05d, 05e, 05g, 05h, 05p, 05t, 03, 16/12/2026)
 
@@ -1543,7 +1536,7 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
 ## MC continu et moteurs un par un (lot 30 ; 05d, 05e, 05p, 05h, 03, 05-panneau, 16/12/2026)
 
 - **MC continu (6.1.3)** : `mv.mcc` (0 = tout au départ, 1 ou 2 incréments par FP) ; VFPs opposés refusés tant que le MC n'est pas fini.
-  Même altitude finale, seul le trajet change. Pas lu dans un mouvement collé.
+  Même altitude finale, seul le trajet change. Lu dans un mouvement collé depuis le lot 40.
 - **Un état par moteur** : `engState(p)` (05d), calculé depuis `p.crits` (« Power loss (E2) », numéro seulement sur un multimoteur ;
   critique sans numéro = ancienne partie ou monomoteur : premier moteur possible), `p.eng[i]` { so, off, ft, fe, fo, hits } (arrêt, hélice
   en drapeau, fin du feu ; pas annulé par Undo, dés jetés) et `mv.eng` / `p.eth` (réglage à part cruise / idle, gardé). `count()` ignore
@@ -1708,7 +1701,23 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
 - **Planeurs (17.6)** : `isGlider`, d'après le texte de la fiche ; aucune fiche du dossier, vérifié sur une fiche de test. Remorquage pas fait.
 - **Onglet Scenario** : tirage des pilotes (13.2, `genCrew`), dispersion (14.7, `scatter` : donne le nombre, les décalages se font à la main). **Game › Wounded crew** (11.3, `p.live`).
 - Vérifié (port 8825) : 3 000 mouvements et 1 433 tirs identiques à la version d'avant ; 567 atterrissages au hasard, décollage, roulage, 74 tirs frontaux suivis, 4 000 pilotes tirés, Undo, sauvegarde relue.
-- Pas fait : porte-avions, mouvements secrets (16.2), vol simplifié (16.5), attaque au sol, campagne, soleil et traînées ; un poser écrit dans un mouvement collé n'est pas lu.
+- Pas fait : porte-avions, mouvements secrets (16.2), vol simplifié (16.5), attaque au sol, campagne, soleil et traînées (poser collé : lot 40).
+
+## Mouvements collés : atterrissage, jets d'un tour entier, écritures abrégées (lot 40 ; 05t, 05d, 05e, body, manuels, 16/12/2026)
+
+- Demande de l'utilisateur : corriger les trois points « à améliorer dans la page » (mouvements collés).
+- **Lu en plus** : poser (« Touch-down at 2244, grass », « lands at … », sur sa ligne, en fin de ligne de manœuvre ou après la position finale ; `cmLandFrom`, `cmLand` retrouve le FP sur le trajet) ;
+  MC étalé (`mcc`) ; train et volets (`cmConfig` ; le Log de la page écrit maintenant « Configuration: gear down ») ; roulage, décollage, mise en route (`cmGa`).
+- **Jets d'un tour entier** : `moveChecks` (05e, commun à Apply et au texte collé) ; case « roll here » par avion (`P.due` : overstress, black-out, panne d'huile, poser), cochée d'office ; un jet déjà
+  écrit dans le texte n'est pas refait (`rc.diced`), ses dégâts restent à saisir. PIÈGE : l'annonce « check … at « Apply » » du Log n'est pas un jet. Nuages et vol de nuit à basse altitude : pas jetés.
+- **Écritures abrégées** (`cmTerse`) : « BT R1/2 », « HTs », « stBT », « RL to IR » ou « TT L30 to N » sans compte (toute la ligne), « SkR », « RV to E LB », « 1V TIFF R30 to W » (le FP, puis le facing gratuit).
+  Roulis écrit seulement où il finit (`cmBackRoll`) : ses premiers FPs sont repris aux virages ou au vol droit d'avant, seulement si tout retombe juste ; une note le dit.
+- « Mil. (0) » : militaire au maximum (et non croisière) si c'est la puissance maxi du tour.
+- **Moteur corrigé (05d)** : virage fini pendant un roulis qui ressort de l'inversé (IL → LB, IR → RB) : le facing partait du mauvais côté (lettre du roulis au lieu du sens du virage) ; un roulis avec un
+  rythme après un virage fini gardait l'ancien rythme.
+- Vérifié (port 8825) : 86 mouvements réels des journaux de l'utilisateur (31 mieux lus, aucun moins bien ; 2 lignes Tiger Wings restent incomprises) ; 2 324 mouvements au hasard écrits par le Log et relus
+  (2 écarts, roulis défaits) ; 1 433 tirs identiques, 3 000 mouvements identiques sauf le cas corrigé ; poser, Undo, décollage, jets lancés, décochés ou déjà écrits.
+- Pas fait : un roulis défait (« undo RR 1 FP ») écrit seul sur sa ligne est lu comme du vol droit.
 
 ## Partage d'une partie (tools/share.py, 5/12/2026, comme Warbirds Digital)
 

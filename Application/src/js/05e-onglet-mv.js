@@ -307,12 +307,11 @@
 
   // ---- fin du tour de l'avion : position, vitesse, reports ; contrôles d'overstress et de black / red out ; Log et trace ; Undo ----
   const UNDO_KEYS = ["c", "r", "hex2", "head", "alt", "speed", "half", "acc", "pitch", "bank", "mcarry", "mv", "logs", "trail", "moved", "status", "crits", "mvT", "lastV", "fixOut", "form", "flaps", "gear", "brakes", "eth", "glocC", "downT", "downWhy", "bst", "brk", "ram", "rk", "bayS", "bayT", "cable", "gnd"];
-  function applyMove() {
-    const p = selected, R = simulate(p), mv = R.mvUsed || planOf(p); if (R.errs.length || p.moved === state.turn || p.status) return;
-    p.undo = JSON.stringify(UNDO_KEYS.reduce((o, k) => (o[k] = p[k] === undefined ? null : p[k], o), {}));
-    let text = logText(p, R), carry = R.carry; const bm = beforeMove(p), undo0 = JSON.parse(p.undo), cs0 = parseCarry(p.mcarry);
+  //  jets d'overstress et de black / red out du mouvement R (aussi pour un tour entier collé, 05t) ; on : les jets à faire
+  function moveChecks(p, R, carry, on) {
+    let text = "";
     // overstress (5.6) : % ≥ 95 → D10 (−2 par longeron, +2 par queue déjà touchés) ≤ 7 longeron, ≥ 8 structure de queue
-    if (R.osN && !R.destroyed) {
+    if (R.osN && !R.destroyed && on.os) {
       const M = [], add = (v, t) => { if (v) M.push({ v, t }); };
       add(5 * Math.max(0, R.osN - 1), "facings and steps at overstress rates beyond the first");
       add(10 * (sparHits(p) + tailHits(p)), "wing spar / tail structure hits");
@@ -330,7 +329,7 @@
     // black out / red out (5.7) : % ≥ 95 par membre d'équipage encore valide ; 1 + D5 tours (red out : 2 tours). Pilotes : report
     //  « GLOCn » (vol au hasard) seulement si AUCUN pilote ne reste conscient ; chacun : p.glocC (dernier tour de combat sans lui)
     const prevT = p.mvT && p.mvT.turn === state.turn - 1 ? p.mvT : null, glocRun = R.glocN ? ((prevT && prevT.glocRun) || 0) + 1 : 0;
-    if (R.glocN && !R.destroyed) {
+    if (R.glocN && !R.destroyed && on.gloc) {
       const C = crewSt(p), N = crewNames(p), M = [], add = (v, t) => { if (v) M.push({ v, t }); }, outN = {}, parts = [];
       if (!R.redOut && /\bG-?\s?suit/i.test((adcOf(p) || {}).notes || "")) add(-10, "G-suit");
       add(2 * Math.max(0, R.glocN - 1), "facings and steps at GLOC rates beyond the first");
@@ -345,6 +344,13 @@
       text += "\n" + (R.redOut ? "Red-out" : "Black-out") + " check" + modsTxt2(M) + ": " + parts.join("; ");
       carry = knockOut(p, outN, carry);
     }
+    return { text, carry, glocRun };
+  }
+  function applyMove() {
+    const p = selected, R = simulate(p), mv = R.mvUsed || planOf(p); if (R.errs.length || p.moved === state.turn || p.status) return;
+    p.undo = JSON.stringify(UNDO_KEYS.reduce((o, k) => (o[k] = p[k] === undefined ? null : p[k], o), {}));
+    let text = logText(p, R), carry = R.carry; const bm = beforeMove(p), undo0 = JSON.parse(p.undo), cs0 = parseCarry(p.mcarry);
+    const ck = moveChecks(p, R, carry, { os: true, gloc: true }), glocRun = ck.glocRun; text += ck.text; carry = ck.carry;
     if (R.fixViol) { p.fixOut = state.turn + 1; if (wingmenOf(p).length) p.form = "flexible"; text += "\nFixed formation limits exceeded (" + R.fixViol.join(", ") + "): out of formation (8.5.1)"; }
     if (R.oilStarve) { p.crits = (p.crits || []).concat("Power loss"); text += "\nOil starvation: one step power loss critical hit (3.6)"; }
     if (R.flapsOverspeed) { p.crits = (p.crits || []).concat("Flaps jammed"); text += "\nOverspeed: flaps damaged, jam in place, no more benefit (16.3.1)"; }
