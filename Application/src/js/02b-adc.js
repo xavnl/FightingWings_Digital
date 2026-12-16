@@ -22,7 +22,7 @@
     if (!a) return null;
     if (a.counter && CTR_BY_ID[a.counter]) return a.counter;      // pion choisi dans la fiche (adc_manual)
     const n = normName(shortName(a)); let best = null;
-    COUNTERS.forEach(k => { const m = normName(k.name); if (m && n.startsWith(m) && (!best || m.length > normName(best.name).length)) best = k; });
+    COUNTERS.forEach(k => { const m = normName(k.name); if (m && n.startsWith(m) && !(/\d$/.test(m) && /^\d/.test(n.slice(m.length))) && (!best || m.length > normName(best.name).length)) best = k; });
     return best ? best.imgs[0] : null;
   }
   function counterOptions(sel) {

@@ -1641,7 +1641,11 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
 - Corrigé : +30 au décrochage dans les nuages ; « Emergency » sans valeur d'urgence comptait 0 au lieu de la puissance militaire annoncée.
 - Vérifié (port 8825) : de jour, 4 094 tirs identiques et seuls les mouvements du cas ci-dessus diffèrent ; chaque règle sur un cas construit ;
   menu, Apply, Undo, sauvegarde relue. Armes obliques et ailes en flèche : fiches de test seulement (aucune fiche du projet n'en a).
-- `Application\adc_manual` (fiches recopiées à la main) est ABSENT du disque (constaté le 16/12/2026, cause inconnue).
+- `Application\adc_manual` avait disparu du disque (constaté le 16/12/2026, cause inconnue) : les 3 fiches recopiées le même jour (`hurricane-mk-ia-trop`,
+  `gladiator-mk-ii`, `mc-200-saetta`, avec `rc`), chiffres relus sur les images. Même jour : `build/data/counters.js` était revenu au 15/11/2026
+  (179 pions au lieu de 328) et les extensions Vassal manquaient. RÉPARÉ : `MC200Glad.vmdx` recopié ; `airpower40.vdmx` est PERDU, ses noms
+  (imprimés sur les pions) sont dans `KNOWN` et ses deux Hawk français dans `KEEP` (extract_vassal.py) : ne jamais vider `build/counters/`
+  (copie suivie par Git dans `build/dist/counters/`). `counterFor` : un nom fini par un chiffre ne vaut plus pour un numéro plus long (P-40 / P-400).
 - Pas fait : fusées, projecteurs, radar et infrarouge de nuit (case « Illuminated » seulement) ; limite de 10 minutes du F-4/Z ; Me 163 ; variantes
   d'armement entre parenthèses (30 mm « (N3) » du G-6/U4).
 

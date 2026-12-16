@@ -211,7 +211,7 @@ def counter_for(name, counters):
     best = None
     for k in counters:
         m = norm_name(k["name"])
-        if m and n.startswith(m) and (best is None or len(m) > len(norm_name(best["name"]))):
+        if m and n.startswith(m) and not (m[-1].isdigit() and n[len(m):][:1].isdigit()) and (best is None or len(m) > len(norm_name(best["name"]))):
             best = k
     return best["imgs"][0] if best else None
 
