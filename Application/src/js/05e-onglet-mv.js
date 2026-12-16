@@ -107,6 +107,7 @@
     const pm = R.pmax === null || R.pmax === undefined ? 0 : R.pmax, third = R.cruiseMax || 0;
     const pw = [opt("max", "Military, max (" + num(pm) + ")", mv.power)];
     if (R.pemer !== null && R.pemer !== undefined) pw.push(opt("emer", "Emergency (" + num(R.pemer) + ")", mv.power));
+    if (R.boostInfo) pw.push(opt("boost", "Emergency with " + R.boostInfo.kind + (R.boostInfo.ok ? " (" + num(R.boostInfo.v) + ")" : ": " + R.boostInfo.why), mv.power, !R.boostInfo.ok && mv.power !== "boost"));
     for (let v = pm - 0.5; v > third + 1e-9; v -= 0.5) pw.push(opt(String(v), "Military " + num(v), mv.power));
     for (let v = third; v >= 0; v -= 0.5) pw.push(opt(String(v), "Cruise " + num(v), mv.power));
     pw.push(opt("idle", "Idle (speed −0.5)", mv.power));
@@ -301,7 +302,7 @@
   });
 
   // ---- fin du tour de l'avion : position, vitesse, reports ; contrôles d'overstress et de black / red out ; Log et trace ; Undo ----
-  const UNDO_KEYS = ["c", "r", "hex2", "head", "alt", "speed", "half", "acc", "pitch", "bank", "mcarry", "mv", "logs", "trail", "moved", "status", "crits", "mvT", "lastV", "fixOut", "form", "flaps", "gear", "brakes", "eth", "glocC", "downT", "downWhy"];
+  const UNDO_KEYS = ["c", "r", "hex2", "head", "alt", "speed", "half", "acc", "pitch", "bank", "mcarry", "mv", "logs", "trail", "moved", "status", "crits", "mvT", "lastV", "fixOut", "form", "flaps", "gear", "brakes", "eth", "glocC", "downT", "downWhy", "bst"];
   function applyMove() {
     const p = selected, R = simulate(p), mv = R.mvUsed || planOf(p); if (R.errs.length || p.moved === state.turn || p.status) return;
     p.undo = JSON.stringify(UNDO_KEYS.reduce((o, k) => (o[k] = p[k] === undefined ? null : p[k], o), {}));
@@ -349,6 +350,7 @@
       const d = dieRoll(10, "moving a damaged landing gear (16.3.1)", p); text += "\nDamaged landing gear: D10 " + d + (d <= 3 ? " ≤ 3: does not move, jammed" : ": moves") + " (16.3.1)";
       if (d <= 3) { gear = p.gear || ""; p.crits = (p.crits || []).concat("Landing gear jammed"); }
     } else if (gearJammed(p)) gear = p.gear || "";
+    const low = nightLow(p, R); if (low) text += "\n" + low;
     const cl = cloudCheck(p, R, cs0); if (cl) { text += "\n" + cl.text; if (cl.on) carry = (carry ? carry + " " : "") + "DISO"; }
     if (R.gearOverspeed) { p.crits = (p.crits || []).concat("Landing gear damaged"); text += "\nOverspeed: landing gear damaged (landing incident, 16.3.1)"; }
     p.logs = (p.logs || []).filter(x => x.turn !== state.turn).concat({ turn: state.turn, text });
@@ -366,6 +368,7 @@
       jink: (R.gUse || []).filter(u => RATES.indexOf(u.rate) >= 2).reduce((t, u) => t + u.n, 0),
       ooc: !!(R.stall || R.spin || R.comp), ts: R.tsLeft || 0, rnd: !!R.random, pts: R.track.filter(q => q.fp).map(q => ({ c: q.c, r: q.r, hex2: q.hex2, alt: q.alt, head: q.head, trn: q.trn || "" })),
       before: state.planes.filter(q => q !== p && q.moved === state.turn).map(q => q.id) };
+    const bt = boostEnd(p, R); if (bt) p.logs[p.logs.length - 1].text += "\n" + bt;      // après p.mvT : la puissance d'urgence compte pour le critique de moteur
     const O = orderOf(), next = O && O.list.find(q => q.moved !== state.turn && !q.status);
     if (next) select(next); else { refresh(); centerOn(p); }
   }

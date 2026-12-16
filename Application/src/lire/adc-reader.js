@@ -110,25 +110,33 @@
   const D = "–—\\-";   // – — -
   const DASH = new RegExp("^[" + D + "]{1,}$");
   const NUM = "\\d[\\d,]*(?:\\.\\d+)?";
-  const CELL_SRC = "(?:" + NUM + "|[" + D + "])\\s*/\\s*(?:" + NUM + "|[" + D + "]+)|\\(" + NUM + "\\)|" + NUM + "(?:\\s*\\(" + NUM + "\\))?|[" + D + "]{2,}";
+  //  « 8 / 9 (11) », « 7 / 8 [10] », « (– / 3) [4] » : 3e valeur = surpuissance (MW-50, GM-1, C-3, 17.5), champ bst ; « 7.0 [7.5] » : alt + sq
+  const SLASH = "(?:" + NUM + "|[" + D + "])\\s*/\\s*(?:" + NUM + "|[" + D + "]+)", BST = "(?:\\s{0,2}[\\[(]\\s*" + NUM + "\\s*[\\])])?";
+  const CELL_SRC = "\\(\\s*" + SLASH + "\\s*\\)" + BST + "|" + SLASH + BST + "|\\(" + NUM + "\\)|" + NUM + "(?:\\s*[\\[(]" + NUM + "[\\])])?|[" + D + "]{2,}";
   const num = s => parseFloat(String(s).replace(/,/g, ""));
   const sint = s => parseInt(String(s).replace(/ /g, "").replace(/[–—]/g, "-"), 10);
   function cell(tok, slash) {
     slash = slash || "emer";
     tok = (tok || "").trim();
     if (!tok || DASH.test(tok)) return null;
-    let m = /^(\S+)\s*\/\s*(\S+)$/.exec(tok);
+    let par = false, bst, m = /^\(([^()]*\/[^()]*)\)(.*)$/.exec(tok);
+    if (m) { par = true; tok = (m[1].trim() + " " + m[2].trim()).trim(); }
+    m = new RegExp("^(.*\\/.*?)\\s*[\\[(]\\s*(" + NUM + ")\\s*[\\])]$").exec(tok);
+    if (m) { bst = num(m[2]); tok = m[1].trim(); }
+    m = /^(\S+)\s*\/\s*(\S+)$/.exec(tok);
     if (m) {
       const a = DASH.test(m[1]) ? null : num(m[1]), b = DASH.test(m[2]) ? null : num(m[2]);
-      if (a === null && b === null) return null;
+      if (a === null && b === null && bst === undefined) return null;
       const out = { v: a };
       if (b !== null) out[slash] = b;
+      if (bst !== undefined) out.bst = bst;
+      if (par) out.par = true;
       return out;
     }
-    m = new RegExp("^(" + NUM + ")?\\s*(?:\\((" + NUM + ")\\))?$").exec(tok);
+    m = new RegExp("^(" + NUM + ")?\\s*(?:[\\[(](" + NUM + ")[\\])])?$").exec(tok);
     if (!m || (m[1] === undefined && m[2] === undefined)) return { v: null, txt: tok };
     const out = { v: m[1] ? num(m[1]) : null };
-    if (m[2]) out.alt = num(m[2]);
+    if (m[2]) { out.alt = num(m[2]); if (/\[/.test(tok)) out.sq = true; }
     return out;
   }
   function field(t, pat, conv, def) {
@@ -171,8 +179,9 @@
       card.protFuelVar = "fuel protection varies with mission range (Short / Normal / Long): Normal used" +
         (mm ? " (" + mm[1].replace(/–/g, "-") + ", added load " + mm[2] + ")" : "");
     }
-    m = /Climb Decel \/ Dive Accel:\s*(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)/.exec(t);
-    card.climbDecel = m ? +m[1] : null; card.diveAccel = m ? +m[2] : null;
+    m = /Climb Decel \/ Dive Accel:\s*(\d+(?:\.\d+)?)(?:\s*\((\d+(?:\.\d+)?)\))?\s*\/\s*(\d+(?:\.\d+)?)(?:\s*\((\d+(?:\.\d+)?)\))?/.exec(t);
+    card.climbDecel = m ? +m[1] : null; card.diveAccel = m ? +m[3] : null;
+    if (m && m[2]) card.climbDecelB = +m[2]; if (m && m[4]) card.diveAccelB = +m[4];      // avec surpuissance (17.5)
     m = /Weight and Load Limit:\s*([\d,]+)\s*\/\s*(\S+\s*-\s*\S+)/.exec(t);
     card.weight = m ? num(m[1]) : null; card.load = m ? m[2].replace(/\s+/g, "") : "";
     card.cls = field(t, "Class:\\s*([A-Z]+)", s => s.trim(), "F");
@@ -224,7 +233,7 @@
   function parseGuns(rows, lines) {
     const GID = "[A-Z]{1,2}\\d?(?:-[LR])?";
     const gunRe = new RegExp("^\\s*(" + GID + "\\*?(?:\\s*,\\s*" + GID + ")*)\\s+(One|Two|Three|Four|Five|Six|Twin|Quad|\\d)\\s+(\\S.*?)\\s+" +
-      "(\\(\\d+x\\d+\\)\\*?|\\d+(?:\\.\\d+)?(?:\\s*\\(\\d+(?:\\.\\d+)?(?:x\\d+)?\\)\\*?)?)\\s+(\\d+)\\s*$");
+      "(\\(\\d+x\\d+\\)\\*?|\\d+(?:\\.\\d+)?(?:\\s*\\(\\s*\\d+(?:\\.\\d+)?(?:x\\d+)?\\)\\*?)?)\\s+(\\d+(?:\\.\\d+)?)\\s*$");      // critique « 1.5 » (MK-108)
     const guns = [];
     //  arme soulignée = « rechargeable » (désenrayable en vol, 2.4 et 10.1) : trait sous la ligne, sous le nom de l'arme
     const underlined = (row, word) => {
@@ -242,7 +251,7 @@
         if (i.endsWith("*")) g.handheld = true;
         if (rows.under) g.rc = underlined(rows[li], m[2]);
         const a = m[4];
-        const mm = /\((\d+)x(\d+)\)/.exec(a);
+        const mm = /\(\s*(\d+)x(\d+)\)/.exec(a);
         if (mm) {
           g.mags = [+mm[1], +mm[2]];
           g.ammo = +mm[1] * +mm[2];
@@ -257,10 +266,10 @@
       }
     }
     const D_ = "–—\\-";
-    const TOK = "(?:" + GID + "|[" + D_ + "]{2,})";
+    const TOK = "(?:" + GID + "|\\(" + GID + "\\)|[" + D_ + "]{2,})";      // « (N3) » : arme d'une variante, colonne passée
     let gunHdr = null, hdrIdx = -1, hdrRow = null;
     for (let i = 0; i < rows.length; i++) {
-      const m = new RegExp("^\\s*Range\\s+((?:" + TOK + "\\s+)*" + TOK + ")(?=\\s*(?:\\(?Total\\)?|NOTES\\b|$))").exec(lines[i]);
+      const m = new RegExp("^\\s*Range\\s+((?:" + TOK + "\\s+)*" + TOK + ")(?=\\s*(?:\\(?Totals?\\)?|NOTES\\b|$))").exec(lines[i]);
       if (m) {
         gunHdr = m[1].trim().split(/\s+/).map(h => { const g = guns.find(g => g.id.split("-")[0] === h); return g ? g.id : h; });
         hdrIdx = i; hdrRow = rows[i];
@@ -271,7 +280,7 @@
     //  comme des facteurs d'attaque (une fiche bombardier TW met Notes sur la MÊME ligne que les rangées 0-7)
     let tableRightEdge = Infinity;
     if (hdrRow) {
-      const colWords = hdrRow.words.filter(w => /^[A-Z]{1,2}\d?(-[LR])?$|^\(?Total\)?$/.test(w.s.trim()));
+      const colWords = hdrRow.words.filter(w => /^[A-Z]{1,2}\d?(-[LR])?$|^\(?Totals?\)?$/.test(w.s.trim()));
       if (colWords.length) tableRightEdge = Math.max(...colWords.map(w => w.x + w.w)) + 15;
     }
     const af = {}, total = [];
@@ -282,7 +291,7 @@
         const m = /^\s*([0-7])\s+(\S.*)$/.exec(leftText);
         if (m && +m[1] === total.length) {
           const toks = [...m[2].matchAll(CELL)].map(x => x[0]).slice(0, gunHdr.length + 1);
-          gunHdr.forEach((g, gi) => { if (!DASH.test(g)) { (af[g] = af[g] || []).push(toks[gi] !== undefined ? cell(toks[gi], "alt") : null); } });
+          gunHdr.forEach((g, gi) => { if (!DASH.test(g) && g[0] !== "(") { (af[g] = af[g] || []).push(toks[gi] !== undefined ? cell(toks[gi], "alt") : null); } });
           total.push(toks.length > gunHdr.length ? cell(toks[gunHdr.length], "alt") : null);
         }
       }

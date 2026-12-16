@@ -65,7 +65,7 @@ Initiative modifiers: Recruit −4, Green −2, Veteran, Ace, Hero +1 each, hero
 <p>When the game file arrives with one of your aircraft to move, import it: the bar shows <b>Moving: your aircraft</b>. Select it (the chips under the tabs show the order of movement) and open the <b>Maneuver</b> tab.</p>
 <h3>Start of the move</h3>
 <ul>
-  <li><b>Power</b> (4.1): Military (max or more than 1/3), Emergency (the number after the slash on the card), Cruise (1/3 or less) or Idle (start speed −0.5). Loads, damage and cruise lower the max attainable speed.</li>
+  <li><b>Power</b> (4.1): Military (max or more than 1/3), Emergency (the number after the slash on the card), Cruise (1/3 or less) or Idle (start speed −0.5). German aircraft with MW-50, GM-1 or C-3 boost (17.5) also have « Emergency with … »: it uses the numbers in ( ) or [ ] on the card, and the page counts the supply and rolls for the engine where the card asks for it. Loads, damage and cruise lower the max attainable speed.</li>
   <li><b>Transition</b> (6.1): stay in your attitude, or choose a <b>pull</b> (nose up for the pilot) or <b>push</b> (nose down) transition from the FATT. Each entry shows its rate, its steps, the end attitude and its FP code, for example
     <code>Pull HT 2 → ISTC: 2/3V to All -1V RV after 2/3-</code>. Entries your speed does not allow are greyed with the reason. « RV » = mandatory reversal (written « REV » in the Log), « NG » = negative G.</li>
   <li><b>OC</b>: the optional altitude change at the end of the move (6.1.3); <b>End of move</b>: optional reverse in vertical flight (6.4) or the free HFP of pure vertical flight.</li>
@@ -108,6 +108,8 @@ At the bottom, the page adds up the accel and decel points and shows the <b>End 
 <p><b>Slatted wings</b> (5.8): the page reads them on the data card and allows turns down to 0.5 below the minimum turn speed (not for green pilots and recruits unless gifted), with +1 decel per 30° and +15 to the shots of the turn.</p>
 <p><b>Bail out</b> (13.5): choose it next to the power, before your move. If the pilot leaves, the page flies the aircraft at random this turn. The jump is rolled in the Combat Phase.</p>
 <p><b>Clouds</b> (16.2, shown in grey on the map): inside, you see and can attack aircraft at range 1 only. Inverted, steep or vertical flight, slips, skids and HT or faster rates in clouds call for a disorientation roll at <b class="btn">Apply end of turn</b>. A disoriented pilot cannot attack or tail, and flies at random while he starts his turns in clouds.</p>
+<p><b>Night</b> (32.3, chosen in the Scenario tab): you see an enemy only within the visual range shown there, plus his engine glow; a burning or illuminated aircraft is seen at any range. Vertical or inverted flight, BT or faster rates, skids with a facing change, and anything beyond your night training call for a disorientation roll at <b class="btn">Apply end of turn</b>; flight at 200 ft or less calls for an accident roll. Gunners may answer an unseen attacker after he has fired.</p>
+<p><b>Parachutes</b> (13.5): if your fixed guns bear on an enemy parachutist, Combat › Bail outs offers to fire at him, in place of your attack of the turn. Non-Japanese pilots first roll a D10, 7 or more, to go through with it.</p>
 <h3>Finish</h3>
 <ol>
   <li>Click <b class="btn">Apply end of turn</b>. If you used ET or NG BT rates (or BT with structural damage), the page rolls the overstress and black-out / red-out checks (5.6, 5.7), one for each crew member. <b class="btn">Undo apply</b> goes back if you made a mistake.</li>

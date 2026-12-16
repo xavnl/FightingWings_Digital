@@ -106,6 +106,7 @@
         bombVP: s.bombVP && SIDES[s.bombVP.side] ? { side: s.bombVP.side, per: +s.bombVP.per || 1 } : null,
         // nuages (16.2, en ft), territoire sous le combat et modificateur propres à la table du sort des équipages (13.6)
         clouds: (Array.isArray(s.clouds) ? s.clouds : []).map(c => ({ b: Math.max(0, +(c || {}).b || 0), t: Math.max(0, +(c || {}).t || 0) })).filter(c => c.t > c.b),
+        night: ["full", "partial", "none"].includes(s.night) ? s.night : "", nv: s.nv && typeof s.nv === "object" ? { s: Math.round(+s.nv.s || 0), t: Math.round(+s.nv.t || 0) } : null,   // nuit (32.3, 05rb)
         terr: ["blue", "red", "neutral", "sea"].includes(s.terr) ? s.terr : "", fateMod: Math.round(+s.fateMod || 0),
         formRange: { blue: Math.max(0, Math.round(+((s.formRange || {}).blue) || 0)), red: Math.max(0, Math.round(+((s.formRange || {}).red) || 0)) } },
       sel: g.sel, planes: [] };
@@ -155,7 +156,7 @@
         o2turn: Math.round(+p.o2turn || 0), o2out: Array.isArray(p.o2out) ? p.o2out.map(Number) : [], killedStep: p.killedStep === "def" ? "def" : "",
         // avion perdu (tour, cause), sauts en parachute, pilote d'origine (PV), sans entraînement aux instruments, tours caché, cockpit brûlé (05ra)
         downT: Math.round(+p.downT || 0), downWhy: String(p.downWhy || ""), bail: p.bail && typeof p.bail === "object" ? p.bail : null, bailDecl: p.bailDecl && typeof p.bailDecl === "object" ? p.bailDecl : null,
-        pilot0: p.pilot0 && typeof p.pilot0 === "object" ? p.pilot0 : null, noInst: !!p.noInst, hid: Math.round(+p.hid || 0), pitHits: Math.round(+p.pitHits || 0),
+        pilot0: p.pilot0 && typeof p.pilot0 === "object" ? p.pilot0 : null, noInst: !!p.noInst, nt: ["shroud", "N"].includes(p.nt) ? p.nt : "", lit: !!p.lit, bst: p.bst && typeof p.bst === "object" ? p.bst : null, chuteOk: Math.sign(+p.chuteOk || 0), hid: Math.round(+p.hid || 0), pitHits: Math.round(+p.pitHits || 0),
         killedTurn: Math.round(+p.killedTurn || 0), mvT: p.mvT && typeof p.mvT === "object" ? p.mvT : null,
         owner: String(p.owner || ""), decl: p.decl && typeof p.decl === "object" ? p.decl : null };   // multijoueur : joueur, tir déclaré (05h)
       q.ctr = p.ctr === "" ? "" : (CTR_BY_ID[p.ctr] ? p.ctr : counterFor(adcLookup(q.adc)) || "");

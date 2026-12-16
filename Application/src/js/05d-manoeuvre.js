@@ -31,7 +31,8 @@
   }
   const up1 = x => Math.ceil(x - 1e-9), dn1 = x => Math.floor(x + 1e-9);
   // ---- données de la fiche à la bande d'altitude de départ (valeurs entre parenthèses si p.var : variante des notes) ----
-  const cellVal = (p, x) => !x ? null : (p.var && x.alt !== undefined) ? x.alt : (x.v === undefined ? null : x.v);
+  //  une valeur donnée seulement entre parenthèses est lue telle quelle sur une fiche à surpuissance (Bf 109F-4/Z au-dessus de HI, 17.5)
+  const cellVal = (p, x) => !x ? null : x.alt !== undefined && (p.var || (x.v === null && boostCard(adcOf(p)))) ? x.alt : (x.v === undefined ? null : x.v);
   // ---- charge (12.0) et dégâts (11.0) : Flight Tables page 1 (A/C Load Effects, Severe Damage Effects) ----
   const critBase = c => String(c).replace(/ \(E\d\)$/, "");                      // « Power loss (E2) » : critique du moteur 2 (multimoteur)
   const count = (p, c) => (p.crits || []).filter(x => critBase(x) === c).length;
@@ -151,12 +152,15 @@
     const a = adcOf(p); if (!a || !a.power[band]) return null;
     const i = powerCol(a, speed); if (i < 0) return null;
     const x = a.power[band][i];
-    const mil = cellVal(p, x); if (mil === null) return null;
+    let mil = cellVal(p, x); if (mil === null && x && (x.emer !== undefined || x.bst !== undefined)) mil = 0;   // « – / 3 » : rien en militaire, 3 en urgence
+    if (mil === null) return null;
+    const bc = boostCard(a), top = emer === "boost" ? boostCell(bc, x) : p.var && !bc && x.bst !== undefined ? x.bst : x.emer;
+    if (x.par && bc && bc.kind === "GM-1" && emer !== "boost") return 0;        // « (1 / 3) » : seulement avec le GM-1
     const D = dmgOf(p);
     // multimoteur (4.1) : accel listée PAR MOTEUR, chacun avec ses pertes (plus d'un pas perdu : plus d'urgence, 11.3) ; un moteur en cruise
     //  pendant que les autres sont au-dessus donne 1/3 (tous en cruise : c'est le réglage général qui est limité, simulate)
     let v = D.up.reduce((t, e) => {
-      const cr = D.n > 1 && !D.cruiseOnly && D.atCr(e), full = emer && !cr && x.emer !== undefined && e.loss <= 1 ? x.emer : mil, w = e.loss ? fvt(full, [3, 2, 1, 0][e.loss - 1]) : full;
+      const cr = D.n > 1 && !D.cruiseOnly && D.atCr(e), full = emer && !cr && top !== undefined && e.loss <= 1 ? top : mil, w = e.loss ? fvt(full, [3, 2, 1, 0][e.loss - 1]) : full;
       return t + (cr ? Math.min(w, fvt(mil, 1)) : w);
     }, 0);
     if (!v) return 0;
@@ -166,8 +170,8 @@
   }
   // vitesse de palier maxi atteignable (4.3.1) selon le réglage : idle = 1/2 maxi listée ; cruise F / MF : −1.0 (HI et au-dessus) ou
   //  −1.5 (MH et au-dessous) ; cruise autres : le plus petit de maxi atteignable −0.5 ou maxi listée −1.0
-  function maxAttain(p, band, setting) {
-    const listed = perfRaw(p, band, "max"); if (listed === null) return null;
+  function maxAttain(p, band, setting, boost) {
+    const listed = maxRaw(p, band, setting, boost); if (listed === null) return null;
     const D = dmgOf(p), att = listed + D.maxAdd + (setting === "cruise" ? 0.5 * (D.slow - D.slowCr) : 0), cls = (adcOf(p) || {}).cls || "F";
     let v = setting === "idle" || dmgOf(p).allOut ? fvt(listed, 2) :
       setting === "cruise" ? (/^(F|MF)/.test(cls) ? att - (["HI", "VH", "EH", "UH"].includes(band) ? 1 : 1.5) : Math.min(att - 0.5, listed - 1)) : att;
@@ -437,7 +441,7 @@
     if (!spinning && (cs.turn || (p.mvT && p.mvT.turn === state.turn - 1 && p.mvT.fof))) add(5, cs.turn ? "turn carry" : "just faced");
     if (hasSlats(p)) add(-15, "slatted wings");
     if (/contra/i.test(a.notes || "")) add(-15, "contra-rotating props");
-    const pw = mv.power === "emer" ? "emer" : mv.power === "idle" ? "idle" : mv.power === "max" || +mv.power > fvt(powerMax(p, bandOf(p.alt), p.speed) || 0, 1) ? "mil" : "cruise";
+    const pw = mv.power === "emer" || mv.power === "boost" ? "emer" : mv.power === "idle" ? "idle" : mv.power === "max" || +mv.power > fvt(powerMax(p, bandOf(p.alt), p.speed) || 0, 1) ? "mil" : "cruise";
     if (pw === "mil") add(multi ? 5 : 10, (multi ? "multi" : "single") + "-engine, military power");
     if (pw === "emer") add(multi ? 10 : 15, (multi ? "multi" : "single") + "-engine, emergency power");
     if (unbAdd(p)) add(20, "unbalanced power");
@@ -450,6 +454,7 @@
     add(wiaMod(p), "pilot wounded" + (wiaMod(p) > 20 ? " twice (doubled, 11.3)" : ""));
     if (spinning && dmgOf(p).rudder) add(30, "rudder knocked out");
     if (isSevere(p)) add(10, "severe damage");
+    if (nightOn() || inCloud(p.alt)) add(30, nightOn() ? "night" : "in clouds");
     return M;
   }
   const mayForceSpin = p => (p.pq === "Regular" || p.pq === "Veteran" || !!p.gifted) && !pilotGone(p);
@@ -472,6 +477,7 @@
   }
   // compressibilité (4.7) : vitesse transsonique (Turn Chart : 10.0 si ≥ ML, 11.0 si ≥ LO, 12.0 partout) et au-dessus de la maxi listée
   const bandIdx = b => BANDS.findIndex(x => x[0] === b);
+  const swept = p => /swept[- ]wing/i.test((adcOf(p) || {}).notes || "");     // ailes en flèche : compressibilité 1.0 plus tard (17.3)
   const transonic = (s, band) => s >= 12 || (s >= 11 && bandIdx(band) >= 1) || (s >= 10 && bandIdx(band) >= 2);
   function compMods(p, mv, cs, band, recovery) {
     const M = [], add = (v, t) => { if (v) M.push({ v, t }); };
@@ -634,18 +640,21 @@
     // ---- A. puissance (4.1, 4.3.1) : Idle, Cruise (0 à 1/3 de la militaire), Military (> 1/3 à toute), Emergency (toute l'urgence) ----
     const allOut = dmgOf(p).allOut, idle = mv.power === "idle" || allOut;   // 11.3 : plus aucun moteur → vitesse maxi et effets de l'idle
     if (allOut) R.notes.push("No engine running" + (dmgOf(p).engOff < dmgOf(p).n ? " above idle" : "") + ": idle power effects and max attainable speed (11.3)");
-    if (!idle && dmgOf(p).cruiseOnly && (mv.power === "max" || mv.power === "emer" || (+mv.power > fvt(powerMax(p, bandOf(p.alt), p.speed) || 0, 1)))) err("every running engine is limited to cruise: cruise power or less (11.3, Combat Tables page 2)");
+    if (!idle && dmgOf(p).cruiseOnly && (["max", "emer", "boost"].includes(mv.power) || (+mv.power > fvt(powerMax(p, bandOf(p.alt), p.speed) || 0, 1)))) err("every running engine is limited to cruise: cruise power or less (11.3, Combat Tables page 2)");
     if (cs.idle && !idle) err("No F.I. engine: idle power is forced this turn (negative-G effects last turn, 4.3.1)");
     const s = Math.max(0, p.speed - (idle ? 0.5 : 0));        // vitesse de départ pour tout le tour (idle : −0.5 avant de bouger)
     R.s = s;
     const pmil = powerMax(p, band, p.speed), pemer = powerMax(p, band, p.speed, true);
     R.pmax = pmil; R.pemer = pemer !== pmil ? pemer : null;
+    const BI = R.boostInfo = boostInfo(p, band, p.speed); let boost = mv.power === "boost" && !idle;
+    if (boost && !(BI && BI.ok)) { warn("no boost: " + (BI ? BI.kind + ", " + BI.why : "none on this aircraft") + "; emergency power used (17.5)"); boost = false; }
+    R.boost = boost ? BI.kind : "";
     const third = pmil === null ? 0 : fvt(pmil, 1);
     R.cruiseMax = third;
-    let setting = idle ? "idle" : mv.power === "emer" ? "emer" : mv.power === "max" ? "mil" : +mv.power <= third + 1e-9 ? "cruise" : "mil";
-    if (setting === "emer" && R.pemer === null) { warn("no emergency power listed at this speed and band: military power used"); setting = "mil"; }
+    let setting = idle ? "idle" : mv.power === "emer" || mv.power === "boost" ? "emer" : mv.power === "max" ? "mil" : +mv.power <= third + 1e-9 ? "cruise" : "mil";
+    if (setting === "emer" && !boost && R.pemer === null) { warn("no emergency power listed at this speed and band: military power used"); setting = "mil"; }
     R.setting = setting;
-    const maxL = maxAttain(p, band, setting), listedMax = perfRaw(p, band, "max"), minS = perfVal(p, band, "min"), maxD = perfVal(p, band, "dive");
+    const maxL = maxAttain(p, band, setting, boost), listedMax = maxRaw(p, band, setting, boost), minS = perfVal(p, band, "min"), maxD = perfVal(p, band, "dive");
     R.maxL = maxL; R.minS = minS; R.maxD = maxD;
     if (a && listedMax === null) err("the data card has no performance at this altitude band (" + band + ")");
     // plafond (6.3) : chargé / surchargé = 2e / 3e plafond de la fiche ; au-dessus : puissance ÷ 2, decel de montée, virages, manœuvres × 2
@@ -684,7 +693,7 @@
       else if (mv.dd.destroyed) { R.destroyed = true; R.notes.push("Dangerous dive: % " + mv.dd.d + modTxt(mv.dd.mod) + " = " + (mv.dd.d + mv.dd.mod) + " ≥ 95: aircraft destroyed (4.7)"); }
       else R.notes.push("Dangerous dive: % " + mv.dd.d + modTxt(mv.dd.mod) + " = " + (mv.dd.d + mv.dd.mod) + ", no structural failure (4.7)");
     }
-    if (listedMax !== null && transonic(s, band) && s > listedMax) {
+    if (listedMax !== null && transonic(s - (swept(p) ? 1 : 0), band) && s > listedMax) {
       R.compNeed = cs.comp ? "recover" : "check"; R.compMods = compMods(p, mv, cs, band, !!cs.comp);
       if (!mv.comp) err(cs.comp ? "compressibility: roll for recovery before moving (4.7)" : "transonic speed above the max level speed: roll for compressibility (4.7)");
       else if (mv.comp.yes) { comp = (cs.comp || 0) + 1; R.notes.push((cs.comp ? "Compressibility recovery: % " : "Compressibility: % ") + mv.comp.d + modTxt(mv.comp.mod) + " = " + (mv.comp.d + mv.comp.mod) + (cs.comp ? " > 50: no recovery" : " ≥ 60: loss of control") + ", turn " + comp + " (4.7)"); }
@@ -701,10 +710,10 @@
     if (idle) R.powerTxt = "IDL";
     else if (maxL !== null && startOver > maxL + 1e-9) R.powerTxt = { mil: "MIL", emer: "EMG", cruise: "CRS" }[setting] + "(0) (start speed above max attainable)";
     else {
-      power = setting === "emer" ? (pemer || 0) : setting === "mil" ? (mv.power === "max" ? (pmil || 0) : Math.min(+mv.power || 0, pmil || 0)) : Math.min(+mv.power || 0, third);
+      power = setting === "emer" ? (boost ? BI.v : pemer || 0) : setting === "mil" ? (isNaN(+mv.power) ? (pmil || 0) : Math.min(+mv.power, pmil || 0)) : Math.min(+mv.power || 0, third);
       if (above) power = p.alt > ceil + 3000 ? 0 : fvt(power, 2);
-      addA(power, "p", { mil: "military", emer: "emergency", cruise: "cruise" }[setting] + " power (4.1)" + (above ? ", halved above ceiling" : ""));
-      R.powerTxt = { mil: "MIL", emer: "EMG", cruise: "CRS" }[setting] + "(" + num(power) + ")";
+      addA(power, "p", { mil: "military", emer: "emergency", cruise: "cruise" }[setting] + " power" + (boost ? " with " + R.boost + " boost (17.5)" : " (4.1)") + (above ? ", halved above ceiling" : ""));
+      R.powerTxt = { mil: "MIL", emer: "EMG", cruise: "CRS" }[setting] + "(" + num(power) + ")" + (boost ? " " + R.boost : "");
     }
     R.power = power;
     // ---- D. FPs à jouer (3.5) : demi-FP reporté + nouveau demi-FP = un FP de plus ; décroché : demi-FP reporté perdu (4.5.1) ----
@@ -799,8 +808,8 @@
     } else if (cs.ts) R.notes.push("Turn stall ended by the " + (stall ? "stall" : "loss of control") + " (4.5.1)");
     R.tsLeft = TS ? TS.left : 0; R.tsDone = !!TS;
     // ---- attitude de départ : decel de montée / accel de piqué de la fiche (4.1, 4.2) ----
-    if (p.pitch > 0 && a) addD(a.climbDecel * k2, "ca", "start attitude is a climb: ADC climb decel (4.2)");
-    if (p.pitch < 0 && a) addA(a.diveAccel, "da", "start attitude is a dive: ADC dive accel (4.1)");
+    if (p.pitch > 0 && a) addD((boost && a.climbDecelB != null ? a.climbDecelB : a.climbDecel) * k2, "ca", "start attitude is a climb: ADC climb decel (4.2)");
+    if (p.pitch < 0 && a) addA(boost && a.diveAccelB != null ? a.diveAccelB : a.diveAccel, "da", "start attitude is a dive: ADC dive accel (4.1)");
     const wm = dmgOf(p).windmill;
     Object.keys(p.eng || {}).forEach(i => { const g = p.eng[i], nm = engName(p, engState(p)[i - 1] || { i, side: "C" });
       if (g.so && g.so.turn === state.turn) R.notes.push("Shutting off " + nm + ": D10 " + g.so.d + (g.so.d <= 7 ? " ≤ 7, stopped from the start of next turn" : " > 7, no effect, try again next turn") + " (11.3)");

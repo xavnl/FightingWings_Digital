@@ -167,8 +167,8 @@
     if (activePilot(sh) === undefined) errs.push("pilot out of action");
     else if (pilotOutNow(sh)) errs.push("pilot unconscious: no combat action (5.7)");
     else if (leavingNow(sh)) errs.push("pilot bailing out this turn: no attacks (13.5)");
-    if (parseCarry(sh.mcarry).dis) errs.push("pilot disoriented in clouds: no attacks (16.2)");
-    if (cloudHides(sh, tg)) errs.push(callsign(tg) + " is hidden by clouds (16.2)");
+    if (parseCarry(sh.mcarry).dis) errs.push("pilot disoriented: no attacks (16.2, 32.3)");
+    if (unseenWhy(sh, tg)) errs.push(callsign(tg) + " is " + unseenWhy(sh, tg));
     if (sh.pq === "Recruit" && sh.wia) errs.push("a wounded recruit may not attack (13.1)");
   }
 
@@ -207,7 +207,9 @@
     }
     S.fof = mvt && mvt.ng ? "" : opt.fof !== undefined ? opt.fof : (mvt ? mvt.fof : "");      // NG : arc sans virage (5.9)
     S.hOk = inHArc(from, sh.head, S.fof, to);
-    S.h = h0; S.dAlt = tg.alt - sh.alt; S.vOk = inVArc(sh.pitch, h0, S.dAlt); S.vTxt = vArcTxt(sh.pitch, h0);
+    S.h = h0; S.dAlt = tg.alt - sh.alt; 
+    const obl = clamp(sh.pitch + obliqueOf(sh, tg, a.guns.filter(g => !isDefGun(g) && (!opt.groups || opt.groups.includes(g.id)) && !gunOut(sh, g) && ammoLeft(sh, g) > 0), S.errs), -3, 3);   // armes obliques (10.2)
+    S.vOk = inVArc(obl, h0, S.dAlt); S.vTxt = vArcTxt(obl, h0);
     S.v = vertRange(S.dAlt); S.range = Math.max(S.h, S.v) + Math.floor(Math.min(S.h, S.v) / 2);
     if (!S.hOk) S.errs.push("target not in the horizontal field of fire (" + (S.fof ? "turning " + (S.fof === "L" ? "left" : "right") : "not turning") + ", 9.2)");
     if (!S.vOk) S.errs.push("target not in the vertical field of fire (" + pitchName(sh.pitch, sh.bank) + ": " + S.vTxt + "; it is " + Math.abs(S.dAlt) + " ft " + (S.dAlt >= 0 ? "higher" : "lower") + ", 9.2)");
@@ -283,9 +285,7 @@
     const rate = rateUsed(sh, opt.rate); M(gMod(sh, rate), rate >= 1 ? RATES[rate] + " rate" : "");
     M(S.sight === "none" ? 40 : S.sight === "ring" ? 20 : (S.sight === "telescope" && S.defl.fin > 30) ? 15 : 0, S.sight === "none" ? "no gunsight" : S.sight + " gunsight");
     // harmonisation (10.2) : armes réelles dans les ailes
-    const nW = use.filter(g => /^W/.test(g.id)).reduce((t, g) => t + gunCount(g.weapon), 0);
-    if (nW && nW * 2 >= nAll) M(S.range === 2 ? -15 : S.range === 3 ? -10 : S.range > 3 ? 10 * (S.range - 3) : 0, "wing gun harmony A, range " + S.range);
-    else if (nW) M(S.range === 2 || S.range === 3 ? -5 : S.range > 3 ? 5 * (S.range - 3) : 0, "wing gun harmony B, range " + S.range);
+    wingHarmony(a, use, S.range, M);
     // armes d'aile déséquilibrées (10.2) : feu à portée 0 d'une aile ≥ 2 × l'autre (sauf fiche déséquilibrée d'origine)
     const af0 = (L, side) => L.filter(g => /^W/.test(g.id) && g.id.endsWith("-" + side)).reduce((t, g) => t + ((a.gunAF[g.id] || [])[0] || 0), 0);
     const uL = af0(use, "L"), uR = af0(use, "R"), dL = af0(a.guns, "L"), dR = af0(a.guns, "R");
@@ -323,6 +323,11 @@
     }
     if (S.range === 0 && !opt.tail && !tailDeclared(sh.id, tg.id)) S.warns.push("range 0 attack: collision check at the end of the turn unless the shooter tails the target (10.2)");
     return S;
+  }
+  function wingHarmony(a, use, r, M) {                                  // armes d'aile synchronisées = armes de nez ici (10.2)
+    const nb = L => L.reduce((t, g) => t + gunCount(g.weapon), 0), nAll = nb(use), nW = nb(use.filter(g => /^W/.test(g.id) && !syncWing(a, g)));
+    if (nW && nW * 2 >= nAll) M(r === 2 ? -15 : r === 3 ? -10 : r > 3 ? 10 * (r - 3) : 0, "wing gun harmony A, range " + r);
+    else if (nW) M(r === 2 || r === 3 ? -5 : r > 3 ? 5 * (r - 3) : 0, "wing gun harmony B, range " + r);
   }
   function shotText(S) {
     const L = [];
@@ -389,13 +394,13 @@
     const cs = parseCarry(carry); cs.gloc = Math.max(cs.gloc || 0, Math.min(...left)); return carryText(cs);
   }
   //  synchronisation des armes perdue (monomoteur, armes de nez) : risque à chaque tir
-  const syncRisk = (p, use) => count(p, "Gun synchronization failed") > 0 && engCount(p) === 1 && !dmgOf(p).allOut && use.some(g => /^N/.test(g.id));
+  const syncRisk = (p, use) => count(p, "Gun synchronization failed") > 0 && engCount(p) === 1 && !dmgOf(p).allOut && use.some(g => propGun(adcOf(p), g));
   //  un moteur (numéro i sur un multimoteur) se grippe (11.3)
   const engTag = (p, i) => engCount(p) > 1 ? " (E" + i + ")" : "";
   function seize(p, i) {
     const n = engCount(p), e = engState(p)[(i || 1) - 1]; if (!e || e.seized) return false;
     p.crits = (p.crits || []).concat("Engine seizes" + engTag(p, e.i));
-    if (n === 1) ((adcOf(p) || {}).guns || []).filter(g => /^N/.test(g.id) && !gunOut(p, g)).forEach(g => { p.gunsOut = (p.gunsOut || []).concat(g.id); });
+    if (n === 1) ((adcOf(p) || {}).guns || []).filter(g => propGun(adcOf(p), g) && !gunOut(p, g)).forEach(g => { p.gunsOut = (p.gunsOut || []).concat(g.id); });
     return true;
   }
   //  oxygène (11.3) : classe H, le premier coup est sans effet (circuit de secours) ; délai compté à partir de p.o2turn
@@ -505,7 +510,7 @@
         out("gear / flap systems hit: " + (!hasGear(tg) ? "fixed gear damaged" : gearTrail(tg) ? "landing gear trails down (−1/3 max attainable speed, 1/2 start speed in decel)" : "landing gear already jammed") + (hasFlaps(tg) ? ", flaps jam in place" : "")); }
       else if (d === 4) { add("Gunsight lost"); out("fixed gunsight lost (+40 to its shots)"); }
       else if (d === 5) { const e = d10("equipment: odd oxygen, even radios"); if (e % 2) out("D10 " + e + ": oxygen out" + (loseO2(tg) ? "" : " (back-up system: no effect)"));  else { add("Radio out"); tg.noRadio = true; out("D10 " + e + ": radios and radar lost"); } }
-      else if (d === 6) { if (engines(ta) === 1 && ta.guns.some(g => /^N/.test(g.id))) { add("Gun synchronization failed"); out("gun synchronization fails: if the nose guns are fired, D10 ≤ 3 = propeller shot off, engine out"); } else crewHit(tg, "WIA", Object.assign({}, ctx, { nonPilot: true }), L); }
+      else if (d === 6) { if (engines(ta) === 1 && ta.guns.some(g => propGun(ta, g))) { add("Gun synchronization failed"); out("gun synchronization fails: if the nose guns are fired, D10 ≤ 3 = propeller shot off, engine out"); } else crewHit(tg, "WIA", Object.assign({}, ctx, { nonPilot: true }), L); }
       else if (d === 7) { add("Flight instruments out"); out("flight instruments out"); }
       else if (d === 8) { const g = ta.guns.find(x => !gunOut(tg, x)); if (g) { tg.gunsOut = (tg.gunsOut || []).concat(g.id); out(g.id + " disabled"); } else out("no weapon: oxygen out" + (loseO2(tg) ? "" : " (back-up system: no effect)")); }
       else if (d === 9) { add("Radio out"); tg.noRadio = true; out("navigation instruments, radios and radar knocked out"); }
@@ -574,7 +579,7 @@
       }
     });
     bailTurn(L); hiddenTurn(L);
-    state.turn++;
+    state.turn++; nightTurn(L);
     // moteur arrêté ce tour (11.3) : son feu s'éteint en D10 tours ; les contrôles de progression continuent jusque-là
     alive().forEach(p => Object.keys(p.eng || {}).forEach(i => {
       const g = p.eng[i], tag = engTag(p, i), burning = () => (p.crits || []).some(c => c === "Minor fire" + tag || c === "Major fire" + tag), nm = callsign(p) + " " + engName(p, engState(p)[i - 1] || { i, side: "C" });
@@ -657,7 +662,7 @@
   function shootPart(sh, S, opt, L, prior) {
     const a = adcOf(sh), tg = S.tg, R = rollLH(sh, "gun attack % vs " + callsign(tg)), fin = R.base + S.mod - 5 * prior;
     let hits = hitsAt(fin, S.col);
-    const nNose = S.use.filter(g => /^N/.test(g.id) && ((a.gunAF[g.id] || [])[S.range] || 0) > 0).reduce((t, g) => t + gunCount(g.weapon), 0);
+    const nNose = S.use.filter(g => noseLike(a, g) && ((a.gunAF[g.id] || [])[S.range] || 0) > 0).reduce((t, g) => t + gunCount(g.weapon), 0);
     if (hits > 1 && nNose >= 4) { const b = Math.floor(nNose / 4); hits += b; L.push("Concentrated nose guns: +" + b + " hit" + (b > 1 ? "s" : "") + " (10.2)"); }
     L.push("Roll: " + R.txt + " → base LH " + (R.base > 0 ? "+" : "") + R.base + (S.mod ? " " + (S.mod > 0 ? "+ " : "- ") + Math.abs(S.mod) : "") + (prior ? " - " + 5 * prior + " (hits of the smaller guns)" : "") + " = " + (fin > 0 ? "+" : "") + fin + " → " + (hits ? hits + " hit" + (hits > 1 ? "s" : "") : "miss"));
     // munitions : normal 1, demi 0.5, long 2 ; enrayage : % brut ≥ 85 en long burst, ≥ 98 sinon (10.1)
@@ -832,8 +837,8 @@
     if ((p.reload || {})[g.id] >= state.turn) why.push("reloading until the end of turn " + p.reload[g.id]);
     if (firedDef(p, g)) why.push(g.id + " already fired this turn (10.5)");
     if (!A) { why.push("no field of fire known for " + g.id); return { ok: false, why }; }
-    if (cloudHides(p, t)) why.push("target hidden by clouds (16.2)");
-    if (parseCarry(p.mcarry).dis) why.push("aircraft disoriented in clouds: no attacks (16.2)");
+    if (unseenWhy(p, t) && !nightReply(p, t)) why.push("target " + unseenWhy(p, t) + (nightHides(p, t) ? "; may be fired at after its own attack" : ""));
+    if (parseCarry(p.mcarry).dis && !nightOn()) why.push("aircraft disoriented in clouds: no attacks (16.2)");
     const b = relBearing(p, t), h = rangeHex(p, t), dAlt = t.alt - p.alt;
     // arme à main : côté désigné (sinon le premier tir le désigne) ; changement de côté en cours
     const hs = A.sides && hhSideOf(p, g);
@@ -968,7 +973,7 @@
     const G = ((adcOf(p) || {}).guns || []), man = g => isDefGun(g) && !isStinger(g) ? gunnerIdx(p, g) : 0, busy = new Set(G.filter(tried).map(man));
     return G.filter(g => J[g.id] > 0 && J[g.id] <= state.turn && gunOut(p, g) && (isDefGun(g) || g.rc) && !busy.has(man(g)) &&
       (isDefGun(g) && !isStinger(g) ? !gunnerOut(p, g) : activePilot(p) !== undefined && !pilotOutNow(p)) &&
-      !(/^N/.test(g.id) && engCount(p) === 1 && dmgOf(p).allOut));      // moteur unique grippé : armes de nez perdues
+      !(propGun(adcOf(p), g) && engCount(p) === 1 && dmgOf(p).allOut));      // moteur unique grippé : armes de nez perdues
   }
   function endChecks() {
     const out = [];

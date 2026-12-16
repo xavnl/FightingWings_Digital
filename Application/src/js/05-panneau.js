@@ -35,7 +35,7 @@
     $("sForm").value = selected.form || ""; $("sNoRadio").checked = !!selected.noRadio;
     $("sCrits").textContent = "hits " + (p.hits || 0) + (isSevere(p) ? " (severe)" : "") + " · " + ((p.crits || []).length ? p.crits.join(", ") : p.critW ? "" : "no critical hit") + critWTxt(p) +
       (adcOf(p) && engText(p) ? " · " + engText(p) : "") + (p.wia ? " · pilot WIA" : "") + ((p.gunsOut || []).length ? " · out: " + p.gunsOut.join(", ") : "");
-    $("sStatus").textContent = p.status ? "Back in play (now " + p.status + ")" : "Remove from play (destroyed)"; $("sPq").value = p.pq; $("sAce").checked = p.ace; $("sHero").checked = p.hero; $("sGifted").checked = !!p.gifted; $("sNoInst").checked = !!p.noInst; $("sCrack").value = String(p.crack);
+    $("sStatus").textContent = p.status ? "Back in play (now " + p.status + ")" : "Remove from play (destroyed)"; $("sPq").value = p.pq; $("sAce").checked = p.ace; $("sHero").checked = p.hero; $("sGifted").checked = !!p.gifted; $("sNoInst").checked = !!p.noInst; $("sNt").value = p.nt || ""; $("sLit").checked = !!p.lit; $("sCrack").value = String(p.crack);
     const hasCopilot = pilotIdxs(p).length > 1; $("sPq2Lbl").hidden = $("sPq2").hidden = !hasCopilot; if (hasCopilot) $("sPq2").value = p.pq2;
     if (document.activeElement !== $("sBomb")) $("sBomb").value = p.bomb || ""; if (document.activeElement !== $("sBombSoft")) $("sBombSoft").value = p.bombSoft || "";
     $("sRkt").value = p.rkt && RKT[p.rkt.t] ? p.rkt.t : ""; if (document.activeElement !== $("sRktN")) $("sRktN").value = rktN(p) || ""; $("sRktN").disabled = !$("sRkt").value;

@@ -40,7 +40,10 @@ D = "–—\\-"
 DASH = re.compile(r"^[" + D + r"]{1,}$")
 NUM = r"\d[\d,]*(?:\.\d+)?"
 # cellule : « 2.5 », « 6.5 (7.0) », « 8/9 », « 13 / 16 », « 1/– », « –/2 », « ––– »
-CELL = re.compile(r"(?:" + NUM + r"|[" + D + r"])\s*/\s*(?:" + NUM + r"|[" + D + r"]+)|\(" + NUM + r"\)|" + NUM + r"(?:\s*\(" + NUM + r"\))?|[" + D + r"]{2,}")
+# « 8 / 9 (11) », « 7 / 8 [10] », « (– / 3) [4] » : 3e valeur = surpuissance (17.5), champ bst ; « 7.0 [7.5] » : alt + sq
+SLASH = r"(?:" + NUM + r"|[" + D + r"])\s*/\s*(?:" + NUM + r"|[" + D + r"]+)"
+BST = r"(?:\s{0,2}[\[(]\s*" + NUM + r"\s*[\])])?"
+CELL = re.compile(r"\(\s*" + SLASH + r"\s*\)" + BST + r"|" + SLASH + BST + r"|\(" + NUM + r"\)|" + NUM + r"(?:\s*[\[(]" + NUM + r"[\])])?|[" + D + r"]{2,}")
 
 
 def text_of(pdf):
@@ -59,21 +62,34 @@ def cell(tok, slash="emer"):
     tok = tok.strip()
     if not tok or DASH.match(tok):
         return None
+    par, bst = False, None
+    m = re.match(r"^\(([^()]*/[^()]*)\)(.*)$", tok)
+    if m:
+        par, tok = True, (m.group(1).strip() + " " + m.group(2).strip()).strip()
+    m = re.match(r"^(.*/.*?)\s*[\[(]\s*(" + NUM + r")\s*[\])]$", tok)
+    if m:
+        bst, tok = num(m.group(2)), m.group(1).strip()
     m = re.match(r"^(\S+)\s*/\s*(\S+)$", tok)
     if m:
         a, b = (None if DASH.match(x) else num(x) for x in m.groups())
-        if a is None and b is None:
+        if a is None and b is None and bst is None:
             return None
         out = {"v": a}
         if b is not None:
             out[slash] = b
+        if bst is not None:
+            out["bst"] = bst
+        if par:
+            out["par"] = True
         return out
-    m = re.match(r"^(" + NUM + r")?\s*(?:\((" + NUM + r")\))?$", tok)
+    m = re.match(r"^(" + NUM + r")?\s*(?:[\[(](" + NUM + r")[\])])?$", tok)
     if not m or (m.group(1) is None and m.group(2) is None):
         return {"v": None, "txt": tok}
     out = {"v": num(m.group(1)) if m.group(1) else None}
     if m.group(2):
         out["alt"] = num(m.group(2))
+        if "[" in tok:
+            out["sq"] = True
     return out
 
 
@@ -123,8 +139,12 @@ def parse(pdf):
         card["prot"]["fuel"] = sint(mm.group(1)) if mm else 0
         card["protFuelVar"] = ("fuel protection varies with mission range (Short / Normal / Long): Normal used"
                                + (" (" + mm.group(1).replace("–", "-") + ", added load " + mm.group(2) + ")" if mm else ""))
-    m = re.search(r"Climb Decel / Dive Accel:\s*(\d+(?:\.\d+)?)\s*/\s*(\d+(?:\.\d+)?)", t)
-    card["climbDecel"], card["diveAccel"] = (float(m.group(1)), float(m.group(2))) if m else (None, None)
+    m = re.search(r"Climb Decel / Dive Accel:\s*(\d+(?:\.\d+)?)(?:\s*\((\d+(?:\.\d+)?)\))?\s*/\s*(\d+(?:\.\d+)?)(?:\s*\((\d+(?:\.\d+)?)\))?", t)
+    card["climbDecel"], card["diveAccel"] = (float(m.group(1)), float(m.group(3))) if m else (None, None)
+    if m and m.group(2):
+        card["climbDecelB"] = float(m.group(2))
+    if m and m.group(4):
+        card["diveAccelB"] = float(m.group(4))
     m = re.search(r"Weight and Load Limit:\s*([\d,]+)\s*/\s*(\S+\s*-\s*\S+)", t)
     card["weight"], card["load"] = (num(m.group(1)), re.sub(r"\s+", "", m.group(2))) if m else (None, "")
     card["cls"] = field(t, r"Class:\s*([A-Z]+)", default="F")
@@ -167,14 +187,14 @@ def parse(pdf):
         # « FG* » = arme à main ; « LG, RG » = deux groupes ; munitions « 3.5 (6) » (variante) ou « 25 (5x5)* » (chargeurs)
         gid = r"[A-Z]{1,2}\d?(?:-[LR])?"
         m = re.match(r"^\s*(" + gid + r"\*?(?:\s*,\s*" + gid + r")*)\s+(One|Two|Three|Four|Five|Six|Twin|Quad|\d)\s+(\S.*?)\s+"
-                     r"(\(\d+x\d+\)\*?|\d+(?:\.\d+)?(?:\s*\(\d+(?:\.\d+)?(?:x\d+)?\)\*?)?)\s+(\d+)\s*$", lft)
+                     r"(\(\d+x\d+\)\*?|\d+(?:\.\d+)?(?:\s*\(\s*\d+(?:\.\d+)?(?:x\d+)?\)\*?)?)\s+(\d+(?:\.\d+)?)\s*$", lft)
         if m and not gun_hdr:
             for i in re.split(r"\s*,\s*", m.group(1)):
-                g = {"id": i.rstrip("*"), "weapon": (m.group(2) + " " + m.group(3)).strip(), "crit": int(m.group(5))}
+                g = {"id": i.rstrip("*"), "weapon": (m.group(2) + " " + m.group(3)).strip(), "crit": num(m.group(5)) if "." in m.group(5) else int(m.group(5))}
                 if i.endswith("*"):
                     g["handheld"] = True
                 a = m.group(4)
-                mm = re.search(r"\((\d+)x(\d+)\)", a)
+                mm = re.search(r"\(\s*(\d+)x(\d+)\)", a)
                 if mm:
                     g["mags"] = [int(mm.group(1)), int(mm.group(2))]
                     g["ammo"] = float(int(mm.group(1)) * int(mm.group(2)))
@@ -189,8 +209,8 @@ def parse(pdf):
                 guns.append(g)
             continue
         # en-tête « Range N1 N2 DG ––– Total », « Range W1 W2 (Total) » ou « Range FG TT DG LG RG     NOTES & VARIANTS »
-        tok = r"(?:" + gid + r"|[" + D + r"]{2,})"
-        m = re.match(r"^\s*Range\s+((?:" + tok + r"\s+)*" + tok + r")(?=\s*(?:\(?Total\)?|NOTES\b|$))", l)
+        tok = r"(?:" + gid + r"|\(" + gid + r"\)|[" + D + r"]{2,})"    # « (N3) » : arme d'une variante, colonne passée
+        m = re.match(r"^\s*Range\s+((?:" + tok + r"\s+)*" + tok + r")(?=\s*(?:\(?Totals?\)?|NOTES\b|$))", l)
         if m:                               # « W1 » dans l'en-tête = groupe « W1-L » de la liste des armes
             gun_hdr = [next((g["id"] for g in guns if g["id"].split("-")[0] == h), h) for h in m.group(1).split()]
             continue
@@ -199,7 +219,7 @@ def parse(pdf):
             seg = l[m.start(2):63]                # colonne de gauche seulement (le reste = notes)
             toks = CELL.findall(seg)[:len(gun_hdr) + 1]
             for i, g in enumerate(gun_hdr):
-                if not DASH.match(g):
+                if not DASH.match(g) and g[0] != "(":
                     af.setdefault(g, []).append(cell(toks[i], "alt") if i < len(toks) else None)
             total.append(cell(toks[len(gun_hdr)], "alt") if len(toks) > len(gun_hdr) else None)
     # facteurs : nombre (v), variante après la barre gardée à part (gunAFalt)

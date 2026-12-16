@@ -64,7 +64,7 @@
       L.push("  " + manTxt(p, i) + ": " + (bad ? "first attempt fails automatically (" + bad + ")" : "% " + d + modTxt(m) + modsTxt2(M) + " = " + (d + m) + (ok ? " ≤ " : " > ") + cond.need + (ok ? ": out of the aircraft" : ": still aboard")));
       if (!ok) { b.fails[i] = (b.fails[i] || 0) + 1; if (p.boom) { setCrew(p, i, "KIA"); L.push("    dies in the explosion"); } return; }
       out++;
-      const low = bandOf(p.alt) === "VL"; b.men[i] = { st: low ? "pending" : "safe", wnd: p.crew[i] === "WIA" || p.crew[i] === "OUT", n: b.n, alt: p.alt, prev: 0 };
+      const low = bandOf(p.alt) === "VL"; b.men[i] = { st: low ? "pending" : "safe", wnd: p.crew[i] === "WIA" || p.crew[i] === "OUT", n: b.n, alt: p.alt, prev: 0, c: p.c, r: p.r, hex2: p.hex2 };
       setCrew(p, i, "BAIL"); L.push(low ? "    VL band: open the parachute now, or fall free first" : "    falls clear of the battle before opening the parachute: removed from play");
     });
     if (out > 1) Object.values(b.men).forEach(x => { if (x.n === b.n) x.grp = true; });      // sautés ensemble : −10 à la table du sort
@@ -132,7 +132,7 @@
         const x = manOf(p, i), w = esc(callsign(p) + " " + manTxt(p, i)) + ": ";
         if (x.st === "pending") out.push('<p class="note">' + w + "out at " + altName(x.alt) + ". " + btn("open", p, i, "Open the parachute (D10)") + " or fall free until the next turn</p>");
         else if (x.st === "free") out.push('<p class="note">' + w + "free fall, " + altName(x.alt) + " " + btn("open", p, i, "Open the parachute") + "</p>");
-        else if (x.st === "chute") out.push('<p class="note">' + w + "under his parachute, " + altName(x.alt) + "</p>");
+        else if (x.st === "chute") out.push('<p class="note">' + w + "under his parachute, " + altName(x.alt) + (x.hits ? ", " + x.hits + " / 5 hits" : "") + (selected && chuteShot(selected, p, i) ? " " + btn("shoot", p, i, esc(callsign(selected)) + " fires at him") : "") + "</p>");
         else if (x.st === "safe") out.push('<p class="note">' + w + (x.fate ? esc(x.fate) : "bailed out. After the game: " + (state.scen.terr ? btn("fate", p, i, "Fate (%)") : "choose the territory below (Scenario tab), then roll his fate")) + "</p>");
         else out.push('<p class="note">' + w + "killed while bailing out</p>");
       });
@@ -141,7 +141,7 @@
   }
   $("cbBail").addEventListener("click", e => {
     const b = e.target.closest("[data-bail]"); if (!b) return; const [k, i, ...id] = b.dataset.bail.split(":"), p = planeById(id.join(":")); if (!p) return;
-    if (k === "try") bailTry(p); else if (k === "open") openChute(p, +i); else fateRoll(p, +i);
+    if (k === "try") bailTry(p); else if (k === "open") openChute(p, +i); else if (k === "shoot") fireChute(selected, p, +i); else fateRoll(p, +i);
     refresh();
   });
 
@@ -161,29 +161,33 @@
     if (inCloud(v.alt) || inCloud(q.alt)) return totalRange(v, q) > (burning(q) ? 2 : 1);
     const lo = Math.min(v.alt, q.alt), hi = Math.max(v.alt, q.alt); return state.scen.clouds.some(c => lo <= c.b && hi >= c.t);
   }
-  const lostInCloud = p => !!parseCarry(p.mcarry).dis && inCloud(p.alt);      // désorienté et encore dans un nuage : vol au hasard
-  const rndWho = p => pilotGone(p) ? "pilot unconscious" : leavingNow(p) ? "pilot bailing out" : lostInCloud(p) ? "pilot disoriented in clouds" : "recruit confused after a turn stall";
+  const lostInCloud = p => !!parseCarry(p.mcarry).dis && (inCloud(p.alt) || nightOn());   // désorienté, encore dans un nuage ou de nuit : vol au hasard
+  const rndWho = p => pilotGone(p) ? "pilot unconscious" : leavingNow(p) ? "pilot bailing out" : lostInCloud(p) ? "pilot disoriented" : "recruit confused after a turn stall";
   //  jets d'orientation (16.2) : modificateurs du pilote au décrochage, plusieurs pilotes, pas d'entraînement aux instruments, instruments perdus
-  function orientMods(p) {
-    const M = [], add = (v, t) => { if (v) M.push({ v, t }); }, l = leaderOf(p);
+  const inForm = p => { const l = leaderOf(p); return !!(l && formationCheck(p, l).ok); };
+  function orientMods(p, blind) {                                        // blind : dans un nuage, ou nuit sans lune
+    const M = [], add = (v, t) => { if (v) M.push({ v, t }); };
     add({ Recruit: 10, Green: 5, Veteran: -10 }[p.pq] || 0, p.pq.toLowerCase() + " pilot"); add(p.gifted ? -10 : 0, "gifted pilot"); add(wiaMod(p), "pilot wounded");
-    add(pilotIdxs(p).length > 1 ? -10 : 0, "several pilots"); add(p.noInst ? 20 : 0, "no instrument training");
-    add(count(p, "Flight instruments out") && !(l && formationCheck(p, l).ok) ? 50 : 0, "flight instruments lost");
+    add(pilotIdxs(p).length > 1 ? -10 : 0, "several pilots"); add(p.noInst || (nightOn() && p.pq === "Recruit") ? 20 : 0, "no instrument or night training");
+    add(blind && count(p, "Flight instruments out") && !inForm(p) ? 50 : 0, "flight instruments lost");
     return M;
   }
   //  à la fin du mouvement (avant de changer l'avion) : { text, on } ; on = désorienté (report « DISO »)
   function cloudCheck(p, R, cs0) {
-    if (!(state.scen.clouds || []).length || R.crash || R.destroyed || pilotGone(p)) return null;
-    const M = orientMods(p), m = modsSum(M), inEnd = inCloud(R.endAlt), roll = t => dieRoll(100, t + " (16.2)", p);
-    if (cs0.dis && inCloud(p.alt)) {
-      if (!inEnd) return { on: true, text: "Disoriented pilot out of the clouds: normal flight from the next turn (16.2)" };
-      const d = roll("reorientation in clouds"), r = d + m; return { on: r > 20, text: "Reorientation: % " + d + modTxt(m) + modsTxt2(M) + " = " + r + (r > 20 ? " > 20: still disoriented" : " ≤ 20: reoriented") + " (16.2)" };
+    const nt = nightOn(); if ((!(state.scen.clouds || []).length && !nt) || R.crash || R.destroyed || pilotGone(p)) return null;
+    const inEnd = inCloud(R.endAlt), touch = R.track.some((q, i) => (q.fp || i === R.track.length - 1) && inCloud(q.alt)), blind = touch || state.scen.night === "none";
+    const M = orientMods(p, blind), m = modsSum(M), rule = nt ? "32.3" : "16.2", roll = t => dieRoll(100, t + " (" + rule + ")", p);
+    if (cs0.dis && (nt || inCloud(p.alt))) {
+      if (!inEnd && !nt) return { on: true, text: "Disoriented pilot out of the clouds: normal flight from the next turn (16.2)" };
+      const d = roll("reorientation"), r = d + m, lim = inEnd ? 20 : 40; return { on: r > lim, text: "Reorientation: % " + d + modTxt(m) + modsTxt2(M) + " = " + r + (r > lim ? " > " + lim + ": still disoriented" : " ≤ " + lim + ": reoriented") + " (" + rule + ")" };
     }
-    if (!R.track.some((q, i) => (q.fp || i === R.track.length - 1) && inCloud(q.alt))) return null;
-    const why = [R.anyInv && "inverted", Math.max(Math.abs(p.pitch), Math.abs(R.endPitch)) >= 2 && "steep or vertical attitude", R.slipKind, R.rateMax >= 2 && RATES[R.rateMax] + " rate"].filter(Boolean);
+    //  de nuit : seuil 51 pour les manœuvres de nuit, sinon 80 comme dans un nuage ; instruments perdus : jet même sans manœuvre
+    const noIns = count(p, "Flight instruments out") && !inForm(p) && (inEnd || state.scen.night === "none") ? ["flight instruments lost"] : [];
+    const nw = nt ? nightRisks(p, R).concat(state.scen.night === "none" ? noIns : []) : [], need = nw.length ? 51 : 80;
+    const why = nw.length ? nw : !touch ? [] : [R.anyInv && "inverted", Math.max(Math.abs(p.pitch), Math.abs(R.endPitch)) >= 2 && "steep or vertical attitude", R.slipKind, R.rateMax >= 2 && RATES[R.rateMax] + " rate"].concat(noIns).filter(Boolean);
     if (!why.length) return null;
-    const d = roll("disorientation in clouds"), r = d + m;
-    return { on: r >= 80, text: "In clouds (" + why.join(", ") + "): % " + d + modTxt(m) + modsTxt2(M) + " = " + r + (r >= 80 ? " ≥ 80: disoriented, no attacks, no tailing, random flight while in clouds" : ": no disorientation") + " (16.2)" };
+    const d = roll("disorientation"), r = d + m;
+    return { on: r >= need, text: (nw.length ? "Night flight (" : "In clouds (") + why.join(", ") + "): % " + d + modTxt(m) + modsTxt2(M) + " = " + r + (r >= need ? " ≥ " + need + ": disoriented, no attacks, no tailing, random flight " + (nt ? "until reoriented" : "while in clouds") : ": no disorientation") + " (" + rule + ")" };
   }
   //  table du temps (Operational Tables page 3) ; bandes touchées : de lo à hi (indices de BANDS)
   function rollWeather(lo, hi, mod) {
@@ -212,7 +216,7 @@
     if (document.activeElement !== $("scClouds")) $("scClouds").value = cloudsTxt();
     $("scTerr").value = state.scen.terr || ""; if (document.activeElement !== $("scFate")) $("scFate").value = state.scen.fateMod || 0;
     const I = alive().filter(p => inCloud(p.alt)); $("scCloudNote").textContent = I.length ? "In clouds now: " + I.map(callsign).join(", ") : "";
-    drawClouds();
+    drawClouds(); renderNight();
   }
   $("scTerr").innerHTML = Object.keys(TERR).map(k => '<option value="' + k + '">' + TERR[k] + "</option>").join("");
   ["scWxLo", "scWxHi"].forEach((id, k) => { $(id).innerHTML = BANDS.map(([b], i) => '<option value="' + i + '"' + (i === (k ? 3 : 1) ? " selected" : "") + ">" + b + "</option>").join(""); });
@@ -223,8 +227,8 @@
   $("sNoInst").addEventListener("change", e => { selected.noInst = e.target.checked; refresh(); });
   //  cinq tours de suite hors de vue de l'ennemi : sort du combat (16.2) ; signalé, décidé par les joueurs
   function hiddenTurn(L) {
-    if (!(state.scen.clouds || []).length) return;
-    alive().forEach(p => { const V = alive().filter(v => enemies(v, p)); p.hid = V.length && V.every(v => cloudHides(v, p)) ? (p.hid || 0) + 1 : 0; if (p.hid === 5) L.push(callsign(p) + ": hidden by clouds five turns in a row, disengaged: remove it from play (16.2)"); });
+    const nt = nightOn(), lim = nt ? 3 : 5; if (!(state.scen.clouds || []).length && !nt) return;      // de nuit : trois tours (32.3)
+    alive().forEach(p => { const V = alive().filter(v => enemies(v, p)); p.hid = V.length && V.every(v => unseenWhy(v, p)) ? (p.hid || 0) + 1 : 0; if (p.hid === lim) L.push(callsign(p) + (nt ? ": out of sight of every enemy three night turns in a row, may disengage (32.3)" : ": hidden by clouds five turns in a row, disengaged: remove it from play (16.2)")); });
   }
 
   // ---- incendie de cockpit (17.1) ----

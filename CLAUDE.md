@@ -1623,8 +1623,27 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
   désorientation jugée sur tout le mouvement dès qu'un FP est dans un nuage.
 - Vérifié (port 8825, copie de Vicious Bees) : 1 600 pertes jouées (taux de réussite conformes), saut en vol par les boutons, 3 000 tirages de
   météo, 199 mouvements dans les nuages, incendies, train, volets, moteurs, sauvegarde relue.
-- Pas fait : tir sur un parachutiste (13.5) ; mouvements secrets des avions cachés (16.2) ; vol de nuit (32.3) ; armes d'aile synchronisées
-  (Fw 190) ; boosts, atterrissage, ballons, planeurs, attaque au sol, campagne (hors du combat tournant).
+- Pas fait : mouvements secrets des avions cachés (16.2) ; atterrissage, ballons, planeurs, attaque au sol, campagne (hors du combat tournant).
+
+## Nuit, surpuissances, armes synchronisées et obliques, tir sur un parachutiste (lot 35 ; 05rb-nuit-boost.js nouveau, adc-reader, extract_adc, 05d, 05e, 05g, 05p, 05ra, 05t, 05b, 03, body, 16/12/2026)
+
+- Demande de l'utilisateur : « On continue avec les points de règles restants ».
+- **Lecture des fiches** : « 8 / 9 (11) », « (– / 3) [4] », « 7.0 [7.5] » étaient lus comme deux colonnes (puissances décalées) ; cellule
+  { v, emer, bst, par } / { v, alt, sq }, `climbDecelB`, `diveAccelB`. Aussi : en-tête « (Totals) », colonnes « (N3) » d'une variante (passées),
+  critique « 1.5 », chargeurs « ( 9x3) ». Avant, les Bf 109G-6/U3 et K-4 n'avaient AUCUN facteur d'attaque. 84 fiches relues avant / après :
+  66 identiques, 16 mieux lues, 2 illisibles. Une fiche déjà dans une partie doit être relue depuis son PDF.
+- **Surpuissance (17.5)** : `mv.power = "boost"` (réglage « emer », `R.boost`) ; `boostCard` (notes + cellule bst), `boostInfo` (bande, réserve),
+  `maxRaw` ; `p.bst` et jets pour le moteur à Apply (`boostEnd` : A-8, 15 tours sûrs ; D-9, MW-50 en MH).
+- **Armes** : `syncWing` / `noseLike` / `propGun` (Fw 190 « * ») ; obliques OU / OD (`obliqueOf`) ; ailes en flèche (`swept`).
+- **Nuit (32.3)** : `scen.night`, `scen.nv` (jeté au choix puis tours 5, 10, 15…), `p.nt`, `p.lit`. `unseenWhy(v, q)` = nuages OU nuit : l'utiliser à la
+  place de `cloudHides`. `nightRisks` / `cloudCheck` (désorientation), `nightLow` (≤ 200 ft), `nightReply` (riposte des mitrailleurs).
+- **Parachutiste (13.5)** : `chuteShot` / `fireChute`, position gardée dans `p.bail.men[i]`, compte comme le tir du tour ; `p.chuteOk` (D10 ≥ 7, une fois).
+- Corrigé : +30 au décrochage dans les nuages ; « Emergency » sans valeur d'urgence comptait 0 au lieu de la puissance militaire annoncée.
+- Vérifié (port 8825) : de jour, 4 094 tirs identiques et seuls les mouvements du cas ci-dessus diffèrent ; chaque règle sur un cas construit ;
+  menu, Apply, Undo, sauvegarde relue. Armes obliques et ailes en flèche : fiches de test seulement (aucune fiche du projet n'en a).
+- `Application\adc_manual` (fiches recopiées à la main) est ABSENT du disque (constaté le 16/12/2026, cause inconnue).
+- Pas fait : fusées, projecteurs, radar et infrarouge de nuit (case « Illuminated » seulement) ; limite de 10 minutes du F-4/Z ; Me 163 ; variantes
+  d'armement entre parenthèses (30 mm « (N3) » du G-6/U4).
 
 ## Partage d'une partie (tools/share.py, 5/12/2026, comme Warbirds Digital)
 

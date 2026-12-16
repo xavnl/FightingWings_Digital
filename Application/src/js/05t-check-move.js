@@ -45,7 +45,7 @@
     return m ? (m[1] === "pull" ? "Pull " : "Push ") + (m[2] ? "NG " : "") + m[3] + " (" + m[4] + ")" : t;
   }
   function cmPowerLabel(v) {
-    return v === "idle" ? "Idle" : v === "emer" ? "Emergency" : v === "max" ? "Military, max" : "Military / Cruise " + num(+v);
+    return v === "idle" ? "Idle" : v === "emer" ? "Emergency" : v === "boost" ? "Emergency with boost" : v === "max" ? "Military, max" : "Military / Cruise " + num(+v);
   }
   // une ligne peut tenir plusieurs actions à la suite (« RR 2/2 to IR EZ 3/3 R30 to W ») : on les retrouve une à une, chacune
   //  avec son propre total de FPs (le 2e nombre de « x/y », ou le 1er si l'action n'est pas finie sur cette ligne)
@@ -265,6 +265,7 @@
       if (!man) {
         let pw = cmPowerFrom(line), tr = cmTransFrom(line);
         if (pw === undefined) pw = cmPowerLoose(line);
+    if (pw === "emer" && /\b(MW-?50|GM-?1|C-3|boost)\b/i.test(line)) pw = "boost";       // surpuissance (17.5)
         if (pw !== undefined || /^Power\s*=/i.test(line)) {
           if (tr === undefined) tr = cmTransLoose(line);
           if (pw !== undefined) out.power = pw;
