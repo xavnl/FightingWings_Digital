@@ -210,7 +210,7 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
   (5.1), même reporté ; ses FPs doivent être « défaits » (autres actions ou roulis en sens inverse, undo) avant un roulis dans l'autre
   sens ; un snap roll ne peut pas être abandonné (7.0). Vérifié : virage reporté puis terminé ou abandonné, roulis reporté terminé,
   abandonné, défait en roulant en sens inverse, snap reporté, slip et skid reportés puis exécutés.
-- Pas fait : hammerhead, flaps, volets de piqué, turn stall (la page refuse le coup illégal), +1 bank / slip des avions chargés sous les ailes, MC « continu », HFP de slip perdant 100 ft.
+- Pas fait : MC « continu » (le reste de l'ancienne liste est fait : lots 9, 20, 29).
 - Vérifié le 15/11/2026 (navigateur, JS) : 23 avions sans erreur ; pull HT 2 du F4U #4 (STC → ISTC, RV après le FP 5, decel EZ à 8.0) ;
   NG HT du Zero #6 (IDLE NG1, nez SHD → STD) ; roll vertical L90 ; décrochage, vrille, sortie de vrille du Val ; piqué dangereux et
   compressibilité du F4U à 11.5 ; Apply / Undo.
@@ -1522,6 +1522,22 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
 - Pas fait : hélice en drapeau, moteur coupé, vitesse mini avec moteurs dissymétriques, choix du moteur touché (pertes comptées sur un seul),
   vrille volontaire, décès ultérieur des blessures ; armes de nez d'un monomoteur supposées synchronisées ; un tour entier collé ne lance
   pas les jets de GLOC.
+
+## Turn stall et derniers points de vol (lot 29 ; 05d, 05e, 05g, 05h, 05p, 05t, 03, 16/12/2026)
+
+- **Turn stall (4.6)**, demande de l'utilisateur : « la page doit permettre le décrochage en virage, les erreurs ça arrive ». Un virage ou une
+  transition sous la vitesse mini de son rythme reste une erreur affichée, mais `R.tsOffer` donne le bouton « Fly it as a turn stall » (tsgo) :
+  jets `mv.ts {d5, dir, rf}`, la ligne fautive devient `act: "tstall"` (rate, ng, tr = transition, slip = erreur et non volontaire), les
+  suivantes sont retirées. Aussi volontaire (action de ligne), ou forcé (virage reporté trop rapide : `R.tsNeed`, 1re ligne).
+- La page calcule H / V de la ligne (VFPs d'abord) ; cases verrouillées (`data-auto`, respecté par `applyLocks`). Reports : « TS3 » (FPs
+  restants, 1re ligne du tour suivant), « TSC » (recrue désorientée : `flyRandom` → `randomSim`). Classe U ; collision à portée 0 (`endChecks`
+  kind « ooc », aussi vol au hasard / décrochage). Aucun interdit de tir écrit pour le turn stall : pas bloqué. Relu depuis le Log collé.
+- Vrille volontaire (4.5, `mv.dspin`) ; slip −100 ft (5.4, `L.drop`) ; charge sous les ailes (12.0, `p.wingLoad`, onglet Maneuver) ;
+  aérofreins gardés (`p.brakes`) ; volets et train repris du tour précédent par `defaultPlan` ; nez vers la terre selon le bank de FIN
+  (`earthStep`, avant : faux après un roulis passant de l'endroit à l'inversé).
+- Vérifié (port 8825) : 40 000 mouvements comparés à la version d'avant (seuls les virages reportés trop lents diffèrent), 1 512 turn stalls
+  joués jusqu'au bout sans erreur, bouton, Apply, Undo, Log relu.
+- Pas fait : MC « continu », moteur coupé, hélice en drapeau, moteurs dissymétriques.
 
 ## Partage d'une partie (tools/share.py, 5/12/2026, comme Warbirds Digital)
 

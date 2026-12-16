@@ -79,14 +79,20 @@ Initiative modifiers: Recruit −4, Green −2, Veteran, Ace, Hero +1 each, hero
     <tr><td>Fly straight</td><td>3.5</td></tr>
     <tr><td>Roll left / right (six bank angles: LV, RB, IR, IV, IL, LB), snap roll (one FP less, 3 decel). In vertical flight, a finished roll may change the facing (vertical roll).</td><td>5.1, 5.3, 7.0</td></tr>
     <tr><td>Turn, with its rate and the facing change; NG turn (away from the bank, regular and veteran pilots)</td><td>5.2, 5.9</td></tr>
-    <tr><td>Slip, skid, skid with facing (set-up), then Execute (1 HFP)</td><td>5.4</td></tr>
+    <tr><td>Slip, skid, skid with facing (set-up), then Execute (1 HFP). A slip executed with the wings banked may lose 100 ft (« slip: lose 100 ft »).</td><td>5.4</td></tr>
+    <tr><td>Turn stall: the page computes its FPs (see below)</td><td>4.6</td></tr>
     <tr><td>Reversal (when the FATT code says « RV », no FP) ; Free facing after a transition through steep or vertical attitudes (no FP, « TIF » in the Log)</td><td>6.4, 6.6</td></tr>
   </tbody>
 </table>
 <p>Each line shows its notation and the hex reached. On the map, the planned path is drawn in dots. Problems are written in red: fix them before going on.
 At the bottom, the page adds up the accel and decel points and shows the <b>End Line</b>: position, speed and carries at the end of the move.</p>
+<h3>Turn stall (4.6)</h3>
+<p>If a turn or a transition is below the minimum speed of its rate, the page writes the problem in red and gives you the choice: correct the move, or click <b class="btn">Fly it as a turn stall (rolls the dice)</b>. The page rolls the duration (D5 + pilot modifier), the direction of the roll and the FPs of stall-rolling, and replaces the line with « Turn stall ». The action is lost, its first decel is paid, then 5 decel + 1 per FP of stall-rolling. Lines written after it are removed: add them again if FPs are left.</p>
+<p>You may also choose the action <b>Turn stall</b> on a line to do it on purpose. If a carried turn is too tight for your new speed, the turn stall is mandatory and starts the move. FPs still to play are carried as « TS3 » and are played first next turn. A recruit who comes out of a turn stall flies the next move at random (« TSC »).</p>
 <h3>Stall, spin, dangerous dive, compressibility</h3>
 <p>When a check is needed, a button appears at the top of the move: stall / spin (% ≥ 60 spins), spin recovery (≤ 50), dangerous dive (≥ 95 destroys), compressibility (≥ 60), jamming control cables (D10: odd = TT rates at most this move), wallowing of a slatted-wing aircraft flown below its minimum speed (D5 decel, 5.8). The page rolls, with the modifiers shown, and flies the stall or spin move itself. All rolls are kept in <b>Game › Dice rolls</b>.</p>
+<p><b>Deliberate spin</b> (4.5): when the stall check appears, regular, veteran and gifted pilots may tick « Deliberate spin » before rolling.</p>
+<p><b>Load under the wings</b> (12.0): for a loaded aircraft, tick « At least half the load is under the wings »: +1 FP to bank and slip. <b>Dive brakes, flaps and landing gear</b> stay as you set them until you change them.</p>
 <p><b>Pilot unconscious</b> (black-out, red-out, no oxygen): click <b class="btn">Random flight (D10)</b>. The page rolls the Random Flight Table (5.7.1) and flies the whole move; he cannot fire, drop stores or tail until he recovers. If the move leaves the map, use Shift in the Map tab first.</p>
 <p><b>Slatted wings</b> (5.8): the page reads them on the data card and allows turns down to 0.5 below the minimum turn speed (not for green pilots and recruits unless gifted), with +1 decel per 30° and +15 to the shots of the turn.</p>
 <h3>Finish</h3>

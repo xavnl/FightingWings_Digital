@@ -59,7 +59,16 @@
         //  de côté d'hex (05d-manoeuvre.js, face()) — lue et posée sur la ligne (L.dir) ; sans lettre, « R » par défaut.
       if ((m = /^REV\s+(\d+)([LR])?\s+to\s+\S+(?:,\s*bank\s+\S+)?/i.exec(s))) { const a = { act: "rv", fac: Math.round(+m[1] / 30) }; if (m[2]) a.dir = m[2].toUpperCase(); out.push(a); }
       else if ((m = /^TIF\s+[LR]\s*30\s+to\s+\S+/i.exec(s))) out.push({ act: "free" });
-      else if ((m = /^X(SS|Sk)([LR])(?:\s+30[LR]\s+to\s+\S+|\s+0[LR])?/i.exec(s))) out.push({ act: "exec", fac: /\s+30[LR]\s+to\b/i.test(m[0]) ? 1 : 0 });
+      else if ((m = /^TS\b(?:\((NG )?(EZ|TT|HT|BT|ET)( transition)?\))?(?:\s+D5\s*=\s*([1-5])\s+([LR])\s+D5\s*=\s*([1-5]))?.*$/i.exec(s))) {   // turn stall (4.6), jets écrits ou à faire ici
+        const a = { act: "tstall", need: lineFPs }; if (m[2]) a.rate = m[2].toUpperCase(); if (m[1]) a.ng = true; if (m[3]) a.tr = true;
+        if (m[4]) a.ts = { d5: +m[4], dir: m[5].toUpperCase(), rf: +m[6] };
+        out.push(a);
+      }
+      else if ((m = /^X(SS|Sk)([LR])(?:\s+30[LR]\s+to\s+\S+|\s+0[LR])?/i.exec(s))) {
+        const a = { act: "exec", fac: /\s+30[LR]\s+to\b/i.test(m[0]) ? 1 : 0 }, d = /^\s*,?\s*[-−]\s*100\s*(?:ft|feet|')?/i.exec(s.slice(m[0].length));
+        if (d) { a.drop = true; m[0] += d[0]; }                          // slip avec perte de 100 ft (5.4)
+        out.push(a);
+      }
       else if ((m = /^(SS|Sk)([LR])(\s*\(facing\))?\s+(\d+)\/(\d+)/i.exec(s))) {
         const code = m[1].toUpperCase(), side = m[2].toUpperCase(), facing = !!m[3], n1 = +m[4], n2 = +m[5];
         out.push({ act: code === "SS" ? (side === "L" ? "slipL" : "slipR") : (facing ? "skidturn" : "skid"), need: n1 === n2 ? n2 : n1 });
@@ -193,7 +202,7 @@
     if (!rest) return { Ls: [{ h, v, act: "fly" }], understood: true };
     const { acts, leftover, merged, written } = cmActions(rest, h + v, ctx);
     if (!acts.length) return { Ls: [{ h, v, act: "fly" }], understood: false };
-    const build = a => { const L = { act: a.act }; if (a.rate) L.rate = a.rate; if (a.fac !== undefined) L.fac = a.fac; if (a.tfac) L.tfac = a.tfac; if (a.tiff) L.tiff = true; if (a.keep) L.keep = a.keep; if (a.toBank !== undefined) L.toBank = a.toBank; if (a.part) L.part = true; if (a.rn) L.rn = a.rn; if (a.dir) L.dir = a.dir; return L; };
+    const build = a => { const L = { act: a.act }; if (a.rate) L.rate = a.rate; if (a.fac !== undefined) L.fac = a.fac; if (a.tfac) L.tfac = a.tfac; if (a.tiff) L.tiff = true; if (a.keep) L.keep = a.keep; if (a.toBank !== undefined) L.toBank = a.toBank; if (a.part) L.part = true; if (a.rn) L.rn = a.rn; if (a.dir) L.dir = a.dir; if (a.drop) L.drop = true; if (a.ts) L.ts = a.ts; if (a.act === "tstall") { if (a.ng) L.ng = true; if (a.tr) L.tr = true; L.slip = !!a.rate; } return L; };
     // plusieurs actions : les HFPs et VFPs déclarés sont répartis dans l'ordre (HFPs d'abord) quand le total retombe juste
     const exact = acts.reduce((t, a) => t + (a.need || 0), 0) === h + v; let hl = h;
     const Ls = acts.length === 1 ? [Object.assign({ h, v }, build(acts[0]))] : acts.map(a => {
@@ -272,6 +281,7 @@
       const r = cmLine(line, ctx);
       if (!r) return;
       ctx = cmNextCtx(ctx, r);
+      r.Ls.forEach(L => { if (L.ts) { out.ts = L.ts; delete L.ts; } });
       out.lines.push(...r.Ls);
       if (r.merged) out.notes.push("line " + (i + 1) + ": roll + turn share the same " + r.merged.join("+") + " FP(s) (5.2) — « " + line + " »");
       else if (r.split) out.notes.push("line " + (i + 1) + ": read as " + r.Ls.length + " actions, FPs taken from each action's own total — « " + line + " »");
@@ -290,7 +300,7 @@
     splitRollSteps(out.lines, startBank);
     return out;
   }
-  const planFrom = (X, p) => Object.assign(defaultPlan(p), { lines: X.lines, oc: X.oc || 0 }, X.power === undefined || X.power === null ? {} : { power: X.power }, X.trans === undefined ? {} : { trans: X.trans });
+  const planFrom = (X, p) => Object.assign(defaultPlan(p), { lines: X.lines, oc: X.oc || 0 }, X.power === undefined || X.power === null ? {} : { power: X.power }, X.trans === undefined ? {} : { trans: X.trans }, X.ts ? { ts: X.ts } : {});
   function runCheckMove() {
     const REP = readReport($("cmText").value);
     if (REP.recs.length > 1) { showReport(REP); return; }
@@ -298,7 +308,7 @@
     if (!X.lines.length) { $("cmMsg").innerHTML = '<p class="neg">No maneuver line found (e.g. « 2H TT 2/2 R30 to NNW », « 3H », « 1H RR 2/2 to IR »).</p>'; return; }
     if (X.power !== undefined) mv.power = X.power === null ? mv.power : X.power;
     if (X.trans !== undefined) mv.trans = X.trans;
-    mv.lines = X.lines; mv.oc = X.oc;
+    mv.lines = X.lines; mv.oc = X.oc; if (X.ts && !mv.ts) mv.ts = X.ts;
     mvChanged();
     const R = lastR || simulate(p);
     let h = '<p class="note">Read: power <b>' + esc(cmPowerLabel(mv.power)) + "</b> · transition <b>" + esc(cmTransLabel(mv.trans)) + "</b></p>";
@@ -441,11 +451,11 @@
       p.trail = (p.trail || []).filter(e => e.turn !== state.turn && e.turn > state.turn - 3).concat({ turn: state.turn, pts });
       const noExc = (R.trans && R.trans.e.rv) || R.stall || R.recovered || R.fixNeed || R.spin || !P.played;
       state.seq = (state.seq || 0) + 1;
-      Object.assign(p, { mv: null, moved: state.turn, lastV: noExc ? null : R.vTot, flaps: "", gear: "" });
+      Object.assign(p, { mv: null, moved: state.turn, lastV: noExc || R.tsDone ? null : R.vTot, flaps: P.plan.flaps || "", gear: P.plan.gear || "", brakes: +P.plan.brakes || 0 });
       const cs = parseCarry(p.mcarry), fps = P.samePath ? R.track.filter(q => q.fp) : [];
       p.mvT = { turn: state.turn, seq: state.seq, fps: R.fps, rateMax: R.rateMax, snaps: R.snaps, slip: R.slipKind, et: !!R.et, ng: !!R.ng, fof: cs.turn ? cs.turn.dir : R.lastFaceDir || "",
         setting: R.setting || "", emer: R.setting === "emer", pw: P.plan.power, glocRun: 0, anyInv: !!R.anyInv || isInv(p.bank), giftedLow: !!R.giftedLow, jink: (R.gUse || []).filter(u => RATES.indexOf(u.rate) >= 2).reduce((t, u) => t + u.n, 0),
-        ooc: !!(R.stall || R.spin || R.comp), pts: fps.length ? fps.map(q => ({ c: q.c, r: q.r, hex2: q.hex2, alt: q.alt, head: q.head, trn: q.trn || "" })) : [Object.assign({}, to, { head: p.head, trn: "" })],
+        ooc: !!(R.stall || R.spin || R.comp), ts: parseCarry(p.mcarry).ts, rnd: false, pts: fps.length ? fps.map(q => ({ c: q.c, r: q.r, hex2: q.hex2, alt: q.alt, head: q.head, trn: q.trn || "" })) : [Object.assign({}, to, { head: p.head, trn: "" })],
         before: state.planes.filter(q => q !== p && q.moved === state.turn).map(q => q.id) };
       n++;
     });

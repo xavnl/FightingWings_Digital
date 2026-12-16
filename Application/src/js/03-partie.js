@@ -116,6 +116,7 @@
         pitch: clamp(Math.round(+p.pitch || 0), -3, 3), bank: norm6(p.bank), mcarry: String(p.mcarry || ""), load: LOADS.includes(p.load) ? p.load : "",
         flaps: ["mvr", "land"].includes(p.flaps) ? p.flaps : "",   // volets déployés en fin de tour précédent (5.8.1, 16.3.1)
         gear: p.gear === "down" ? "down" : "",                      // train sorti en fin de tour précédent (16.3.1)
+        brakes: clamp(Math.round(+p.brakes || 0), 0, 10), wingLoad: !!p.wingLoad,   // aérofreins ouverts (decel par tour, 4.2) ; charge sous les ailes (12.0)
         pq: PQ.includes(p.pq) ? p.pq : "Regular", ace: !!p.ace, hero: !!p.hero, gifted: !!p.gifted, crack: clamp(Math.round(+p.crack || 0), 0, 2),
         // qualité du co-pilote (13.2 : un niveau de moins que le pilote, pas < recrue) : défaut recalculé tant que rien n'a
         //  été choisi à la main ; utilisée dès que le co-pilote prend les commandes à la place du pilote (11.3, lot 23/25)
@@ -219,7 +220,7 @@
     return (!!nick && a === nn(nick)) || nn(card.name).startsWith(a);
   }
   const HEX_RE = /^(.*?)\s*[=,:]?\s*(\d{4}(?:\s*[\/|]\s*\d{4})?)(?:(?:[a-z]{1,4})?\s*[,\s]\s*|(?=[NESW]{1,3}\b))(NNE|NNW|SSE|SSW|NE|NW|SE|SW|N|E|S|W)(?![A-Za-z])\s*(.*)$/i;
-  const CARRY_TOK = /^(\d+(N?(EZ|TT|HT|BT|ET)[LR]|S?R[LR]|SS[LR]|SK[LR]|ST[LR])\*?|SPIN\d+[LR]|IDLE|(NG|DD|COMP|GLOC)\d+)$/i;   // reports écrits sans crochets (« CL, 3SSR »)
+  const CARRY_TOK = /^(\d+(N?(EZ|TT|HT|BT|ET)[LR]|S?R[LR]|SS[LR]|SK[LR]|ST[LR])\*?|SPIN\d+[LR]|IDLE|TSC|(NG|DD|COMP|GLOC|TS)\d+)$/i;   // reports écrits sans crochets (« CL, 3SSR »)
   //  Écritures des joueurs acceptées aussi (tour 1 de Vicious Bees, 12/12/2026) : « (0.0, 0) » / « (-1.0, 1TTL) » = report d'accel
   //  puis de virage ; « (IF) », « (OOF) » (dans / hors formation) et « (Reg) », « (Grn) », « (Vet Ace) » ignorés ; « <<<…>>> »
   //  (annonce de tir) et « / Bob K (Green) » en fin de ligne retirés ; « [Nav FG to left side, 10-11] » = côté de l'arme à main ;

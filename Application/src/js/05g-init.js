@@ -26,8 +26,8 @@
   const alive = () => state.planes.filter(p => !p.status);
   const enemies = (p, q) => p.side !== q.side;
   const minSpeedOf = p => stallMin(p, bandOf(p.alt));                  // becs (5.8) : veteran / gifted jusqu'à 0.5 sous la mini ajustée
-  // hors de contrôle (classe U, 8.1) : en vrille, décroché, en compressibilité
-  const isOoc = p => { const cs = parseCarry(p.mcarry); return !!cs.spin || !!cs.comp || !!cs.hh || (minSpeedOf(p) !== null && p.speed < minSpeedOf(p)); };
+  // hors de contrôle (classe U, 8.1) : en vrille, décroché, en compressibilité, en turn stall (4.6)
+  const isOoc = p => { const cs = parseCarry(p.mcarry); return !!cs.spin || !!cs.comp || !!cs.hh || !!cs.ts || (minSpeedOf(p) !== null && p.speed < minSpeedOf(p)); };
   const isSpinning = p => !!parseCarry(p.mcarry).spin;
   // classe d'agilité de la fiche (8.1) : « LD » = L (bombardier en piqué), « MF » = M (chasseur), « SH » = H
   const cardCls = p => ((adcOf(p) && adcOf(p).cls) || "F").toUpperCase();
@@ -68,7 +68,7 @@
   // dans une formation fixe en ce moment (classe X) : membre dans les paramètres de son leader, ou leader d'au moins un membre dans les paramètres
   function inFixed(p, I) {
     const memo = (I && I.fixed) || null; if (memo && memo[p.id] !== undefined) return memo[p.id];
-    if (pilotGone(p)) return false;                                     // pilote évanoui : vol au hasard (5.7.1)
+    if (flyRandom(p)) return false;                                     // pilote évanoui : vol au hasard (5.7.1)
     if (formTypeOf(p) !== "fixed" || (p.fixOut || 0) >= state.turn) return false;
     const l = leaderOf(p);
     if (l && formTypeOf(l) === "fixed") return formationCheck(p, l).ok;
@@ -189,7 +189,7 @@
     // état au début du tour, figé : hors de contrôle, non repéré, formations
     //  (pilote évanoui, vol au hasard : avant tous les autres de sa classe, 5.7.1, comme les avions U)
     I.ooc = {}; I.gone = {}; I.unsighted = {}; I.fixed = {}; I.inForm = {};
-    alive().forEach(p => { I.gone[p.id] = pilotGone(p); I.ooc[p.id] = isOoc(p) || I.gone[p.id]; I.unsighted[p.id] = isUnsighted(p); });
+    alive().forEach(p => { I.gone[p.id] = flyRandom(p); I.ooc[p.id] = isOoc(p) || I.gone[p.id]; I.unsighted[p.id] = isUnsighted(p); });
     alive().forEach(p => { I.fixed[p.id] = inFixed(p); const l = leaderOf(p); I.inForm[p.id] = !!(l && formationCheck(p, l).ok); });
     alive().forEach(p => {
       const d = dieRoll(10, "initiative", p), mods = initMods(p), mod = mods.reduce((t, m) => t + m[0], 0);
@@ -307,7 +307,7 @@
       const r = I.rolls[p.id], mods = initMods(p);
       return "<tr" + (p === selected ? ' class="row sel"' : ' class="row"') + ' data-id="' + p.id + '"><td>' + (i + 1) + "</td><td>" + dotHtml(p) + esc(callsign(p)) + "</td><td>" + esc(O.grp[p.id]) + (O.isO(p) ? " · U" : "") +
         "</td><td>" + r.d + (mods.length ? " " + mods.map(m => (m[0] > 0 ? "+" : "") + m[0] + " " + m[1]).join(", ") : "") + " = <b>" + r.fin + "</b>" + (r.tb.length ? " <small>tie-break " + r.tb.join(", ") + "</small>" : "") +
-        "</td><td>" + (O.follows[p.id] ? esc(O.follows[p.id].why) : O.isO(p) ? ((I.gone || {})[p.id] ? "pilot unconscious, random flight: first in its class (5.7.1)" : "out of control: first in its class (8.1)") : O.uns(p) ? "unsighted: moves last (8.1.2)" : "") + "</td><td>" + (p.moved === state.turn ? "✓ moved" : "") + "</td></tr>";
+        "</td><td>" + (O.follows[p.id] ? esc(O.follows[p.id].why) : O.isO(p) ? ((I.gone || {})[p.id] ? "random flight: first in its class (5.7.1)" : "out of control: first in its class (8.1)") : O.uns(p) ? "unsighted: moves last (8.1.2)" : "") + "</td><td>" + (p.moved === state.turn ? "✓ moved" : "") + "</td></tr>";
     }).join("");
     $("inSides").textContent = Object.keys(I.sides).map(c => "Class " + c + ": " + Object.keys(I.sides[c]).map(s => SIDES[s].name + " " + I.sides[c][s]).join(", ") + " (lower moves first)").join(" · ");
   }

@@ -867,6 +867,14 @@
       const last = st.slice().sort((x, y) => ((thisMove(y) || {}).seq || 0) - ((thisMove(x) || {}).seq || 0))[0];
       out.push({ kind: "stack", p: last, pool: st.filter(q => q !== last), why: enemy ? "enemy in the stack" : "over the safe stacking limit (" + st.length + ")" });
     });
+    // à portée 0 d'un avion hors de contrôle (3.3) : vol au hasard ou turn stall, ou décroché / en vrille à la même altitude ou au-dessus
+    A.forEach(p => {
+      const m = thisMove(p); if (!m) return;
+      const txt = m.rnd ? "flying randomly" : m.ts ? "turn stalled" : m.ooc ? "out of control" : ""; if (!txt) return;
+      const near = A.filter(q => q !== p && rangeHex(p, q) === 0 && vertRange(Math.abs(p.alt - q.alt)) === 0 && !(posName(q) === posName(p) && q.alt === p.alt) &&
+        (m.rnd || m.ts || p.alt >= q.alt) && !tailDeclared(p.id, q.id) && !tailDeclared(q.id, p.id));
+      if (near.length) out.push({ kind: "ooc", p, pool: near, why: txt + ", range 0 to another aircraft" });
+    });
     (state.shots || []).filter(s => s.turn === state.turn && s.range === 0 && !s.tail && !tailDeclared(s.sh, s.tg) && !s.def && !s.jett && !s.aborted).forEach(s => {
       const p = state.planes.find(q => q.id === s.sh), t = state.planes.find(q => q.id === s.tg);
       if (p && !p.status && t) out.push({ kind: "shot0", p, pool: [t], why: "range 0 attack on " + callsign(t) });

@@ -36,9 +36,9 @@
   const count = (p, c) => (p.crits || []).filter(x => x === c).length;
   const isSevere = p => { const a = adcOf(p); return !!(a && a.dmg && (p.hits || 0) > a.dmg[0]); };
   //  chargé : maxi et piqué −0.5, mini (palier et virages) +0.5, puissance 2/3 ; surchargé : −1.0, +1.0, +1 bank / slip, puissance 1/2
-  //  (le +1 bank / slip des avions chargés qui portent ≥ 1/2 de la charge sous les ailes n'est pas appliqué : à cocher plus tard)
+  //  (chargé : +1 bank / slip aussi si la moitié de la charge ou plus est sous les ailes, p.wingLoad, case de l'onglet Maneuver)
   const loadOf = p => p.load === "overloaded" ? { k: "overloaded", max: -1, min: 1, dive: -1, bank: 1, pw: 2, ceil: 2 } :
-    p.load === "loaded" ? { k: "loaded", max: -0.5, min: 0.5, dive: -0.5, bank: 0, pw: 3, ceil: 1 } : { k: "", max: 0, min: 0, dive: 0, bank: 0, pw: -1, ceil: 0 };
+    p.load === "loaded" ? { k: "loaded", max: -0.5, min: 0.5, dive: -0.5, bank: p.wingLoad ? 1 : 0, pw: 3, ceil: 1 } : { k: "", max: 0, min: 0, dive: 0, bank: 0, pw: -1, ceil: 0 };
   //  critiques (Combat Tables page 2) : longeron / queue −1.0 au piqué sûr chacun ; ailerons « +1 Bank / Slip » (pas de snap) ;
   //  gouvernail (pas de snap, slip, skid, sortie de vrille) ; profondeur (TT au plus) ; commandes molles (un rythme de moins) ;
   //  manette des gaz (cruise au plus) ; peau déchirée « +1 Decel » ; plus d'un pas de puissance perdu : pas d'urgence (11.3)
@@ -71,9 +71,12 @@
   };
   //  pour le combat de ce tour : le report « GLOCn » est déjà compté par le mouvement, p.glocC dit si le tour est encore perdu
   const pilotOutNow = p => { const P = livePilots(p); return pilotGone(p) || (P.length > 0 && P.every(i => asleep(p, i))); };
+  // recrue sortie d'un turn stall au tour précédent : vole ce tour au hasard (« Turn Stall Confusion », 4.6.1) ; l'équipage, lui, est valide
+  const confused = p => parseCarry(p.mcarry).conf;
+  const flyRandom = p => pilotGone(p) || confused(p);
   // puissance imposée (celle du dernier mouvement) : manette bloquée (Combat Tables page 2) ou pilotes hors de combat (5.7.1) ; null = libre
   function powerLock(p) {
-    const D = dmgOf(p); if (!D.jammed && !pilotGone(p)) return null;
+    const D = dmgOf(p); if (!D.jammed && !flyRandom(p)) return null;
     if (parseCarry(p.mcarry).idle) return "idle";
     const m = p.mvT || {}, third = String(fvt(powerMax(p, bandOf(p.alt), p.speed) || 0, 1));
     const v = m.pw !== undefined && m.pw !== null ? m.pw : ({ idle: "idle", emer: "emer", cruise: third })[m.setting] || "max";
@@ -298,7 +301,7 @@
         const o = { id: dir + ":" + (e.ng ? "NG" : "") + e.rate + ":" + e.steps, dir, e, endPos, rule: fattRule(e, fps, low), ok: true, why: "" };
         const m = rateMin(p, band, e.rate, e.ng, dir === "push");
         if (m === null) { o.ok = false; o.why = (e.ng ? "NG " : "") + e.rate + " rate: none on the data card at this band"; }
-        else if (s < m) { o.ok = false; o.why = (e.ng ? "NG " : "") + e.rate + " transition needs speed " + fmt1(m) + " (start speed " + fmt1(s) + ", " + (e.ng ? "6.5" : "6.1") + ")"; }
+        else if (s < m) { o.ok = false; o.slow = true; o.why = (e.ng ? "NG " : "") + e.rate + " transition needs speed " + fmt1(m) + " (start speed " + fmt1(s) + ", " + (e.ng ? "6.5" : "6.1") + ")"; }
         else if (e.rate === "ET" && p.pq === "Recruit") { o.ok = false; o.why = "recruits may not use the ET rate (13.1)"; }
         else if ((e.rate === "BT" || e.rate === "ET") && dmgOf(p).noBT) { o.ok = false; o.why = "critical hit « No BTs, ETs »"; }
         else if (e.rate !== "Free" && RATES.indexOf(e.rate) + (e.ng ? 1 : 0) > rateCap(p, band, s)) { o.ok = false; o.why = (e.ng ? "NG " : "") + e.rate + " rate: not allowed by the damage (elevators or jamming cables: TT at most; sluggish controls: one rate less)"; }
@@ -314,9 +317,9 @@
   //  virage « 2HTR » (FPs, rythme, sens ; « 2NHTR » = virage NG, 5.9), roulis « 1RL » / « 1SRL » (snap), slip « 3SSR », skid « 3SKL »,
   //  skidding turn « 3STL » ; vrille « SPIN2L » ; idle forcé « IDLE » (4.3.1) ; tours d'effets NG « NG2 » (3.6) ; tours de piqué
   //  dangereux « DD1 » (4.7) ; compressibilité « COMP1 » (4.7) ; black / red out « GLOC3 » (5.7) ; hammerhead déclaré « HH »
-  //  (7.0, résolu au début du tour suivant) ; le reste (« MF », « SD ») est gardé.
+  //  (7.0, résolu au début du tour suivant) ; turn stall « TS3 » = FPs encore à jouer, « TSC » = recrue désorientée (4.6.1) ; le reste (« MF », « SD ») est gardé.
   function parseCarry(t) {
-    const cs = { turn: null, roll: null, slip: null, spin: null, idle: false, ng: 0, dd: 0, comp: 0, gloc: 0, hh: false, notes: [] };
+    const cs = { turn: null, roll: null, slip: null, spin: null, idle: false, ng: 0, dd: 0, comp: 0, gloc: 0, hh: false, ts: 0, conf: false, notes: [] };
     String(t || "").replace(/\b(S[SKT])([LR])\s+(\d+)\s*\/\s*\d+/gi, "$3$1$2").split(/[\s,]+/).filter(Boolean).forEach(tok => {
       let m;
       if ((m = /^SPIN(\d+)([LR])$/i.exec(tok))) cs.spin = { n: +m[1], dir: m[2].toUpperCase() };
@@ -325,6 +328,8 @@
       else if ((m = /^(\d+)(SS|SK|ST)([LR])$/i.exec(tok))) cs.slip = { fps: +m[1], kind: { SS: "slip", SK: "skid", ST: "skidturn" }[m[2].toUpperCase()], side: m[3].toUpperCase() };
       else if (/^IDLE$/i.test(tok)) cs.idle = true;
       else if (/^HH$/i.test(tok)) cs.hh = true;
+      else if (/^TSC$/i.test(tok)) cs.conf = true;
+      else if ((m = /^TS(\d+)$/i.exec(tok))) cs.ts = +m[1];
       else if ((m = /^(NG|DD|COMP|GLOC)(\d+)$/i.exec(tok))) cs[m[1].toLowerCase()] = +m[2];
       else cs.notes.push(tok);
     });
@@ -340,6 +345,8 @@
     if (cs.slip) out.push(cs.slip.fps + SLIP_CODE[cs.slip.kind] + cs.slip.side);
     if (cs.idle) out.push("IDLE");
     if (cs.hh) out.push("HH");
+    if (cs.ts) out.push("TS" + cs.ts);
+    if (cs.conf) out.push("TSC");
     ["ng", "dd", "comp", "gloc"].forEach(k => { if (cs[k]) out.push(k.toUpperCase() + cs[k]); });
     return out.concat(cs.notes || []).join(" ");
   }
@@ -362,7 +369,10 @@
   const pName = pos => posName(pos);
 
   // ---- plan par défaut : puissance militaire maxi, pas de transition, pas de ligne ----
-  function defaultPlan(p) { return { power: "max", trans: "keep", oc: 0, end: "", fix: "nose", brakes: 0, lines: [] }; }
+  //  volets, train et aérofreins : comme au tour précédent tant que le joueur n'y touche pas (4.2, 16.3.1) ; turn stall en cours : 1re ligne
+  function defaultPlan(p) {
+    return { power: "max", trans: "keep", oc: 0, end: "", fix: "nose", brakes: p.brakes || 0, flaps: p.flaps || "", gear: p.gear || "", lines: parseCarry(p.mcarry).ts ? [{ h: 0, v: 0, act: "tstall" }] : [] };
+  }
   const planOf = p => (p.mv = p.mv && Array.isArray(p.mv.lines) ? p.mv : defaultPlan(p));
 
   const modTxt = m => m ? (m > 0 ? " + " : " − ") + Math.abs(m) : "";
@@ -371,19 +381,30 @@
   // modificateurs des jets de décrochage en vrille et de sortie de vrille (4.5, Flight Tables page 2), en points de percentile
   function stallMods(p, mv, cs, spinning) {
     const M = [], add = (v, t) => { if (v) M.push({ v, t }); }, a = adcOf(p) || {}, multi = engCount(p) > 1;
-    if (!spinning && cs.turn) add(5, "turn carry");
+    if (!spinning && (cs.turn || (p.mvT && p.mvT.turn === state.turn - 1 && p.mvT.fof))) add(5, cs.turn ? "turn carry" : "just faced");
     if (hasSlats(p)) add(-15, "slatted wings");
     if (/contra/i.test(a.notes || "")) add(-15, "contra-rotating props");
     const pw = mv.power === "emer" ? "emer" : mv.power === "idle" ? "idle" : mv.power === "max" || +mv.power > fvt(powerMax(p, bandOf(p.alt), p.speed) || 0, 1) ? "mil" : "cruise";
     if (pw === "mil") add(multi ? 5 : 10, (multi ? "multi" : "single") + "-engine, military power");
     if (pw === "emer") add(multi ? 10 : 15, (multi ? "multi" : "single") + "-engine, emergency power");
-    add({ Recruit: 10, Green: 5, Veteran: -10 }[p.pq] || 0, p.pq.toLowerCase() + " pilot");
-    if (p.gifted) add(-10, "gifted pilot");
+    // vrille volontaire (4.5) : modificateurs négatifs du pilote inversés, +20
+    const ds = !spinning && mv.dspin && mayForceSpin(p);
+    add({ Recruit: 10, Green: 5, Veteran: ds ? 10 : -10 }[p.pq] || 0, p.pq.toLowerCase() + " pilot");
+    if (p.gifted) add(ds ? 10 : -10, "gifted pilot");
+    if (ds) add(20, "deliberate spin");
+    if (!spinning && pilotGone(p)) add(30, "no pilot flying");
     add(wiaMod(p), "pilot wounded" + (wiaMod(p) > 20 ? " twice (doubled, 11.3)" : ""));
     if (spinning && dmgOf(p).rudder) add(30, "rudder knocked out");
     if (isSevere(p)) add(10, "severe damage");
     return M;
   }
+  const mayForceSpin = p => (p.pq === "Regular" || p.pq === "Veteran" || !!p.gifted) && !pilotGone(p);
+  // ---- turn stall (4.6.1) : jets (D5 de durée, D10 sens, D5 FPs de roulis) et durée en FPs ----
+  //  durée = D5 + 1 veteran, 2 regular, 3 green, 6 recruit, −1 gifted ; jamais plus de 2 × la vitesse
+  const rollTs = p => { const a = dieRoll(10, "turn stall duration, D5 (4.6.1)", p), b = dieRoll(10, "turn stall roll (odd left, even right, 4.6.1)", p), c = dieRoll(10, "turn stall, FPs of stall-rolling, D5 (4.6.1)", p);
+    return { d5: Math.ceil(a / 2), dir: b % 2 ? "L" : "R", rf: Math.ceil(c / 2) }; };
+  const tsMod = p => ({ Veteran: 1, Regular: 2, Green: 3, Recruit: 6 }[p.pq] || 2) - (p.gifted ? 1 : 0);
+  const tsDur = (p, t, s) => Math.max(1, Math.min(Math.floor(2 * s + 1e-9), t.d5 + tsMod(p)));
   const modsSum = M => M.reduce((t, m) => t + m.v, 0);
   const modsTxt2 = M => M.length ? " (" + M.map(m => (m.v > 0 ? "+" : "−") + Math.abs(m.v) + " " + m.t).join(", ") + ")" : "";
   // modificateurs du piqué dangereux (4.7) : +5 par 0.5 au-dessus, +5 par tour de suite après le premier, +20 sévère, +10 par longeron / queue
@@ -440,13 +461,18 @@
   //  palier) ; un élément impossible est laissé de côté (« if not able, then no change »). Puissance, volets et train : inchangés.
   function randomSim(p) {
     const o = planOf(p), lock = powerLock(p), r = o.rnd, cs = parseCarry(p.mcarry);
-    const base = Object.assign(defaultPlan(p), { ooc: o.ooc, dd: o.dd, comp: o.comp, wallow: o.wallow, cab: o.cab, hhRoll: o.hhRoll, hhBank: o.hhBank, rec: o.rec,
+    const base = Object.assign(defaultPlan(p), { ooc: o.ooc, dd: o.dd, comp: o.comp, wallow: o.wallow, cab: o.cab, hhRoll: o.hhRoll, hhBank: o.hhBank, rec: o.rec, ts: o.ts, lines: [],
       power: lock === null ? "max" : lock, flaps: p.flaps || "", gear: p.gear || "", rndPlan: true });
     const run = m => { const q = Object.assign({}, base, m), R = simulate(Object.assign({}, p, { mv: q })); R.mvUsed = q; R.random = true; return R; };
     const R0 = run({});
     if (cs.spin || cs.hh || R0.oocNeed || R0.comp || (R0.compNeed && !base.comp)) return R0;   // décrochage, vrille, compressibilité : joués comme d'habitude
+    if (cs.ts || R0.tsNeed) {                                      // turn stall reporté ou forcé : joué d'abord, le reste droit devant
+      if (!cs.ts && !o.ts) return R0;
+      const R1 = run({ lines: [{ act: "tstall" }] }), x = R1.lines[0] || { h: 0, v: 0 }, n = R1.fps - x.h - x.v, v = Math.min(n, Math.max(0, (R1.vLo || 0) - x.v));
+      return run({ lines: [{ act: "tstall" }].concat(v ? { h: 0, v, act: "fly" } : [], n - v ? { h: n - v, v: 0, act: "fly" } : []) });
+    }
     const others = R0.errs.filter(e => !/^the lines use|FPs, the lines have/.test(e));
-    if (!r) { R0.rndNeed = true; R0.errs = others.concat("pilot unconscious: roll on the Random Flight Table before moving (5.7.1)"); return R0; }
+    if (!r) { R0.rndNeed = true; R0.errs = others.concat((pilotGone(p) ? "pilot unconscious" : "recruit confused after a turn stall") + ": roll on the Random Flight Table before moving (5.7.1)"); return R0; }
     const inv = isInv(p.bank), vert = Math.abs(p.pitch) === 3, up = r.att >= 8, down = r.att <= 5, rate = r.att === 4 || r.att === 5 ? "Free" : "EZ";
     let tr = null;
     if ((up && p.pitch < 3) || (down && p.pitch > -3)) {
@@ -487,12 +513,12 @@
     did.push("attitude D10 " + r.att + " = " + (up ? "raise nose, EZ rate" : down ? "lower nose, " + (rate === "Free" ? "free" : "EZ") + " rate" : "no change") + ((up || down) && !used[0] ? " (not able: no change)" : ""));
     did.push("bank D10 " + r.bank + " = " + (r.bank <= 3 ? "roll left" : r.bank >= 8 ? "roll right" : "no change") + (snap ? " (the snap roll in progress is finished first, 7.0)" : rdir && !used[1] ? " (not able)" : ""));
     if (side) did.push("turn D10 " + r.turn + " = " + (r.turn <= 3 ? "EZ" : r.turn <= 5 ? "TT" : "no turn") + (r.turn <= 5 && level ? " (rolling toward LV / IV: no turn)" : trate && !used[2] ? " (not able)" : trate && vert && !R.hTot ? " (pure vertical flight: no turn)" : trate && used[2] !== trate ? " (TT not possible: EZ)" : ""));
-    R.notes.unshift("Pilot unconscious, random flight (5.7.1): " + did.join("; ") + "; max VFPs and OC, power setting unchanged");
+    R.notes.unshift((pilotGone(p) ? "Pilot unconscious, random flight (5.7.1): " : "Recruit confused after a turn stall, random flight (4.6.1, 5.7.1): ") + did.join("; ") + "; max VFPs and OC, power setting unchanged");
     return R;
   }
 
   function simulate(p) {
-    if (adcOf(p) && pilotGone(p) && !planOf(p).rndPlan) return randomSim(p);
+    if (adcOf(p) && flyRandom(p) && !planOf(p).rndPlan) return randomSim(p);
     const a = adcOf(p), R = { errs: [], warns: [], lines: [], acc: [], dec: [], notes: [], track: [], gUse: [] };
     let mv = planOf(p);
     const err = t => R.errs.push(t), warn = t => R.warns.push(t);
@@ -644,7 +670,7 @@
     } else if (mv.trans && mv.trans !== "keep") {
       trans = opts.find(o => o.id === mv.trans) || null;
       if (!trans) err("this transition is not possible from " + attLabel(sPos, sInv) + ": choose again (6.1)");
-      else { if (!trans.ok) err(trans.why); endPos = trans.endPos; }
+      else { if (!trans.ok) { err(trans.why); if (trans.slow) R.tsOffer = { tr: true, rate: trans.e.rate, ng: trans.e.ng }; } endPos = trans.endPos; }
     }
     const endPitch0 = ATT_PITCH[endPos];
     const ng = !!(trans && trans.e.ng), pull = !!(trans && trans.dir === "pull");
@@ -680,6 +706,40 @@
     const vDir = rule.sign || Math.sign(endPitch0) || Math.sign(p.pitch);
     R.vDir = vDir;
     if (auto) mv = Object.assign({}, mv, { trans: "keep", end: "", lines: [rule.vHi ? { h: 0, v: rule.vHi, act: "fly" } : null, fps - rule.vHi ? { h: fps - rule.vHi, v: 0, act: "fly" } : null].filter(Boolean) });
+    // ---- turn stall (4.6, 4.6.1) ---- volontaire (une ligne « tstall »), forcé (rythme d'un virage reporté trop élevé pour la nouvelle
+    //  vitesse : dès le début) ou reporté (cs.ts FPs restants). La page calcule les FPs de la ligne : VFPs d'abord (mini en montée, maxi en
+    //  piqué), puis HFPs. Erreur de rythme (virage ou transition trop lent : R.tsOffer, bouton de l'onglet) ou volontaire : le 1er FP est celui du virage illégal, perdu, avec le decel et les contrôles de ce rythme.
+    let TS = null;
+    const tsIdx = mv.lines.findIndex(L => L.act === "tstall");
+    R.tsRates = RATES.slice(1).filter(r => { const m = rateMin(p, band, r, false); return m === null || s < m; });
+    if (!auto) {
+      const need = cs.turn && !cs.ts ? rateMin(p, band, cs.turn.rate, cs.turn.ng) : null;
+      if (cs.ts) TS = { carried: true, total: cs.ts, skip: 0 };
+      else if (need !== null && s < need) {
+        R.tsNeed = "carried " + (cs.turn.ng ? "NG " : "") + cs.turn.rate + " turn needs speed " + fmt1(need) + ", start speed " + fmt1(s);
+        if (!mv.ts) { R.tsRoll = true; err("turn stall: " + R.tsNeed + " — roll before moving (4.6)"); }
+        else TS = { fresh: true, skip: 0 };
+      } else if (tsIdx >= 0) {
+        if (!R.tsRates.length && !mv.lines[tsIdx].slip) err("turn stall: fast enough for every turn rate, no deliberate turn stall (4.6)");
+        else if (!mv.ts) { R.tsRoll = true; err("turn stall: roll its duration and stall-rolling before going on (4.6.1)"); }
+        else TS = { fresh: true, deliberate: true, skip: 1 };
+      } else if (mv.ts) err("turn stall declared and rolled: add its « Turn stall » line (4.6)");
+      if (TS) {
+        const tl = mv.lines[tsIdx] || {}, start = !TS.deliberate || tl.tr;   // en turn stall dès le départ, ou transition ratée
+        if (tsIdx < 0 || (!TS.deliberate && tsIdx > 0)) { err("turn stall: it must be the first line of this move (4.6.1)"); R.tsFirst = true; TS = null; }
+        else if (mv.lines.filter(L => L.act === "tstall").length > 1) { err("only one « Turn stall » line"); TS = null; }
+        else {
+          if (start && trans) err("no transition in a move that starts in a turn stall (4.6.1)");
+          else if (trans && trans.e.rv) err("turn stall: not with a transition that needs a reversal (no maneuvers, 4.6.1)");
+          if (TS.fresh) TS.total = tsDur(p, mv.ts, s);
+          const prev = mv.lines.slice(0, tsIdx), sum = k => prev.reduce((t, L) => t + Math.max(0, Math.round(+L[k] || 0)), 0), v0 = sum("v"), left = fps - sum("h") - v0;
+          TS.n = Math.max(0, Math.min(left, TS.skip + TS.total)); TS.left = TS.total - Math.max(0, TS.n - TS.skip);
+          const v = vDir ? Math.min(TS.n, Math.max(0, (vDir > 0 ? rule.vLo : rule.vHi) - v0)) : 0;
+          mv = Object.assign({}, mv, { lines: mv.lines.map((L, i) => i === tsIdx ? Object.assign({}, L, { v, h: TS.n - v }) : L) });
+        }
+      }
+    } else if (cs.ts) R.notes.push("Turn stall ended by the " + (stall ? "stall" : "loss of control") + " (4.5.1)");
+    R.tsLeft = TS ? TS.left : 0; R.tsDone = !!TS;
     // ---- attitude de départ : decel de montée / accel de piqué de la fiche (4.1, 4.2) ----
     if (p.pitch > 0 && a) addD(a.climbDecel * k2, "ca", "start attitude is a climb: ADC climb decel (4.2)");
     if (p.pitch < 0 && a) addA(a.diveAccel, "da", "start attitude is a dive: ADC dive accel (4.1)");
@@ -737,6 +797,7 @@
     let roll = cs.roll ? Object.assign({}, cs.roll, { carried: true, h: 0, v: 0 }) : null;
     let turn = cs.turn ? Object.assign({}, cs.turn, { prog: cs.turn.fps, paid: true, carried: true }) : null;
     let slip = cs.slip ? Object.assign({}, cs.slip, { prog: cs.slip.fps, paid: true, carried: true, ready: cs.slip.fps >= slipNeed(p, s) }) : null;
+    if (TS && !TS.deliberate && (turn || slip || (roll && TS.fresh))) { R.notes.push("Turn stall: carried turn" + (slip ? ", slip" : "") + (roll && TS.fresh ? " and roll" : "") + " lost (4.6.1)"); turn = slip = null; if (TS.fresh) roll = null; }
     if ((auto) && (roll || turn || slip)) { R.notes.push((stall ? "Stalled" : "Compressibility") + ": carried roll / turn / slip lost (4.5.1)"); roll = turn = slip = null; }
     if (ng && turn && !turn.ng) { R.notes.push("NG transition: positive-G turn carry lost (6.5)"); turn = null; }
     if (pull && turn && turn.ng) { R.notes.push("pull transition: NG turn carry lost (6.1.4)"); turn = null; }
@@ -775,10 +836,12 @@
       if ((r === "BT" || r === "ET") && dmgOf(p).noBT) return false;
       const m = rateMin(p, band, r, ngT); return m !== null && s >= m && !!chartEntry(chartS, r);
     };
-    if (turn && !legalRate(turn.rate, turn.ng)) {                  // vitesse changée : rythme permis le plus proche au-dessous
+    if (turn && !R.tsNeed && !legalRate(turn.rate, turn.ng)) {                  // vitesse changée : rythme permis le plus proche au-dessous
       const lower = RATES.slice(0, RATES.indexOf(turn.rate)).reverse().find(r => legalRate(r, turn.ng)) || "EZ";
       R.notes.push("Carried " + turn.rate + " turn: rate not allowed at the new speed, continued at " + lower); turn.rate = lower;
     }
+    // virage trop lent : l'erreur reste affichée, mais la page propose de le jouer en turn stall (4.6, « Oops ») ; renvoie toujours false
+    const offerTs = (i, rate, isNG) => { const m = rateMin(p, band, rate, isNG); if (!R.tsOffer && (m === null || s < m)) R.tsOffer = { i, rate, ng: !!isNG }; return false; };
     const sideOf = d => d === "L" ? -1 : 1;
     const lowX = r => { const x = lowExtra(p, band, r, s, false); if (x) R.giftedLow = true; return x; };   // +1 decel par 30° sous la mini (5.8, 13.3)
     const lowTxt = r => lowExtra(p, band, r, s, false) ? " +1 below the minimum speed (5.8, 13.3)" : "";
@@ -820,15 +883,17 @@
       if (!n && !zero) lerr("no FP on this line");
       if (n && zero) lerr("this action uses no FP: put the FPs on other lines");
       const turning = act === "turn" ? bankDir() : act === "ngturn" ? (bankDir() ? (bankDir() === "L" ? "R" : "L") : "") : "";
-      for (let k = 0; k < h; k++) {
+      const playH = () => { for (let k = 0; k < h; k++) {
         const nx = stepFrom(pos, scr(head));
-        if (!nx) { lerr("off the map" + (pilotGone(p) ? " (random flight: bring all aircraft back first, Map tab, Shift)" : "")); break; }
+        if (!nx) { lerr("off the map" + (flyRandom(p) ? " (random flight: bring all aircraft back first, Map tab, Shift)" : "")); break; }
         pos = nx; seq.push("H"); R.track.push({ c: pos.c, r: pos.r, hex2: pos.hex2, alt, head, fp: true, trn: turning, b: bank });
-      }
+      } };
+      if (act !== "tstall") playH();
       if (v) {
         if (!vDir) lerr("VFPs are not allowed in level flight without a transition (3.6)");
         for (let k = 0; k < v; k++) { alt += vDir * 300; seq.push("V"); R.track.push({ c: pos.c, r: pos.r, hex2: pos.hex2, alt, head, fp: true, trn: turning, b: bank }); }
       }
+      if (act === "tstall") playH();                             // turn stall : les VFPs d'abord (4.6.1)
       const before = used;
       used += n; hTot += h; vTot += v;
       const rolling = ["rollL", "rollR", "snapL", "snapR"].includes(act);
@@ -836,7 +901,11 @@
       // 5.1 : un roulis (même reporté) peut être abandonné à tout moment, sauf un snap roll (7.0) ; le roulis partiel doit être
       //  « défait » (autant de FPs à faire autre chose, ou à rouler en sens inverse) avant un roulis dans l'autre sens
       const dropRoll = why => { R.notes.push((roll.carried ? "Carried " : "") + (roll.snap ? "snap " : "") + "roll " + roll.dir + " abandoned after " + roll.fps + " FP" + (roll.fps > 1 ? "s" : "") + why + " (5.1): " + roll.fps + " FP" + (roll.fps > 1 ? "s" : "") + " of other actions or of rolling back undo it"); undo = { dir: roll.dir, left: roll.fps }; roll = null; };
-      if (roll && !rolling) { if (roll.snap) lerr("a snap roll may not be abandoned: finish it first (7.0)"); else dropRoll(""); }
+      if (act === "tstall" && TS && TS.deliberate) {
+        if (roll || turn || slip) R.notes.push("Turn stall: " + [turn && "turn", roll && "roll", slip && "slip / skid"].filter(Boolean).join(", ") + " in progress lost (4.6.1)");
+        roll = turn = slip = undo = null;
+      }
+      if (roll && !rolling && act !== "tstall") { if (roll.snap) lerr("a snap roll may not be abandoned: finish it first (7.0)"); else dropRoll(""); }
       if (undo && !rolling) { undo.left -= n; if (undo.left <= 0) undo = null; }
       if (slip && !slip.ready && !["slipL", "slipR", "skid", "skidturn"].includes(act)) { R.notes.push((slip.carried ? "Carried " : "") + "slip / skid set-up abandoned (5.4)"); slip = null; }
       if (turn && !["turn", "ngturn", "rv", "free"].includes(act) && !rolling) abandonTurn("");
@@ -845,7 +914,35 @@
       //  réafficher « TIFF » sur l'autre moitié d'une ligne fusionnée virage + roulis (5.2) quand ce moteur-ci les sépare
       //  en deux parties (parts, plus haut) et que celle qui a payé le decel n'est pas celle gardée dans le texte final
       let tiffUsedThisLine = false;
-      if (rolling) {
+      if (act === "tstall") {
+        if (!TS) txt = "TS";
+        else if (TS.carried) txt = "TS " + n + " FP" + (n > 1 ? "s" : "") + " (continued" + (TS.left ? ", " + TS.left + " more next turn" : ", ended") + ")";
+        else {
+          const t = mv.ts, rate = L.rate || "";
+          txt = "TS" + (TS.deliberate && rate ? "(" + (L.ng ? "NG " : "") + rate + (L.tr ? " transition" : "") + ")" : "") + " D5=" + t.d5 + " " + t.dir + " D5=" + t.rf;
+          if (TS.deliberate) {
+            if (!bankDir() && !L.tr) lerr("turn stall: it starts with an illegal turn, bank first (4.6)");
+            else if (L.ng ? !(s < (rateMin(p, band, rate, true) === null ? 99 : rateMin(p, band, rate, true))) : !R.tsRates.includes(rate)) lerr("turn stall: choose a turn rate that is illegal at this speed (" + R.tsRates.join(", ") + ", 4.6)");
+            else {
+              const dr = decelRate(rate, s), td = turnDecel(p, dr);
+              addD((td === undefined || td === null ? turnDecel(p, RATES.slice().reverse().find(r => { const q = turnDecel(p, r); return q !== undefined && q !== null; })) + 1 : td) * k2, rate.toLowerCase(), (L.ng ? "NG " : "") + rate + (L.tr ? " transition" : " turn") + " tried: action lost, its first decel kept (4.6)");
+              R.tsUse = [{ rate, ng: !!L.ng, n: 1 }];              // contrôles d'overstress / GLOC de l'action illégale
+              if (rate === "ET") R.et = true;
+            }
+          }
+          if (!n) lerr("turn stall: no FP left for it in this move, put it earlier");
+          const rf = Math.min(t.rf, TS.total), need = Math.max(1, bankNeed(p, s, t.dir) - 1), b0 = bank, steps = Math.floor(rf / need);
+          addD(5, "ts", "turn stall (4.6.1)"); addD(rf, "ts", "stall-rolling, " + rf + " FP" + (rf > 1 ? "s" : "") + " (4.6.1)");
+          for (let k = 0; k < steps; k++) {                       // roulis de décrochage au rythme du snap ; en vertical, 90° de facing chacun
+            bank = norm6(bank + sideOf(t.dir));
+            if (vertical) { face(3, endPitch0 > 0 ? (t.dir === "L" ? "R" : "L") : t.dir); lastFace = "N"; }
+          }
+          if (rf % need) roll = { dir: t.dir, snap: false, fps: rf % need, h: 0, v: 0, start: used, carried: true };
+          if (b0 !== bank) txt += ", stall-roll " + BANKS[b0] + " to " + BANKS[bank] + (vertical ? ", facing " + HEADINGS[head] : "");
+          R.notes.push((TS.deliberate ? (L.slip ? "Turn stall (" + (L.ng ? "NG " : "") + rate + (L.tr ? " transition" : " turn") + " below its minimum speed): " : "Deliberate turn stall: ") : "Turn stall (" + R.tsNeed + "): ") + "D5 " + t.d5 + modTxt(tsMod(p)) + " (pilot) = " + TS.total + " FP" + (TS.total > 1 ? "s" : "") + (t.d5 + tsMod(p) > TS.total ? " (at most twice the speed)" : "") +
+            "; stall-rolling " + (t.dir === "L" ? "left" : "right") + " " + rf + " FP" + (rf > 1 ? "s" : "") + " at " + need + " per bank step" + (TS.left ? "; " + TS.left + " FP" + (TS.left > 1 ? "s" : "") + " of turn stall next turn" : "") + " (4.6.1)");
+        }
+      } else if (rolling) {
         const dir = act.endsWith("L") ? "L" : "R", snap = act.startsWith("snap"), target = norm6(bank + sideOf(dir));
         const sameSideRoll = target !== 0 && target !== 3 && Math.sign(target) === Math.sign(bank) && bank !== 3;
         // 6.6 : « TIFF » posé directement sur une ligne de roulis qui déclenche ET termine un virage EN ELLE-MÊME (pas de
@@ -873,7 +970,7 @@
           else if (ng) lerr("positive-G turns are not allowed with an NG transition (6.5)");
           else if (L.rate === "ET" && p.pq === "Recruit") lerr("recruits may not use the ET rate (13.1)");
           else if (capped(L.rate, false)) lerr(capTxt(L.rate));
-          else if (!legalRate(L.rate, false)) lerr(L.rate + " rate not allowed at speed " + fmt1(s) + " in band " + band + (L.rate === "EZ" ? "" : " (minimum " + (rateMin(p, band, L.rate, false) === null ? "–" : fmt1(rateMin(p, band, L.rate, false))) + ", 5.2)"));
+          else if (!legalRate(L.rate, false)) offerTs(i, L.rate, false) || lerr(L.rate + " rate not allowed at speed " + fmt1(s) + " in band " + band + (L.rate === "EZ" ? "" : " (minimum " + (rateMin(p, band, L.rate, false) === null ? "–" : fmt1(rateMin(p, band, L.rate, false))) + ", 5.2)"));
           else turn = { rate: L.rate, dir: bankDir(), ng: false, prog: 0, paid: false, second: false };
         }
         if (turn && !(sameSideRoll && !snap && !turn.ng && turn.dir === bankDir())) abandonTurn(target === 0 || target === 3 ? "rolling toward " + BANKS[target] : "rolled");
@@ -970,7 +1067,7 @@
         else if (isNG && !/^(F|L|MF)/.test(cls)) lerr("NG turns: F, L or MF class only (5.9)");
         else if (isNG && rate === "ET") lerr("NG turns: up to the BT rate (5.9)");
         else if (capped(rate, isNG)) lerr(capTxt(rate));
-        else if (!legalRate(rate, isNG)) lerr((isNG ? "NG " : "") + rate + " rate not allowed at speed " + fmt1(s) + " in band " + band + (rate === "EZ" && !isNG ? "" : " (minimum " + (rateMin(p, band, rate, isNG) === null ? "–" : fmt1(rateMin(p, band, rate, isNG))) + (isNG ? ", one rate higher for NG" : "") + ", 5.2)"));
+        else if (!legalRate(rate, isNG)) offerTs(i, rate, isNG) || lerr((isNG ? "NG " : "") + rate + " rate not allowed at speed " + fmt1(s) + " in band " + band + (rate === "EZ" && !isNG ? "" : " (minimum " + (rateMin(p, band, rate, isNG) === null ? "–" : fmt1(rateMin(p, band, rate, isNG))) + (isNG ? ", one rate higher for NG" : "") + ", 5.2)"));
         else if (p.pq === "Recruit" && rate === "ET") lerr("recruits may not use the ET rate (13.1)");
         else {
           if (turn && (turn.dir !== dir || turn.rate !== rate || !!turn.ng !== isNG)) {
@@ -1052,6 +1149,10 @@
           if (!nx) lerr("off the map");
           else { pos = nx; R.track[R.track.length - 1] = { c: pos.c, r: pos.r, hex2: pos.hex2, alt, head, fp: true, trn: "", b: bank }; }
           txt = "X" + SLIP_PBEM[slip.kind] + slip.side;
+          if (L.drop) {                                          // 5.4 : slip du côté du bank, 100 ft au choix (accel de piqué normal)
+            if (slip.kind !== "slip" || !bank) lerr("losing 100 ft: only when executing a slip with the wings banked (5.4)");
+            else { alt -= 100; R.track[R.track.length - 1].alt = alt; txt += ", -100 ft"; }
+          }
           if (slip.kind === "skidturn") { if (+L.fac !== 0) { face(1, bankDir()); txt += " 30" + bankDir() + " to " + HEADINGS[head]; } else txt += " 0" + slip.side; }
           slip = null;
         }
@@ -1106,7 +1207,7 @@
     else {
       if (vTot < rule.vLo || vTot > rule.vHi) err((trans ? trans.e.label + " transition (" + trans.e.code + ")" : "Standard Altitude Change Table, " + attLabel(sPos, sInv)) + ": " +
         (rule.vLo === rule.vHi ? rule.vLo + " VFP" + (rule.vLo > 1 ? "s" : "") : rule.vLo + " to " + rule.vHi + " VFPs") + " with " + fps + " FPs, the lines have " + vTot + " (6.1, 6.2)");
-      if (rule.first && rule.first.n) {
+      if (rule.first && rule.first.n && !TS) {
         const T = rule.first.type, idx = seq.findIndex(x => x !== T);
         if (idx >= 0 && idx < rule.first.n) err("two-part code: the first " + rule.first.n + " FP" + (rule.first.n > 1 ? "s" : "") + " must be " + (T === "H" ? "HFPs" : "VFPs") + " (6.1.1)");
       }
@@ -1114,28 +1215,30 @@
     if (trans && trans.e.rv && !rvDone) err("this transition needs a mandatory reversal (" + rvText(trans.e.rv) + "): add a « Reversal » line (6.4)");
     // ---- I. fin du mouvement : corrections NG / inversé (5.5, 5.9), OC (6.1.3), reverse optionnel (6.4), HFP gratuit (6.2) ----
     let endPos2 = endPos, fixFt = 0;
+    // nez un pas vers la terre, d'après le bank de FIN (un roulis a pu passer à l'endroit / à l'envers) : push à l'endroit, pull inversé
+    const earthStep = i => { const q = attOf(ATT_PITCH[i], bank); return q === 9 ? 9 : isInv(bank) ? (q + 1) % 12 : (q + 11) % 12; };
     const invLevelTurn = !trans && !auto && p.pitch === 0 && invPosFac > 0;
     const fixFac = ngUprightFac + (invLevelTurn ? invPosFac : 0);
     R.fixNeed = fixFac ? (ngUprightFac ? "upright NG turns (5.9)" : "inverted level turns (5.5)") : "";
     if (fixFac) {
       if (mv.fix === "alt") { fixFt = -Math.min(fixFac, up1(fvt(fps, 1))) * 100; R.fixTxt = "lose " + (-fixFt) + " ft (100 ft per 30°, at most 1/3 of the FPs)"; }
       else {
-        if (invLevelTurn && !ngUprightFac) endPos2 = 7;          // (INV) → (SHD)
-        else if (endPos2 !== 9) endPos2 = isInv(bank) ? (endPos2 + 1) % 12 : (endPos2 + 11) % 12;
+        endPos2 = earthStep(endPos2);
         R.fixTxt = "nose one step toward the earth, to " + attLabel(endPos2, isInv(bank)) + " (no cost)";
       }
       R.notes.push("After " + R.fixNeed + ": " + R.fixTxt);
       alt += fixFt;
       if (fixFt) R.track.push({ c: pos.c, r: pos.r, hex2: pos.hex2, alt, head, b: bank });
     }
+    if (TS && TS.fresh) { endPos2 = earthStep(endPos2); R.notes.push("End of the move in which the turn stall started: nose one step toward the earth, to " + attLabel(endPos2, isInv(bank)) + ", no decel (4.6.1)"); }
     const endPitch = ATT_PITCH[endPos2];
     // OC permis par l'attitude de fin (Standard Altitude Change Table) ; « no OC+ », « Max OC– » des codes FATT
     const eSt = Math.abs(endPitch);
     let ocUp = 0, ocDn = 0;
     if (pureV || (eSt === 0)) { const q = up1(fvt(fps, 0)); ocUp = q; ocDn = q; }
     else { const q = dn1(fvt(fps, [0, 1, 2, 1][eSt])); if (endPitch > 0) ocUp = q; else ocDn = q; }
-    if ((trans && trans.e.noOcUp) || invLevelTurn || auto) ocUp = 0;
-    const ocForced = (trans && trans.e.maxOcDown) || (auto && endPitch <= 0);
+    if ((trans && trans.e.noOcUp) || invLevelTurn || auto || R.tsLeft) ocUp = 0;   // encore en turn stall à la fin : pas d'OC en montée, maxi vers le bas sinon (4.6.1)
+    const ocForced = (trans && trans.e.maxOcDown) || ((auto || R.tsLeft) && endPitch <= 0);
     R.ocUp = ocUp * 100; R.ocDn = ocDn * 100; R.ocForced = ocForced;
     let oc = Math.round(+mv.oc || 0);
     if (ocForced) oc = -ocDn * 100;
@@ -1154,7 +1257,7 @@
       if (Math.abs(endPitch) !== 3) err("optional reverse: end attitude must be vertical (6.4)");
       if (vTot <= hTot) err("optional reverse: more VFPs than HFPs needed (6.4)");
       if (trans && trans.e.rv) err("optional reverse: not with a mandatory reversal (6.4)");
-      if (auto) err("optional reverse: not while out of control (6.4)");
+      if (auto || R.tsLeft) err("optional reverse: not while out of control (6.4)");
       if (!banked && deg !== 180) err("bank " + BANKS[bank] + ": the reverse is 180° (6.4.1)");
       if (banked && deg === 180) err("banked: the reverse is 120° or 150° (6.4.1)");
       // LV / IV (6.4.1) : sens au choix du joueur (mv.endDir), onglet Maneuver
@@ -1184,6 +1287,7 @@
       if (turn.carried && turn.prog >= req && !parts.some(([L]) => L.act === "turn" || L.act === "ngturn")) warn("carried turn met its FP requirement: it must face or be abandoned this move (5.2)");
       if (turn.prog) ncs.turn = { fps: turn.prog, ng: turn.ng, rate: turn.rate, dir: turn.dir, second: turn.second };
     }
+    if (TS) { ncs.ts = TS.left; if (!TS.left && p.pq === "Recruit") { ncs.conf = true; R.notes.push("Recruit confused by the turn stall: random flight next turn (4.6.1)"); } }
     if (roll) ncs.roll = { fps: roll.fps, dir: roll.dir, snap: roll.snap };
     if (slip) ncs.slip = { fps: slip.prog, kind: slip.kind, side: slip.side };
     if (ngEff) {
@@ -1200,10 +1304,11 @@
     const D0 = dmgOf(p), weak = D0.sev || sparHits(p) || tailHits(p);
     const osRate = u => u.rate === "ET" || (u.ng && u.rate === "BT") || (weak && (u.rate === "BT" || (u.ng && ["HT", "BT"].includes(u.rate))));
     const glocRate = u => u.rate === "ET" || (u.ng && u.rate === "BT") || ((p.pq === "Recruit" || p.wia) && (u.rate === "BT" || (u.ng && u.rate === "HT")));
-    R.osN = R.gUse.filter(osRate).reduce((t, u) => t + u.n, 0);
-    R.glocN = R.gUse.filter(glocRate).reduce((t, u) => t + u.n, 0);
+    const gAll = R.gUse.concat(R.tsUse || []);
+    R.osN = gAll.filter(osRate).reduce((t, u) => t + u.n, 0);
+    R.glocN = gAll.filter(glocRate).reduce((t, u) => t + u.n, 0);
     R.redOut = R.gUse.some(u => u.ng && (u.rate === "BT" || ((p.pq === "Recruit" || p.wia) && u.rate === "HT")));
-    if (D0.sev && R.gUse.some(u => u.rate === "ET" || (u.ng && u.rate === "BT"))) { R.destroyed = true; R.notes.push("Severely damaged and ET or NG-BT rate used: aircraft destroyed (5.6)"); }
+    if (D0.sev && gAll.some(u => u.rate === "ET" || (u.ng && u.rate === "BT"))) { R.destroyed = true; R.notes.push("Severely damaged and ET or NG-BT rate used: aircraft destroyed (5.6)"); }
     else if (R.osN) R.notes.push("Overstress check at « Apply » (% ≥ 95: damage, 5.6)");
     if (R.glocN) R.notes.push((R.redOut ? "Red-out" : "Black-out") + " check for each crewman at « Apply » (% ≥ 95, 5.7)");
     if (R.et) R.notes.push("ET rate used: no gun fire or stores release this turn (5.2)");
@@ -1244,7 +1349,7 @@
     if (R.forfeit) R.notes.push("Accel past the max attainable speed " + fmt1(maxL) + " forfeit (" + num(R.forfeit) + "): no dive at the start or end of the move (4.4)");
     // ---- hammerhead (7.0) : déclarable si le tour finit en montée verticale à la vitesse mini ajustée ± 0.5 ----
     const hhMinS = perfVal(p, bandOf(R.endAlt), "min");
-    R.hhOk = !R.stall && !R.spin && !R.comp && !R.recovered && !R.crash && !R.destroyed && R.endPitch === 3 && hhMinS !== null && Math.abs(R.end - hhMinS) <= 0.5 + 1e-9 && !dmgOf(p).rudder;
+    R.hhOk = !R.stall && !R.tsLeft && !R.spin && !R.comp && !R.recovered && !R.crash && !R.destroyed && R.endPitch === 3 && hhMinS !== null && Math.abs(R.end - hhMinS) <= 0.5 + 1e-9 && !dmgOf(p).rudder;
     if (R.hhOk && mv.hh) R.carry = (R.carry ? R.carry + " " : "") + "HH";
     return R;
   }
@@ -1258,7 +1363,7 @@
   // Formule au format « PBEM move and firing formats » : (0.0p+0.0d+0.0c+0.0da)-(0.0cl+0.0c+0.0os+0.0tr-0.0TrCr)= 0.0-0.0= 0.0
   //  puis « 0.0 speed 0.0 carry ». Abréviations du PDF : accel p, d, c, da ; decel c, tr, ca, cl, m (inversé et divers), t (virages),
   //  mv (manœuvres : slip, skid, snap), os (overspeed) ; le crédit de transition (6.1.4) est retranché des decels (« -TrCr »).
-  const PBEM_KEY = k => /^n?(ez|tt|ht|bt|et)$/.test(k) ? "t" : ({ pt: "tr", pu: "tr", iovs: "os", ss: "mv", sk: "mv", st: "mv", sn: "mv", wm: "m", wa: "m", inv: "m", db: "m", dm: "m", tc: "TrCr" })[k] || k;
+  const PBEM_KEY = k => /^n?(ez|tt|ht|bt|et)$/.test(k) ? "t" : ({ pt: "tr", pu: "tr", iovs: "os", ss: "mv", sk: "mv", st: "mv", sn: "mv", wm: "m", wa: "m", ts: "m", inv: "m", db: "m", dm: "m", tc: "TrCr" })[k] || k;
   const PBEM_ACC = ["p", "d", "c", "da"], PBEM_DEC = ["cl", "c", "os", "tr", "ca", "t", "mv", "m"];
   function formula(R) {
     const group = (L, order) => {
