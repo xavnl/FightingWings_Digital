@@ -11,7 +11,8 @@
     const n = a.notes || "", has = Object.values(a.power || {}).some(r => (r || []).some(x => x && x.bst !== undefined));
     const kind = !has ? "" : /MW\s*-?\s*50/i.test(n) ? "MW-50" : /GM\s*-?\s*1\b/i.test(n) ? "GM-1" : /C\s*-\s*3\b/.test(n) ? "C-3" : "";
     const sf = /safe\s+for\s+(\d+)\s+turns\s+of\s+em/i.exec(n), sup = /(\d+)\s*min\w*\s*(?:capacity|of\s+GM)/i.exec(n);
-    const c = kind ? { kind, safe: sf ? +sf[1] : 0, mh: kind === "MW-50" && /used\s+in\s+the\s+MH\s+band\s+at\s+combat/i.test(n), sup: kind === "C-3" ? 0 : sup ? +sup[1] : 40,
+    const ct = /limited\s+to\s+(\d+)\s+min\w*\s+or\s+less\s+of\s+continuous/i.exec(n);   // Bf 109F-4/Z : 10 minutes de suite, puis 1 minute de repos pour 2
+    const c = kind ? { kind, cont: ct ? +ct[1] : 0, safe: sf ? +sf[1] : 0, mh: kind === "MW-50" && /used\s+in\s+the\s+MH\s+band\s+at\s+combat/i.test(n), sup: kind === "C-3" ? 0 : sup ? +sup[1] : 40,
       // vitesses entre ( ) permises aussi en simple puissance d'urgence (Fw 190A-8, D-9)
       emMax: /speeds?\s+in\s+\(\s*\)\s+available\s+only\s+in\s+emergency|\(\s*\)\W{0,3}and\W{0,3}\[\s*\]\W{0,3}speeds\s+allowed\s+only/i.test(n) } : null;
     boostCache.set(a, c); return c;
@@ -23,7 +24,7 @@
     const a = adcOf(p), c = boostCard(a); if (!c) return null;
     const i = powerCol(a, speed), x = i >= 0 && a.power[band] ? a.power[band][i] : null, b = bandIdx(band), mh = bandIdx("MH"), E = engState(p);
     const why = c.kind === "MW-50" && b > mh ? "only in the MH band or less" : c.kind === "GM-1" && b < mh ? "only in the MH band or higher" : !x || boostCell(c, x) === undefined ? "no boosted power at this speed and band" :
-      2 * E.filter(e => e.out || e.loss > 1).length > E.length ? "most engines cannot use emergency power" : c.sup && boostMin(p) >= c.sup ? "supply exhausted" : "";
+      2 * E.filter(e => e.out || e.loss > 1).length > E.length ? "most engines cannot use emergency power" : (p.bst || {}).dead ? "lost for the rest of the flight" : c.sup && boostMin(p) >= c.sup ? "supply exhausted" : "";
     return { kind: c.kind, ok: !why, why, v: why ? 0 : powerMax(p, band, speed, "boost") };
   }
   //  vitesse maxi listée selon le réglage : ( ) ou [ ] avec la surpuissance, ( ) en urgence si la fiche le dit
@@ -36,6 +37,10 @@
     const c = boostCard(adcOf(p)); if (!c || R.destroyed || p.status || R.setting !== "emer") return "";
     const b = p.bst = Object.assign({ n: 0, str: 0, min: [] }, clone(p.bst || {})), L = []; let crit = false;
     if (R.boost && c.sup) { const k = Math.floor((state.turn - 1) / 15); if (!b.min.includes(k)) b.min.push(k); L.push(c.kind + " boost: " + b.min.length + " of " + c.sup + " minutes used (17.5)"); }
+    if (R.boost && c.cont) {                                     // 15 tours = 1 minute
+      if (b.run && state.turn - (b.last || 0) - 1 >= 15 * Math.ceil(b.run / 30)) b.run = 0; b.run = (b.run || 0) + 1; b.last = state.turn;
+      if (b.run > 15 * c.cont) { crit = b.dead = true; L.push(c.kind + " used more than " + c.cont + " minutes in a row: engine critical hit, " + c.kind + " lost for the rest of the flight (data card)"); }
+    }
     if (c.safe) {
       b.n += R.boost ? 2 : 1; let t = "Emergency power: " + b.n + " of " + c.safe + " safe turns used" + (R.boost ? " (C-3 counts as 2)" : "");
       if (b.n > c.safe) { const m = 2 * Math.max(0, b.n - c.safe - 1), d = dieRoll(100, "emergency power limit exceeded (data card)", p); crit = d + m >= 98; t += "; % " + d + modTxt(m) + " = " + (d + m) + (crit ? " ≥ 98: engine critical hit" : ": the engine holds"); }
@@ -99,7 +104,7 @@
   }
   //  vol à 200 ft ou moins la nuit : % ≥ 98 = l'avion percute le sol (R.crash)
   function nightLow(p, R) {
-    if (!nightOn() || R.crash || R.destroyed || R.endAlt > 200) return "";
+    if (!nightOn() || R.crash || R.destroyed || R.endAlt - groundAt(R.endPos) > 200) return "";
     const M = [], add = (v, t) => { if (v) M.push({ v, t }); }, T = R.track || []; let n = R.trans ? R.trans.e.steps : 0;
     T.forEach((q, i) => { const o = i ? T[i - 1].head : p.head; n += Math.min((q.head - o + 12) % 12, (o - q.head + 12) % 12); });
     add(2 * Math.max(0, n - 1), n + " facing / pitch changes"); add(2 * Math.max(0, Math.floor(p.speed - 4 + 1e-9)), "speed above 4.0");

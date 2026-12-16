@@ -230,6 +230,7 @@
     // ---- déflexion, défense ----
     const b1 = relBearing(sh, tg), b2 = relBearing(tg, sh), spin = isSpin(tg);
     S.defl = deflection(sh, tg);
+    if (opt.wd && opt.wd.mult > S.defl.mult) S.defl = Object.assign({}, S.defl, { fin: opt.wd.fin, mult: opt.wd.mult, how: S.defl.how + "; both fire head-on: the worse of the two deflections (10.3)" });
     if (S.defl.fin === 0 && !inHArc(from, sh.head, "", to)) { S.defl = Object.assign({}, S.defl, { fin: 30, mult: 2, how: S.defl.how + "; 0° only in the non-turning arc: 30°" }); }
     S.headOnLine = !spin && b1 !== null && Math.abs(b1) < 0.01 && b2 !== null && Math.abs(b2) < 0.01 && S.defl.fin >= 150;
     S.mult = Math.max(1, S.defl.mult - (S.headOnLine ? 1 : 0));
@@ -466,7 +467,7 @@
       return;
     }
     if (area === "Fuel tanks") {
-      const prior = tg.fuelHits || 0, m = (ta.prot.fuel || 0) - (prior ? 2 : 0) - has("Major fuel leak");
+      const prior = tg.fuelHits || 0, m = (ta.prot.fuel || 0) - (prior ? 2 : 0) - has("Major fuel leak") - (tanksN(tg) ? 1 : 0) - (isRkt(ta) ? 3 : 0);
       const d = d10("critical effect (fuel)"), r = d + m; tg.fuelHits = prior + 1;
       out("fuel D10 " + d + modTxt(m) + " = " + r);
       if (r <= 1) { out("the aircraft explodes"); explode(tg, sh, "fuel tank explosion", false, L); }
@@ -581,7 +582,7 @@
         p.o2out = []; p.mcarry = knockOut(p, out, p.mcarry);
       }
     });
-    bailTurn(L); hiddenTurn(L); surpTurn(L); breakTurn(L); slTurn(L);
+    bailTurn(L); hiddenTurn(L); surpTurn(L); breakTurn(L); slTurn(L); loadTurn(L);
     state.turn++; nightTurn(L);
     // moteur arrêté ce tour (11.3) : son feu s'éteint en D10 tours ; les contrôles de progression continuent jusque-là
     alive().forEach(p => Object.keys(p.eng || {}).forEach(i => {
@@ -888,9 +889,9 @@
     S.parts.forEach(x => { if (x.range > near + 1 && planes.length > 1) S.errs.push(callsign(x.p) + ": range " + x.range + " > shortest formation range " + near + " + 1 (10.5)"); });
     // une seule attaque par note de critique (10.5)
     const crits = [...new Set(S.parts.map(x => x.g.crit))]; if (crits.length > 1) S.errs.push("combine only guns with the same critical rating (10.5)");
-    const prev = (state.shots || []).filter(s => s.turn === state.turn && s.def && s.tg === target.id && crits.includes(s.crit));
+    const prev = (state.shots || []).filter(s => s.turn === state.turn && s.def && !s.mid && s.tg === target.id && crits.includes(s.crit));     // la réponse à un tir frontal en cours de mouvement n'empêche pas une autre attaque
     const turretF = planes.every(q => /^M?F/.test(cardCls(q)) && adcOf(q).guns.every(isDefGun));   // chasseur armé de sa seule tourelle : exempté (10.5)
-    if (prev.length && !turretF) S.errs.push(callsign(target) + " already attacked this turn by defensive fire of critical rating " + crits.join(" / ") + " (10.5)");
+    if (prev.length && !turretF && !(o && o.mid)) S.errs.push(callsign(target) + " already attacked this turn by defensive fire of critical rating " + crits.join(" / ") + " (10.5)");
     S.fp = Math.round(S.parts.reduce((t, x) => t + x.fp, 0) * 100) / 100;
     const byPlane = planes.map(q => ({ q, fp: S.parts.filter(x => x.p === q).reduce((t, x) => t + x.fp, 0), r: totalRange(q, target) })).sort((x, y) => y.fp - x.fp || x.r - y.r);
     const ps = byPlane[0].q; S.prime = ps; S.range = byPlane[0].r;

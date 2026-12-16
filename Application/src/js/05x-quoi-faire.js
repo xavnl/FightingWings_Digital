@@ -78,6 +78,14 @@
     if (step === "MPH") {
       const p = curMover(), later = M.order.slice(M.idx + 1).map(id => state.planes.find(x => x.id === id)).filter(q => q && !q.status), nx = later[0];
       if (!p) R.wait = "Movement Phase: no aircraft to move.";
+      else if (ref && (midPend() || mpOf().hold)) {
+        const md = !midPend();
+        I.push({ t: "« <b>Resolve the head-on attack (%)</b> » of " + esc(callsign(p)) + ", before any other aircraft moves (10.3). Ask the target's player first how it responds, and untick what it refuses.", go: md ? "" : "mp:midres", done: md });
+        I.push({ t: "Then « <b>Done: pass to next aircraft</b> »" + (nx && nx.owner && nx.owner !== M.referee ? ": it downloads <i>" + fileTo(nx.owner) + "</i>; email it to " + esc(nx.owner) + "." : "."), go: md ? "mp:pass" : "", done: false }); R.act = true;
+      } else if (midPend() && isMine(p)) {
+        const t = "« <b>Send to the referee: head-on attack</b> »: it downloads <i>" + fileTo(M.referee + " (referee)") + "</i>; email it to " + esc(M.referee) + ", who resolves it at once and passes the game on (10.3).";
+        if (M.hold) R.wait = "Email the file to " + esc(M.referee) + " if not done yet. The referee resolves your head-on attack now and passes the game on."; else { I.push({ t, go: "mp:pass", done: false }); R.act = true; }
+      }
       else if (isMine(p) || (ref && !p.owner)) {
         const moved = hasMoved(p) || !!p.status, to = nx ? nx.owner || M.referee : M.referee + " (referee)";
         I.push(...wtdMove(p));
@@ -115,9 +123,9 @@
     R.items.push(WTD_SAVE);
     return R;
   }
-  const WTD_LBL = { send: "Send", orders: "Import…", myorders: "Send", init: "Roll", pass: "Pass on", cbres: "Resolve", cpo: "Request", next: "Next turn" };
+  const WTD_LBL = { send: "Send", orders: "Import…", myorders: "Send", init: "Roll", pass: "Pass on", cbres: "Resolve", cpo: "Request", next: "Next turn", midres: "Resolve" };
   const wtdLabel = g => { const [k, a] = g.split(":"); return k === "mp" ? WTD_LBL[a] : k === "send" ? "Send" : k === "ph" ? "Next" : k === "sel" ? "Select" : "Open"; };
-  const wtdKey = () => { const M = mpOf(); return (mpOn() ? [M.gid, state.turn, M.step, M.idx, meName()] : ["solo", state.turn, phStep()]).join("|"); };
+  const wtdKey = () => { const M = mpOf(); return (mpOn() ? [M.gid, state.turn, M.step, M.idx, M.hold || "", meName()] : ["solo", state.turn, phStep()]).join("|"); };
   function renderWtd() {
     const R = wtdModel(), b = $("wtdBtn"), box = $("wtdPanel");
     b.classList.toggle("go", R.act); b.setAttribute("aria-expanded", String(wtdOpen));

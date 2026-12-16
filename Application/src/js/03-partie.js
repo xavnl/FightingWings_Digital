@@ -107,7 +107,8 @@
         // nuages (16.2, en ft), territoire sous le combat et modificateur propres à la table du sort des équipages (13.6)
         clouds: (Array.isArray(s.clouds) ? s.clouds : []).map(c => ({ b: Math.max(0, +(c || {}).b || 0), t: Math.max(0, +(c || {}).t || 0) })).filter(c => c.t > c.b),
         // année (0 : inconnue, éperonnage ch. 23), fusées éclairantes et projecteurs (32.3, 05rc)
-        year: Math.max(0, Math.round(+s.year || 0)), flares: Array.isArray(s.flares) ? s.flares.filter(f => f && +f.t) : [], sl: Array.isArray(s.sl) ? s.sl.filter(x => x && x.id) : [],
+        year: Math.max(0, Math.round(+s.year || 0)), ground: Math.max(0, Math.round(+s.ground || 0)), hills: (Array.isArray(s.hills) ? s.hills : []).filter(h => h && +h.a > 0), bal: (Array.isArray(s.bal) ? s.bal : []).filter(b => b && b.id),   // relief et ballons (16.1, 16.4, 05rd)
+        flares: Array.isArray(s.flares) ? s.flares.filter(f => f && +f.t) : [], sl: Array.isArray(s.sl) ? s.sl.filter(x => x && x.id) : [],
         night: ["full", "partial", "none"].includes(s.night) ? s.night : "", nv: s.nv && typeof s.nv === "object" ? { s: Math.round(+s.nv.s || 0), t: Math.round(+s.nv.t || 0) } : null,   // nuit (32.3, 05rb)
         terr: ["blue", "red", "neutral", "sea"].includes(s.terr) ? s.terr : "", fateMod: Math.round(+s.fateMod || 0),
         formRange: { blue: Math.max(0, Math.round(+((s.formRange || {}).blue) || 0)), red: Math.max(0, Math.round(+((s.formRange || {}).red) || 0)) } },
@@ -160,6 +161,9 @@
         downT: Math.round(+p.downT || 0), downWhy: String(p.downWhy || ""), bail: p.bail && typeof p.bail === "object" ? p.bail : null, bailDecl: p.bailDecl && typeof p.bailDecl === "object" ? p.bailDecl : null,
         pilot0: p.pilot0 && typeof p.pilot0 === "object" ? p.pilot0 : null, noInst: !!p.noInst, nt: ["shroud", "N"].includes(p.nt) ? p.nt : "", lit: !!p.lit, bst: p.bst && typeof p.bst === "object" ? p.bst : null, chuteOk: Math.sign(+p.chuteOk || 0), hid: Math.round(+p.hid || 0), pitHits: Math.round(+p.pitHits || 0),
         // surprise (14.6), rupture du combat (8.4), éperonnage (23), fusées portées et capteurs de nuit (32.3, 32.4) : 05rc
+        // réservoirs largables, soute, fusée à retard, coupe-câbles, pris dans des câbles, carburant du Me 163 (05rd)
+        tanks: p.tanks && +p.tanks.n > 0 ? { n: Math.round(+p.tanks.n), st: Math.round(+p.tanks.st || 0), pm: Math.round(+p.tanks.pm || 0) } : null, jettWhat: ["tanks", "stores"].includes(p.jettWhat) ? p.jettWhat : "",
+        bay: ["doors", "snap"].includes(p.bay) ? p.bay : "", bayS: p.bayS === "open" ? "open" : "", bayT: Math.round(+p.bayT || 0), fuse: [2, 3].includes(+p.fuse) ? +p.fuse : 0, cutter: ["ext", "built"].includes(p.cutter) ? p.cutter : "", cable: Math.round(+p.cable || 0), rk: p.rk && typeof p.rk === "object" ? p.rk : null,
         surp: p.surp && typeof p.surp === "object" ? { k: p.surp.k === "night" ? "night" : "day", t: Math.round(+p.surp.t || 0) } : null, brk: p.brk && typeof p.brk === "object" ? p.brk : null, ram: p.ram && typeof p.ram === "object" ? p.ram : null,
         kami: ["vol", "self", "no"].includes(p.kami) ? p.kami : "", flr: Math.max(0, Math.round(+p.flr || 0)), flrT: Math.round(+p.flrT || 0), eluT: Math.round(+p.eluT || 0), nf: p.nf && typeof p.nf === "object" ? p.nf : null,
         killedTurn: Math.round(+p.killedTurn || 0), mvT: p.mvT && typeof p.mvT === "object" ? p.mvT : null,
@@ -177,6 +181,7 @@
     out.shots = Array.isArray(g.shots) ? g.shots.filter(s => s && s.text) : [];       // tirs (05p)
     out.checks = Array.isArray(g.checks) ? g.checks.filter(s => s && s.text) : [];    // feux, collisions de fin de tour
     out.dz = Array.isArray(g.dz) ? g.dz.filter(x => x && x.a && x.b) : [];            // zones de danger du head-on (10.3, 05p)
+    out.aab = Array.isArray(g.aab) ? g.aab.filter(x => x && x.id) : [];                // bombes air-air en l'air (20.7, 05rd)
     out.det = Array.isArray(g.det) ? g.det.filter(x => x && x.by && x.tg) : [];        // détections radar (32.4, 05rc)
     out.lineDraw = g.lineDraw && typeof g.lineDraw === "object" ? g.lineDraw : {};       // « If on a line, only one is blind » (10.5, 05pz)
     out.mp = g.mp && typeof g.mp === "object" ? g.mp : null;                         // multijoueur (05h-mp.js)
@@ -191,7 +196,7 @@
   if (!state) state = cleanGame(clone(window.TWD_START || DEFAULT));
   setBoard(state.scen.board);
   let selected = state.planes.find(p => p.id === state.sel) || state.planes[0];
-  const gameData = () => ({ v: 1, turn: state.turn, phase: state.phase, scen: state.scen, sel: selected.id, dice: state.dice || [], init: state.init || null, boost: state.boost || {}, nextTails: state.nextTails || null, shots: state.shots || [], checks: state.checks || [], dz: state.dz || [], det: state.det || [], lineDraw: state.lineDraw || {}, seq: state.seq || 0, mp: state.mp || null, adcLib: state.adcLib || [],
+  const gameData = () => ({ v: 1, turn: state.turn, phase: state.phase, scen: state.scen, sel: selected.id, dice: state.dice || [], init: state.init || null, boost: state.boost || {}, nextTails: state.nextTails || null, shots: state.shots || [], checks: state.checks || [], dz: state.dz || [], det: state.det || [], aab: state.aab || [], lineDraw: state.lineDraw || {}, seq: state.seq || 0, mp: state.mp || null, adcLib: state.adcLib || [],
     planes: state.planes.map(p => { const q = Object.assign({}, p); delete q.obj; return q; }) });
   function save() { try { localStorage.setItem(GAME_KEY, JSON.stringify(gameData())); } catch (e) {} }
 

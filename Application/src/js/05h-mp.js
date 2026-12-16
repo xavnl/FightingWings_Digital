@@ -7,6 +7,8 @@
   //   END (arbitre : Combat Phase — « Request combat orders » si besoin (→ CPO), « Resolve declared attacks », contrôles de fin
   //        de tour, « Next game turn » → DEC du tour suivant) ;
   //   CPO (joueurs : confirment, changent ou ajoutent le tir de leurs avions, renvoient leurs ordres) → arbitre : import, résolution → END.
+  //  Tir frontal déclaré PENDANT le mouvement (10.3) : « Done: pass » envoie le fichier à l'arbitre (M.hold), qui le résout aussitôt,
+  //        avec la réponse de la cible, puis fait repartir le fichier vers le joueur suivant.
   //  Sauvegarde : envoyer / garder le fichier de partie à la fin de chaque phase (règle de l'utilisateur dans Warbirds).
   const MP_ME_KEY = "fwd-me:" + PAGE_DIR;
   // intitulés alignés sur la Combat Scale Sequence of Play (8.0, dernière page des Play Aids) : même nom + numéro de phase
@@ -15,7 +17,7 @@
   const ORD_NAME = { DEC: "declarations", CPO: "combat orders" };
   function mpOf() {                                       // complète l'objet EN PLACE (toujours la même référence)
     if (!state.mp) state.mp = {};
-    const d = { on: false, players: [], referee: "", gid: "g" + Date.now(), step: "DEC", got: {}, order: [], idx: 0, sent: "", fileSent: "" };
+    const d = { on: false, players: [], referee: "", gid: "g" + Date.now(), step: "DEC", got: {}, order: [], idx: 0, sent: "", fileSent: "", hold: "" };
     Object.keys(d).forEach(k => { if (state.mp[k] === undefined) state.mp[k] = d[k]; });
     return state.mp;
   }
@@ -42,7 +44,7 @@
     const M = mpOf(), me = meName(), I = initOf(), planes = {};
     state.planes.filter(p => p.owner === me && !p.status).forEach(p => {
       planes[p.id] = M.step === "DEC" ? { tail: I.tails[p.id] || "", follow: I.follow[p.id] !== false } :
-        { decl: p.decl && p.decl.turn === state.turn ? p.decl : null, defDecl: p.defDecl && p.defDecl.turn === state.turn ? p.defDecl : null, jett: p.jettDecl === state.turn };
+        { decl: p.decl && p.decl.turn === state.turn ? p.decl : null, defDecl: p.defDecl && p.defDecl.turn === state.turn ? p.defDecl : null, jett: p.jettDecl === state.turn, jettWhat: p.jettWhat || "" };
     });
     return { app: "Fighting Wings Digital orders", gid: M.gid, turn: state.turn, step: M.step, player: me, planes };
   }
@@ -65,25 +67,32 @@
       else {                                                      // tir déjà résolu : pas touché
         if (!(state.shots || []).some(s => s.turn === state.turn && s.sh === id && isFixedShot(s))) p.decl = d.decl || null;
         if (!(state.shots || []).some(s => s.turn === state.turn && s.sh === id && s.def && !s.frat && !s.sting)) p.defDecl = d.defDecl || null;
-        if (!(state.shots || []).some(s => s.turn === state.turn && s.sh === id && s.jett)) p.jettDecl = d.jett ? state.turn : 0;
+        if (!(state.shots || []).some(s => s.turn === state.turn && s.sh === id && s.jett)) { p.jettDecl = d.jett ? state.turn : 0; p.jettWhat = ["tanks", "stores"].includes(d.jettWhat) ? d.jettWhat : ""; }
       }
     });
     M.got[o.player] = true;
     return o.player + ": orders for " + n + " aircraft merged";
   }
   function mpAdvance(step) { const M = mpOf(); M.step = step; M.got = {}; M.sent = ""; }
+  //  tir frontal en cours de mouvement déclaré par l'avion qui vient de bouger et pas encore résolu
+  const midPend = () => { const p = curMover(); return p && p.decl && p.decl.turn === state.turn && +p.decl.mid && p.moved === state.turn && !firedFixed(p) ? p : null; };
+  function resolveMid() {
+    const p = midPend(); if (!p) return; const S = shotOf(p, p.decl), r = S.errs.length ? null : midFire(p, p.decl);
+    $("cbResult").textContent = r ? r.text : callsign(p) + ": no attack (" + S.errs.join("; ") + ")"; p.decl = null; p.undo = null; if (cbOpt[p.id]) delete cbOpt[p.id].mid; select(p); showTab("cb");
+  }
   function passMover() {
     const M = mpOf(), cur = curMover(); if (!cur) return;
-    M.idx++;
+    if (midPend()) { if (!isRef()) { M.hold = cur.id; sendGame(M.referee + " (referee)"); } return; }
+    const held = M.hold; M.hold = ""; M.idx++;
     while (M.idx < M.order.length && (() => { const p = state.planes.find(x => x.id === M.order[M.idx]); return !p || p.status; })()) M.idx++;
-    if (M.idx >= M.order.length) { mpAdvance("END"); sendGame(M.referee + " (referee)"); return; }
+    if (M.idx >= M.order.length) { mpAdvance("END"); if (!held) sendGame(M.referee + " (referee)"); return; }
     const nx = curMover();
-    if (nx.owner !== cur.owner) sendGame(nx.owner || M.referee);   // même joueur : pas de changement de fichier
+    if (held ? nx.owner && nx.owner !== M.referee : nx.owner !== cur.owner) sendGame(nx.owner || M.referee);   // même joueur : pas de changement de fichier, sauf si l'arbitre le tient
   }
   // ---- tirs déclarés (Combat › Declare attack) : résolus par l'arbitre, dans l'ordre de mouvement ----
   const declaredAttacks = () => state.planes.filter(p => p.decl && p.decl.turn === state.turn && canFire(p) && !(state.shots || []).some(s => s.turn === state.turn && s.sh === p.id && isFixedShot(s)));
   const declaredDef = () => state.planes.filter(p => p.defDecl && p.defDecl.turn === state.turn && canFire(p));
-  const declaredJett = () => state.planes.filter(p => p.jettDecl === state.turn && !p.status && storesTxt(p));
+  const declaredJett = () => state.planes.filter(p => p.jettDecl === state.turn && !p.status && loadTxt(p));
   function resolveDeclared() {
     const O = orderOf(), ord = O ? O.list : state.planes, msgs = [];
     const fr = fratList().filter(x => !fratRec(x.f) || fratRec(x.f).frat); if (fr.length) return ["Mistaken identity checks first (Combat tab, 10.5): " + fr.map(x => callsign(x.f)).join(", ") + "."];
@@ -133,9 +142,16 @@
       h += orderStrip(M.order.map(id => state.planes.find(x => x.id === id)).filter(Boolean), mover, p => M.order.indexOf(p.id) < M.idx);
       if (mover) {
         // « Done: pass » seulement quand l'avion a bougé (ou est hors jeu) : sinon un clic de trop le sautait (comme Warbirds)
-        const mine = ref || mover.owner === me, moved = mover.moved === state.turn || !!mover.status;
+        const mine = ref || mover.owner === me, moved = mover.moved === state.turn || !!mover.status, mid = midPend();
+        if (mid) {
+          const S = shotOf(mid, mid.decl), tn = esc(callsign(planeById(mid.decl.tgt)));
+          h += '<div class="mpline"><b>Head-on attack during the move</b> (10.3): ' + esc(callsign(mid)) + " at " + tn + ", after FP " + mid.decl.mid + ". " + (ref ? (S.errs.length ? '<span class="warn">Not allowed: ' + esc(S.errs.join("; ")) + ".</span> " : midHtml(mid, mid.decl) + " ") + "Resolve it now, before the next aircraft moves." :
+            mine ? (M.hold ? '<span class="ok">File sent.</span> Waiting for the referee, who resolves it now and passes the game on.' : "The referee must resolve it before the next aircraft moves: send him the game file now.") : "Waiting for the referee to resolve it.") + "</div>";
+          if (ref) acts.push(btn("midres", S.errs.length ? "Cancel this attack" : "Resolve the head-on attack (%)")); else if (mine) acts.push(btn("pass", M.hold ? "Send it to the referee again" : "Send to the referee: head-on attack"));
+        } else {
         h += '<div class="mpline">Moving: <b>' + esc(callsign(mover)) + "</b> (" + esc(mover.owner || "?") + ")" + (moved && mine ? ' — <span class="ok">moved.</span> Declare its attack if you wish (Combat tab), then pass on.' : mine ? " — plot the move (Maneuver › Apply end of turn), declare its attack if you wish (Combat tab), then pass on: the game file goes to the next player." : " — waiting.") + "</div>";
         if (mine) acts.push(btn("mv", "Maneuver tab"), moved ? btn("pass", "Done: pass to next aircraft") : '<button type="button" disabled title="Apply end of turn first (Maneuver tab)">Done: pass to next aircraft (move first)</button>');
+        }
       }
     }
     if (step === "END") {
@@ -158,6 +174,7 @@
       const first = curMover(); sendGame(first ? first.owner || M.referee : "players"); if (first) select(first);
     }
     if (k === "pass") passMover();
+    if (k === "midres") resolveMid();
     if (k === "mv") showTab("mv");
     if (k === "cpo") { mpAdvance("CPO"); sendGame("players"); }
     if (k === "cbres") { mpMsg = resolveDeclared().join("\n"); if (M.step === "CPO") mpAdvance("END"); showTab("cb"); $("cbResult").textContent = mpMsg; }
@@ -192,22 +209,22 @@
   function applyLocks() {
     const lock = mpOn() && !isRef(), p = selected, mine = ownsP(p), mover = curMover(), M = mpOf();
     ["inRoll", "addPlane", "delPlane", "mvNextTurn", "gmPrev", "gmNext", "gmNew", "cbFire", "cbDFire", "cbRkFire", "cbJett", "sStatus"].forEach(id => { $(id).hidden = lock; });
-    document.querySelectorAll("#cbFrat button, #cbLine button, #cbBail button, #cbNl button, #cbNl select").forEach(el => { el.hidden = lock; });      // dés jetés par l'arbitre (10.5)
+    document.querySelectorAll("#cbFrat button, #cbLine button, #cbBail button, #cbNl button, #cbNl select, #cbLd button").forEach(el => { el.hidden = lock; });      // dés jetés par l'arbitre (10.5)
     $("inDecl").querySelectorAll("select, input").forEach(el => {
       const id = el.dataset.tail || el.dataset.follow, q = id && state.planes.find(x => x.id === id);
       if (lock && q && (q.owner !== meName() || M.step !== "DEC")) el.disabled = true;
     });
     // mouvement : à l'étape MPH, seulement l'avion dont c'est le tour (le joueur qui le pilote, ou l'arbitre)
-    const canMove = !mpOn() || (isRef() ? true : (M.step === "MPH" && mover === p && mine));
-    $("pfApply").disabled = $("pfApply").disabled || !canMove;
+    const canMove = !mpOn() || (isRef() ? true : (M.step === "MPH" && mover === p && mine && !M.hold));
+    $("pfApply").disabled = $("pfApply").disabled || !canMove; if (mpOn() && M.hold && !isRef()) $("pfUndo").disabled = true;
     $("tab-mv").querySelectorAll("#mvLines input, #mvLines select, #mvLines button, #mvAdd, #mvClear, #mvOoc button, #mvExtra button").forEach(el => { el.disabled = !canMove || el.dataset.auto === "1"; });
     if (!canMove) $("tab-mv").querySelectorAll(".mvtop select").forEach(el => { el.disabled = true; });   // sinon : réglé par renderMv (vol au hasard, décrochage, manette bloquée)
     // combat : un joueur DÉCLARE le tir de ses avions (pendant son mouvement ou à l'étape CPO) ; l'arbitre tire
-    const canDecl = mpOn() && mine && (isRef() || (M.step === "MPH" && mover === p) || M.step === "CPO");
+    const canDecl = mpOn() && mine && (isRef() || (M.step === "MPH" && mover === p && !M.hold) || M.step === "CPO");
     $("cbDeclare").hidden = !mpOn(); $("cbDeclare").disabled = !canDecl || !!$("cbFire").dataset.bad;
     $("cbUndecl").hidden = !(mpOn() && p.decl && p.decl.turn === state.turn); $("cbUndecl").disabled = !canDecl;
     $("cbDDecl").hidden = !mpOn(); $("cbDDecl").disabled = !canDecl;
-    $("cbJettDecl").hidden = !mpOn() || !storesTxt(p);
+    $("cbJettDecl").hidden = !mpOn() || !loadTxt(p); $("cbJettW").disabled = mpOn() && !canDecl;
     $("cbRkDecl").hidden = !mpOn(); $("cbRkDecl").disabled = !canDecl || !!$("cbRkFire").dataset.bad; $("cbJettDecl").disabled = !canDecl;
     $("cbDGuns").querySelectorAll("input").forEach(el => { if (!mine) el.disabled = true; }); $("cbDTgt").disabled = !mine;
     $("tab-cb").querySelectorAll("#cbTgt, #cbFof, #cbRate, #cbSlip, #cbSnaps, #cbTs, #cbBurst, #cbOvr, #cbTail, #cbCrack, #cbArea, #cbSight, #cbMid, #cbRkN, #cbRkMates").forEach(el => { el.disabled = !mine; });

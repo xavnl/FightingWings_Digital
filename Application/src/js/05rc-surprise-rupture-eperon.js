@@ -163,8 +163,8 @@
 
   // ---- réglages de l'onglet Maneuver ----
   function moreExtra(p) {
-    if (p.status || p.moved === state.turn || !adcOf(p) || flyRandom(p)) return [];
-    const ex = [], on = brkOn(p), w = brkWhy(p), U = brkUnit(p), K = ramKinds(p), k = ramming(p);
+    if (p.status || p.moved === state.turn || !adcOf(p) || flyRandom(p)) return loadExtra(p);
+    const ex = loadExtra(p), on = brkOn(p), w = brkWhy(p), U = brkUnit(p), K = ramKinds(p), k = ramming(p);
     if (foes(p).length && (on || state.turn > 5 || p.brk)) ex.push('<label title="8.4: declared at the start of the move, from turn 6. Five moves ending further from the nearest enemy, with no attack on it and no pursuit. No attacks meanwhile (defensive fire and jettison allowed)">Breaking off <select data-x="brk">' +
       selOpt("", "no", on ? "1" : "") + selOpt("1", on ? "yes, " + p.brk.n + " of 5 moves done" : "start" + (U.length > 1 ? ", " + U.length + " aircraft together" : "") + (w ? " — " + w : ""), on ? "1" : "", !on && !!w) + "</select></label>");
     if (K.length && !on) ex.push('<label title="Chapter 23: declared at the start of the move; a Taran needs a target that has already moved. Check the date and the pilots allowed by the scenario">Ramming <select data-x="ram">' + selOpt("", "no", k) + K.map(x => selOpt(x, RAM[x], k)).join("") + "</select></label>");
@@ -300,6 +300,57 @@
     S.errs.push(...bad); if (S.notes) S.notes.push("Fired during its move, after FP " + i + ", at its start speed (10.3)"); return S;
   }
   const midList = (sh, opt) => { const m = thisMove(sh), n = ((m && m.pts) || []).length, out = []; if (!opt.tgt || !adcOf(sh)) return out; for (let i = 1; i < n; i++) { const S = shotOf(sh, Object.assign({}, opt, { mid: i, burst: sh.pq === "Recruit" ? "long" : "normal", ts: false, sight: false })); if (!S.errs.length) out.push([i, S.range]); } return out; };
+
+  //  Réponse de la cible (10.3) : armes défensives d'abord (une attaque par note de critique, formation comprise), puis armes fixes en même
+  //  temps que l'attaquant, déflexion la plus défavorable pour les deux. Tout est cochable (midNo = réponses refusées).
+  const midNo = new Set(), midKey = (sh, k) => sh.id + ":" + state.turn + ":" + k;
+  //  fn jouée avec l'avion sh replacé à son FP n, à sa vitesse de départ
+  function atMid(sh, i, fn) {
+    const m = thisMove(sh), x = m && (m.pts || [])[i - 1]; if (!x) return fn();
+    const keep = {}; ["c", "r", "hex2", "alt", "head", "bank", "speed", "mvT"].forEach(k => { keep[k] = sh[k]; });
+    Object.assign(sh, { c: x.c, r: x.r, hex2: x.hex2, alt: x.alt, head: x.head, bank: x.b === undefined ? sh.bank : x.b, speed: m.s0 || sh.speed, mvT: Object.assign({}, m, { pts: m.pts.slice(0, i), fof: x.trn || "" }) });
+    try { return fn(); } finally { Object.assign(sh, keep); }
+  }
+  const midRetOpt = (sh, t, wd) => ({ tgt: sh.id, burst: t.pq === "Recruit" ? "long" : "normal", wd });
+  function midResp(sh, opt) {
+    const t = planeById(opt.tgt); if (!t || t.status) return [];
+    return atMid(sh, +opt.mid, () => {
+      const out = [], G = defGunners(t).filter(x => !defFireWhy(x.p, x.g).length && defGunOn(x.p, x.g, sh).ok);
+      [...new Set(G.filter(x => x.p === t).map(x => x.g.crit))].forEach(c => {
+        let sel = G.filter(x => x.p === t && x.g.crit === c); if (defOf(sh, sel, { mid: true }).errs.length) return;
+        G.filter(x => x.p !== t && x.g.crit === c).forEach(x => { if (!defOf(sh, sel.concat(x), { mid: true }).errs.length) sel = sel.concat(x); });
+        out.push({ k: "def" + c, sel, t: "defensive fire, " + sel.map(x => (x.p === t ? "" : callsign(x.p) + " ") + x.g.id).join(" + ") });
+      });
+      if (!firedFixed(t)) { const R = shotOf(t, midRetOpt(sh, t)); if (!R.errs.length) out.push({ k: "fix", t: "fixed guns, " + R.use.map(g => g.id).join(" ") + ", range " + R.range, defl: R.defl }); }
+      return out.map(x => Object.assign(x, { on: !midNo.has(midKey(sh, x.k)) }));
+    });
+  }
+  const midHtml = (sh, opt) => {
+    const t = planeById(opt.tgt), L = midResp(sh, opt);
+    return "Response of " + esc(callsign(t)) + " (10.3): " + (L.length ? L.map(x => '<label><input type="checkbox" data-mresp="' + esc(midKey(sh, x.k)) + '"' + (x.on ? " checked" : "") + "> " + esc(x.t) + "</label>").join(" ") : "no gun can answer") + ".";
+  };
+  document.addEventListener("change", e => { const k = e.target.dataset && e.target.dataset.mresp; if (!k) return; if (e.target.checked) midNo.delete(k); else midNo.add(k); refresh(); });
+  function midFire(sh, opt) {
+    const S0 = shotOf(sh, opt); if (S0.errs.length) return null;
+    const t = S0.tg, i = +opt.mid, RL = midResp(sh, opt).filter(x => x.on), T = [], dz0 = state.dz || [];
+    RL.filter(x => x.sel).forEach(x => { const rec = atMid(sh, i, () => canFire(sh) && !sh.status ? defFire(sh, x.sel, { mid: true }) : null); if (rec) { rec.mid = true; T.push(rec.text); } });
+    const ret = RL.find(x => x.k === "fix"), wd = ret && (ret.defl.mult > S0.defl.mult ? ret.defl : S0.defl);      // la plus défavorable des deux
+    if (!canShoot(sh)) T.push(callsign(sh) + " is shot down before it can fire (8.3)");
+    else {
+      //  tirs simultanés : la cible répond dans l'état où elle était avant de recevoir le tir
+      const K = ["status", "killedTurn", "killedStep", "crew", "wia", "dis", "pq", "crits", "gunsOut", "jamDef", "hits", "ammo"], get = () => K.reduce((o, k) => (o[k] = t[k] === undefined ? undefined : clone(t[k]), o), {}), pre = get();
+      const a = fire(sh, Object.assign({}, opt, { wd })); if (a) { a.mid = true; T.push(a.text); }
+      if (ret) {
+        const post = get(); Object.assign(t, clone(pre)); K.forEach(k => { if (pre[k] === undefined) t[k] = undefined; });
+        const b = atMid(sh, i, () => fire(t, midRetOpt(sh, t, wd))), now = get(); Object.assign(t, post);
+        const more = (x, y, z) => (z || []).concat((y || []).slice((x || []).length));
+        t.gunsOut = more(pre.gunsOut, now.gunsOut, post.gunsOut); t.crits = more(pre.crits, now.crits, post.crits); t.jamDef = Object.assign({}, post.jamDef, now.jamDef); t.ammo = now.ammo;
+        if (b) { b.mid = true; T.push(b.text); }
+      }
+    }
+    const Z = (state.dz || []).filter(z => !dz0.includes(z)); if (Z.length > 1) state.dz = dz0.concat(Z[0]);                   // une seule zone de danger pour la paire
+    return { text: T.join("\n\n") };
+  }
 
   // ---- réglages : onglets Aircraft et Scenario ----
   function renderMore() {

@@ -124,6 +124,7 @@
   const flyRandom = p => pilotGone(p) || confused(p) || leavingNow(p) || lostInCloud(p);   // aussi : pilote qui saute (13.5), désorienté dans un nuage (16.2)
   // puissance imposée (celle du dernier mouvement) : manette bloquée (Combat Tables page 2) ou pilotes hors de combat (5.7.1) ; null = libre
   function powerLock(p) {
+    if (rkOut(p)) return "idle";                                  // Me 163 sans poussée (17.3)
     const D = dmgOf(p); if (!D.jammed && !flyRandom(p)) return null;
     if (parseCarry(p.mcarry).idle) return "idle";
     const m = p.mvT || {}, third = String(fvt(powerMax(p, bandOf(p.alt), p.speed) || 0, 1));
@@ -428,7 +429,7 @@
   // ---- plan par défaut : puissance militaire maxi, pas de transition, pas de ligne ----
   //  volets, train et aérofreins : comme au tour précédent tant que le joueur n'y touche pas (4.2, 16.3.1) ; turn stall en cours : 1re ligne
   function defaultPlan(p) {
-    return { power: surpPower(p), trans: "keep", oc: 0, end: "", fix: "nose", brakes: p.brakes || 0, flaps: p.flaps || "", gear: p.gear || "", eng: Object.assign({}, p.eth), lines: parseCarry(p.mcarry).ts ? [{ h: 0, v: 0, act: "tstall" }] : [] };
+    return { power: startPower(p), trans: "keep", oc: 0, end: "", fix: "nose", brakes: p.brakes || 0, flaps: p.flaps || "", gear: p.gear || "", eng: Object.assign({}, p.eth), lines: parseCarry(p.mcarry).ts ? [{ h: 0, v: 0, act: "tstall" }] : [] };
   }
   const planOf = p => (p.mv = p.mv && Array.isArray(p.mv.lines) ? p.mv : defaultPlan(p));
 
@@ -511,7 +512,7 @@
     else R.notes.push("Spin recovery: % " + ooc.d + modTxt(ooc.mod) + " = " + (ooc.d + ooc.mod) + " > 50: still spinning (4.5.2)");
     R.lines.push({ h: 0, v: 0, act: "spin", errs: [], txt: "", pos, head, alt,
       note: "Spin " + dir + " " + (30 * ooc.fac) + " (D10 " + ooc.fac + ") to " + HEADINGS[head] + ", fall " + n + "×" + Math.ceil(minL) + " + " + d5 + " (D5) = " + fall + " ft (" + posName(pos) + ")" });
-    if (alt <= 0) { R.crash = true; R.notes.push("Altitude 0.0 or below: crashed"); }
+    if (alt <= groundAt(pos)) { R.crash = true; R.notes.push("Ground level reached: crashed (16.1)"); }
     return R;
   }
 
@@ -588,7 +589,7 @@
     if (!a) err("no data card: choose one in the Aircraft tab");
     if (a && pilotGone(p)) warn("pilot unconscious (" + (cs.gloc ? "black / red out, " + cs.gloc + " turn" + (cs.gloc > 1 ? "s" : "") + " left" : "no oxygen") + "): random flight (5.7.1), no combat action");
     const lockPw = a ? powerLock(p) : null;
-    if (lockPw !== null) { mv = Object.assign({}, mv, { power: lockPw }); R.powerLock = lockPw; if (dmgOf(p).jammed) R.notes.push("Throttle jammed in place: same power setting as the last move"); }
+    if (lockPw !== null) { mv = Object.assign({}, mv, { power: lockPw }); R.powerLock = lockPw; if (rkOut(p)) R.notes.push("Me 163: " + rkOut(p) + " (17.3)"); if (dmgOf(p).jammed) R.notes.push("Throttle jammed in place: same power setting as the last move"); }
     // ---- vrille en cours (4.5.2) : jet de sortie ; sorti → STD ou VD au choix, bank LV, vitesse mini ajustée + 0.5, puis vol normal ----
     if (cs.spin) {
       if (ooc && ooc.kind === "recover") {
@@ -642,7 +643,7 @@
     if (allOut) R.notes.push("No engine running" + (dmgOf(p).engOff < dmgOf(p).n ? " above idle" : "") + ": idle power effects and max attainable speed (11.3)");
     if (!idle && dmgOf(p).cruiseOnly && (["max", "emer", "boost"].includes(mv.power) || (+mv.power > fvt(powerMax(p, bandOf(p.alt), p.speed) || 0, 1)))) err("every running engine is limited to cruise: cruise power or less (11.3, Combat Tables page 2)");
     if (cs.idle && !idle) err("No F.I. engine: idle power is forced this turn (negative-G effects last turn, 4.3.1)");
-    const s = Math.max(0, p.speed - (idle ? 0.5 : 0));        // vitesse de départ pour tout le tour (idle : −0.5 avant de bouger)
+    const s = Math.max(0, p.speed - (idle && !noProp(a) ? 0.5 : 0));        // vitesse de départ pour tout le tour (idle : −0.5 avant de bouger)
     R.s = s;
     const pmil = powerMax(p, band, p.speed), pemer = powerMax(p, band, p.speed, true);
     R.pmax = pmil; R.pemer = pemer !== pmil ? pemer : null;
@@ -687,13 +688,15 @@
       if (!mv.cab) err("control cables jamming: roll D10 before moving (odd = TT rates or less, Combat Tables page 2)");
       else R.notes.push("Control cables jamming: D10 " + mv.cab + (mv.cab % 2 ? ", odd: TT rates or less this move" : ", even: no effect this move"));
     }
-    if (maxD !== null && s > maxD) {
+    const rkt = isRkt(a);                                        // Me 163 (17.3) : compressibilité d'office au-dessus de la vitesse de piqué sûre, jet de piqué dangereux 1.0 plus haut
+    if (maxD !== null && (rkt ? s >= maxD + 1 - 1e-9 : s > maxD)) {
       R.ddNeed = true; R.ddMods = ddMods(p, s, maxD, cs);
       if (!mv.dd) err("start speed " + fmt1(s) + " above the adjusted safe dive speed " + fmt1(maxD) + ": roll for dangerous dive (4.7)");
       else if (mv.dd.destroyed) { R.destroyed = true; R.notes.push("Dangerous dive: % " + mv.dd.d + modTxt(mv.dd.mod) + " = " + (mv.dd.d + mv.dd.mod) + " ≥ 95: aircraft destroyed (4.7)"); }
       else R.notes.push("Dangerous dive: % " + mv.dd.d + modTxt(mv.dd.mod) + " = " + (mv.dd.d + mv.dd.mod) + ", no structural failure (4.7)");
     }
-    if (listedMax !== null && transonic(s - (swept(p) ? 1 : 0), band) && s > listedMax) {
+    if (rkt) { if (maxD !== null && s > maxD) { comp = (cs.comp || 0) + 1; R.notes.push("Me 163 above its safe dive speed: compressibility, turn " + comp + " (17.3)"); } else if (cs.comp) R.notes.push("Compressibility ends: back to the safe dive speed (17.3)"); }
+    else if (listedMax !== null && transonic(s - (swept(p) ? 1 : 0), band) && s > listedMax) {
       R.compNeed = cs.comp ? "recover" : "check"; R.compMods = compMods(p, mv, cs, band, !!cs.comp);
       if (!mv.comp) err(cs.comp ? "compressibility: roll for recovery before moving (4.7)" : "transonic speed above the max level speed: roll for compressibility (4.7)");
       else if (mv.comp.yes) { comp = (cs.comp || 0) + 1; R.notes.push((cs.comp ? "Compressibility recovery: % " : "Compressibility: % ") + mv.comp.d + modTxt(mv.comp.mod) + " = " + (mv.comp.d + mv.comp.mod) + (cs.comp ? " > 50: no recovery" : " ≥ 60: loss of control") + ", turn " + comp + " (4.7)"); }
@@ -1349,7 +1352,8 @@
     if (oc) R.track.push({ c: pos.c, r: pos.r, hex2: pos.hex2, alt, head, b: bank });
     if (R.track.length) R.track[R.track.length - 1].b = bank;   // le dernier point du tour reflète toujours le bank final (ruban, 04-scene.js)
     const vChange = alt - p.alt - oc - mc * 100 - fixFt;
-    if (alt <= 0) { R.crash = true; warn("altitude 0.0 or below: the aircraft crashes"); R.notes.push("Altitude 0.0 or below: crashed"); }
+    const gr = alt <= groundAt(pos) ? Object.assign({}, pos, { alt }) : hitGround(R.track);
+    if (gr) { R.crash = true; warn("ground level reached at " + posName(gr) + ", " + altName(gr.alt) + ": the aircraft crashes (16.1)"); R.notes.push("Ground level reached at " + posName(gr) + ": crashed (16.1)"); }
     if (pureV && mv.lines.some(L => L.act === "turn" || L.act === "ngturn")) err("pure vertical flight: no turning, only vertical rolls (5.3)");
     // ---- J. vol inversé tout le tour (3.6), effets NG (4.3.1, 6.5) ----
     const invAll = sInv && !everUpright && isInv(bank);
@@ -1407,6 +1411,7 @@
     if (upFt) addD(upFt / 100 * per100 * k2, "cl", "climb " + upFt + " ft × " + per100 + " per 100 ft at speed " + fmt1(s) + " (4.2)");
     if (downFt) addA(downFt / 100 * per100, "d", "dive " + downFt + " ft × " + per100 + " per 100 ft at speed " + fmt1(s) + " (4.1)");
     // ---- O. vitesse de fin (4.3, 4.4) ----
+    if (bayDecel(p)) addD(1, "bb", "bomb bay doors open or moving (12.0)");
     if (D0.decel) addD(D0.decel, "dm", D0.decel + " × « +1 Decel » critical hit");
     if (p.acc > 0) addA(p.acc, "c", "accel carry (4.3)");
     if (p.acc < 0) addD(-p.acc, "c", "decel carry (4.3)");
@@ -1431,6 +1436,7 @@
     const hhMinS = perfVal(p, bandOf(R.endAlt), "min");
     R.hhOk = !R.stall && !R.tsLeft && !R.spin && !R.comp && !R.recovered && !R.crash && !R.destroyed && R.endPitch === 3 && hhMinS !== null && Math.abs(R.end - hhMinS) <= 0.5 + 1e-9 && !dmgOf(p).rudder;
     if (R.hhOk && mv.hh) R.carry = (R.carry ? R.carry + " " : "") + "HH";
+    loadLimits(p, R, mv, err);                                   // réacteurs, bombes en soute (05rd)
     surpLimits(p, R, mv, err);                                   // avion surpris (14.6, 32.3.2)
     return R;
   }

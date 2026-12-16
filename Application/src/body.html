@@ -204,7 +204,8 @@
         </div>
         <pre class="lines pbem" id="cbPreview" style="margin-top:10px"></pre>
         <div id="cbErrs"></div>
-        <div class="actions"><button type="button" id="cbFire">Fire (%)</button><button type="button" id="cbDeclare" hidden title="Multiplayer: the referee resolves the declared attacks in the Combat Phase">Declare attack</button>
+        <p class="note" id="cbMidResp" hidden></p>
+        <div class="actions"><button type="button" id="cbFire">Fire (%)</button><button type="button" id="cbDeclare" hidden title="Multiplayer: the referee resolves the declared attacks in the Combat Phase (a head-on attack during the move: at once)">Declare attack</button>
           <button type="button" id="cbUndecl" hidden>Cancel declaration</button><span class="msg" id="cbChance"></span></div>
         <p class="note" id="cbDecl"></p>
         <pre class="lines pbem" id="cbResult" style="margin-top:8px"></pre>
@@ -219,7 +220,7 @@
       <section aria-labelledby="cbjTitle" id="cbStoreSec">
         <h2 id="cbjTitle">Stores <small>(12.0; jettisoned in the Combat Phase, after the air-to-air attacks)</small></h2>
         <p class="note" id="cbStore"></p>
-        <div class="actions"><button type="button" id="cbJett">Jettison stores</button><button type="button" id="cbJettDecl" hidden>Declare jettison</button></div>
+        <div class="actions"><select id="cbJettW" style="width:auto" aria-label="What to jettison" hidden><option value="">everything</option><option value="tanks">drop tanks only</option><option value="stores">bombs and rockets only</option></select><button type="button" id="cbJett">Jettison stores</button><button type="button" id="cbJettDecl" hidden>Declare jettison</button></div>
       </section>
       <section aria-labelledby="cbfTitle" id="cbFratSec">
         <h2 id="cbfTitle">Mistaken identity <small>(10.5; before any defensive fire)</small></h2>
@@ -253,6 +254,10 @@
       <section aria-labelledby="cbnTitle" id="cbNlSec">
         <h2 id="cbnTitle">Night sensors and lights <small>(32.3, 32.4; after all the moves)</small></h2>
         <div id="cbNl"></div>
+      </section>
+      <section aria-labelledby="cblTitle" id="cbLdSec">
+        <h2 id="cblTitle">Air-to-air bombs and balloons <small>(20.7, 16.4)</small></h2>
+        <div id="cbLd"></div>
       </section>
       <section aria-labelledby="cbeTitle">
         <h2 id="cbeTitle">End of turn checks <small>(fires, leaks, gun recharge, collisions)</small></h2>
@@ -317,6 +322,13 @@
           <label>Critical hits</label><div class="inl"><small id="sCrits"></small><button type="button" class="mini" id="sStatus"></button></div>
           <label for="sBomb">Bombs carried</label><div class="inl"><input id="sBomb" autocomplete="off" placeholder="none"><label title="Total soft attack strength of the bombs (A/C weapons tables): used if they explode with the aircraft (11.3)">soft strength <input id="sBombSoft" type="number" min="0" step="1" class="short"></label></div>
           <label for="sRkt">Rockets</label><div class="inl"><select id="sRkt" class="short" title="Air-to-air rockets (10.7)"></select><input id="sRktN" type="number" min="0" max="48" step="1" class="short" aria-label="Number of rockets"></div>
+          <label for="sLoad">Load and tanks</label><div class="inl" style="flex-wrap:wrap"><select id="sLoad" style="width:auto" title="Load status (12.0): from the load points of the data card"><option value="">not loaded</option><option value="loaded">loaded</option><option value="overloaded">overloaded</option></select>
+            <label title="12.0: each one may stick when jettisoned">drop tanks <input id="sTanks" type="number" min="0" max="6" step="1" class="short"></label></div>
+          <label>Special loads</label><details class="infobox"><summary>bomb bay, air-to-air fuse, cable cutters (12.0, 16.4, 20.7)</summary><div class="inl" style="flex-wrap:wrap">
+            <select id="sBay" style="width:auto" aria-label="Where the bombs are"><option value="">bombs outside</option><option value="doors">bombs in a bay with doors</option><option value="snap">bombs in a snap-open bay</option></select>
+            <select id="sFuse" style="width:auto" aria-label="Air-to-air bomb fuse" title="20.7: bombs of 1,100 lb. or less, chosen before play; enter their soft strength above"><option value="0">no air-to-air fuse</option><option value="2">air-to-air fuse, 2 turns</option><option value="3">air-to-air fuse, 3 turns</option></select>
+            <select id="sCutter" style="width:auto" aria-label="Balloon cable cutters"><option value="">no cable cutters</option><option value="ext">extended cable cutters</option><option value="built">built-in cable cutters</option></select>
+            <label id="sRkBox" title="Me 163 (17.3): minutes of rocket fuel left at the start">rocket fuel <input id="sRkMin" type="number" min="0" max="8" step="1" class="short"> min</label></div></details>
           <label>Surprise</label><div class="inl" style="flex-wrap:wrap"><button type="button" class="mini" id="sSurp" title="14.6: straight ahead at cruise power on its first turn (two turns without radio); at night (32.3) until attacked or until it sees an attacker"></button> <small id="sSurpTxt"></small>
             <button type="button" class="mini" id="sLeave" title="8.4: leaves with its formation when the enemy lets it go. The page offers it by itself when the conditions are met (Maneuver tab)">Leaves the battle (8.4)</button></div>
           <label for="sKami">Ramming</label><div class="inl"><select id="sKami" style="width:auto" title="Chapter 23: kamikazes. The Taran types appear by themselves in the Maneuver tab when the aircraft may use them"><option value="">no kamikaze</option><option value="vol">volunteer kamikaze (scenario)</option><option value="self">self-sacrifice decided</option><option value="no">self-sacrifice refused (roll failed)</option></select></div>
@@ -408,6 +420,9 @@
           <label for="scYear">Year</label><div class="inl"><input id="scYear" type="number" min="0" max="1999" step="1" class="short" placeholder="unknown"><small>limits the ramming attacks allowed (chapter 23)</small></div>
           <label for="scSurpSide">Surprised side</label><div class="inl"><select id="scSurpSide" style="width:auto"></select><button type="button" class="mini" id="scSurpGo" title="14.6: wings level; straight ahead at cruise power on the first turn (two without radio). At night: until attacked or until they see an attacker">Surprise all its aircraft</button></div>
           <label for="scSlHex">Searchlight</label><div class="inl" style="flex-wrap:wrap"><input id="scSlHex" class="short" autocomplete="off" placeholder="hex"><label><input type="checkbox" id="scSlRad"> radar directed</label><button type="button" class="mini" id="scSlAdd">Add</button> <small id="scSlTxt"></small></div>
+          <label for="scGround">Ground level</label><div class="inl"><input id="scGround" type="number" min="0" step="100" class="short" placeholder="0"><small>ft (16.1: an aircraft that reaches it crashes)</small></div>
+          <label for="scHills">Hills</label><input id="scHills" autocomplete="off" placeholder="none — hex:height in ft, e.g. 3030:1500, 3031:1200">
+          <label for="scBalHex">Barrage balloon</label><div class="inl" style="flex-wrap:wrap"><input id="scBalHex" class="short" autocomplete="off" placeholder="hex"><small>at</small><input id="scBalAlt" type="number" min="500" max="5000" step="500" class="short" value="5000" aria-label="Balloon altitude in ft"><small>ft</small><button type="button" class="mini" id="scBalAdd">Add</button> <small id="scBalTxt"></small></div>
           <label for="scFlHex">Ground flare</label><div class="inl" style="flex-wrap:wrap"><input id="scFlHex" class="short" autocomplete="off" placeholder="from hex"><small>toward</small><select id="scFlDir" style="width:auto" aria-label="Direction of fire"></select><button type="button" class="mini" id="scFlGo">Fire</button></div>
         </div>
         <p class="note" id="scMoreMsg" role="status"></p>

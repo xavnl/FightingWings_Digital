@@ -1623,7 +1623,7 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
   désorientation jugée sur tout le mouvement dès qu'un FP est dans un nuage.
 - Vérifié (port 8825, copie de Vicious Bees) : 1 600 pertes jouées (taux de réussite conformes), saut en vol par les boutons, 3 000 tirages de
   météo, 199 mouvements dans les nuages, incendies, train, volets, moteurs, sauvegarde relue.
-- Pas fait : mouvements secrets des avions cachés (16.2) ; atterrissage, ballons, planeurs, attaque au sol, campagne (hors du combat tournant).
+- Pas fait : mouvements secrets des avions cachés (16.2) ; atterrissage, planeurs, attaque au sol, campagne (hors du combat tournant).
 
 ## Nuit, surpuissances, armes synchronisées et obliques, tir sur un parachutiste (lot 35 ; 05rb-nuit-boost.js nouveau, adc-reader, extract_adc, 05d, 05e, 05g, 05p, 05ra, 05t, 05b, 03, body, 16/12/2026)
 
@@ -1646,7 +1646,7 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
   (179 pions au lieu de 328) et les extensions Vassal manquaient. RÉPARÉ : `MC200Glad.vmdx` recopié ; `airpower40.vdmx` est PERDU, ses noms
   (imprimés sur les pions) sont dans `KNOWN` et ses deux Hawk français dans `KEEP` (extract_vassal.py) : ne jamais vider `build/counters/`
   (copie suivie par Git dans `build/dist/counters/`). `counterFor` : un nom fini par un chiffre ne vaut plus pour un numéro plus long (P-40 / P-400).
-- Pas fait (fusées, projecteurs, radar et infrarouge de nuit : faits au lot 36) : limite de 10 minutes du F-4/Z ; Me 163 ; variantes
+- Pas fait (fusées, projecteurs, radar et infrarouge de nuit : faits au lot 36) : variantes
   d'armement entre parenthèses (30 mm « (N3) » du G-6/U4).
 
 ## Surprise, rupture du combat, éperonnage, capteurs de nuit, tir frontal en cours de mouvement (lot 36 ; 05rc-surprise-rupture-eperon.js nouveau, 03, 05d, 05e, 05g, 05p, 05q, 05r, 05rb, 05h, 05t, body, 16/12/2026)
@@ -1664,8 +1664,36 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
   Compte comme le tir fixe du tour.
 - Lectures choisies : suivi radar = cible vue (tir permis) ; un avion parti avec sa bombe compte encore pour le bonus de Jolly Rogers.
 - Vérifié (port 8825, copie de Vicious Bees) : 3 000 mouvements et 1 433 tirs au hasard identiques à la version d'avant ; chaque règle sur un cas construit, 120 éperonnages, boutons, Undo, sauvegarde relue.
-- Pas fait : tir frontal en cours de mouvement déclaré par un joueur PBEM puis résolu plus tard (à tirer tout de suite par l'arbitre) ; 10 minutes du F-4/Z, Me 163 ;
-  atterrissage, ballons, planeurs, attaque au sol, campagne, mouvements secrets (hors du combat tournant).
+- Tir frontal en cours de mouvement déclaré par un joueur PBEM : fait au lot 38. Pas fait :
+  atterrissage, planeurs, attaque au sol, campagne, mouvements secrets (hors du combat tournant).
+
+## Charges, soutes, réacteurs, relief, ballons, bombes air-air (lot 37 ; 05rd-charges-relief-jets.js nouveau, 03, 05d, 05e, 05h, 05p, 05q, 05r, 05ra, 05rb, 05rc, 05t, 05-panneau, body, 16/12/2026)
+
+- Demande de l'utilisateur : « On continue avec les points de règles restants ».
+- **Réservoirs largables (12.0)** : `p.tanks` { n, st = coincés, pm = coincés pour de bon }, `p.jettWhat` (tout / réservoirs / bombes, aussi dans les ordres PBEM). `loadTxt` =
+  `storesTxt` + réservoirs ; la charge (aussi « overloaded ») n'est retirée que s'il ne reste rien à bord, sinon au joueur de la régler (points de charge inconnus de la page).
+- **Soute (12.0)** : `p.bay` (saisi dans Aircraft, vide par défaut : rien ne change pour les parties en cours), `bayS`, `bayT`, `mv.bay` ; `bayWhy` bloque le largage, 1 decel.
+- **Relief (16.1)** : `scen.ground`, `scen.hills` ; `groundAt(q)` remplace partout le test « altitude ≤ 0 » ; tout le trajet est contrôlé (`hitGround`).
+- **Ballons (16.4)** : `scen.bal`, câbles rencontrés dans `moveEnd` (Apply et texte collé ; Undo rend dégâts et ballon, `balU`), fin de tour `loadTurn` ; tir `balShot`.
+- **Bombes air-air (20.7)** : `p.fuse`, `state.aab` ; panneau Combat › Air-to-air bombs and balloons ; force « soft » à saisir dans Aircraft.
+- **Réacteurs (4.3.1), Me 163 (17.3)** : `isJet`, `isRkt` (texte de la fiche), `p.rk` ; un cran de puissance par tour, pas de perte de vitesse à l'idle. Aucune fiche du projet : vérifié
+  sur des fiches de test. GM-1 du F-4/Z : 10 minutes de suite (`boostCard().cont`), vérifié sur sa vraie fiche.
+- Tableau 17.2 (quadrimoteurs) : relu, conforme au moteur du lot 30.
+- Vérifié (port 8825) : 3 000 mouvements et 1 433 tirs au hasard identiques à la version d'avant ; chaque règle sur un cas construit ; 1 953 mouvements au hasard entre collines et
+  ballons (147 câbles touchés, 42 écrasements) sans erreur ; boutons, Undo, sauvegarde relue.
+- Pas fait : soleil et traînées (14.8, carte tactique seulement), planeurs (17.6), décollage et atterrissage (16.3), attaque au sol, campagne, mouvements secrets.
+
+## Tir frontal pendant le mouvement, par courriel, et réponse de la cible (lot 38 ; 05rc, 05h, 05p, 05q, 05x, body, manuels, 16/12/2026)
+
+- Demande de l'utilisateur : ce tir devait être joué à la main par l'arbitre. Maintenant le joueur le déclare (`p.decl.mid`) et « Done: pass » devient « Send to the referee:
+  head-on attack » : `mp.hold` = id du tireur, rien ne bouge plus dans sa copie (ni Apply, ni Undo, ni autre tir), et le tour ne passe pas tant que `midPend()` est vrai.
+- Arbitre : « Resolve the head-on attack (%) » (`resolveMid`), puis « Done: pass » envoie le fichier au joueur suivant. Tir devenu impossible : raison affichée, « Cancel this attack ».
+- **Réponse de la cible (10.3)**, manquante jusque-là, aussi en solo (bouton Fire) : `midResp` (armes défensives, formation comprise, puis armes fixes), cochée d'office, à décocher si
+  le joueur de la cible refuse (`midNo`, non gardé). `midFire` : défense d'abord, puis tirs fixes simultanés, déflexion la plus défavorable (`opt.wd`), une seule zone de danger.
+  Une réponse défensive (`shots[].mid`) n'empêche pas une autre attaque contre le même avion à la Combat Phase, avec d'autres armes.
+- `atMid(sh, n, fn)` replace le tireur à son FP n le temps de `fn`, puis le remet.
+- Vérifié (port 8825, copie de Vicious Bees) : échange complet joueur → arbitre → joueur suivant, refus, arbitre qui joue lui-même, dernier avion, avion suivant perdu, tir impossible, solo ;
+  une centaine de tirs au hasard, tireur, cible ou les deux abattus.
 
 ## Partage d'une partie (tools/share.py, 5/12/2026, comme Warbirds Digital)
 

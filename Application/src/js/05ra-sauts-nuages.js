@@ -23,7 +23,7 @@
   const bailLeft = p => bailLost(p) ? Math.max(0, bailMax(p) - ((p.bail || {}).n || 0) + ((p.bail || {}).n0 || 0)) : 0;
   function bailExits(p) {
     const n = crewNames(p).length, e = engCount(p);
-    return n <= 1 ? 1 : n === 2 ? 2 : e === 1 ? 2 : Math.min(3, e) + (clsOf(p) === "H" ? 1 : 0);   // classe H : soute ouverte = une sortie de plus
+    return n <= 1 ? 1 : n === 2 ? 2 : e === 1 ? 2 : Math.min(3, e) + (/^S?H$/.test(clsOf(p)) && (!p.bay || p.bay === "snap" || p.bayS === "open") ? 1 : 0);   // classe H : soute ouverte = une sortie de plus
   }
   //  hommes qui tentent de sauter cette fois-ci (une sortie chacun ; au hasard s'il n'y a pas assez de sorties)
   function bailMen(p) {
@@ -85,7 +85,7 @@
     else {
       const d = dieRoll(10, "parachute opened without free fall (13.6)", p);
       if (d === 10) { setMan(p, i, { st: "dead" }); L.push("  D10 10: entangled on the aircraft, killed"); }
-      else { const alt = x.alt - 100; setMan(p, i, { st: alt <= 0 ? "safe" : "chute", alt: Math.max(0, alt) }); L.push("  D10 " + d + ": clear of the aircraft, falls 100 ft while it opens"); }
+      else { const alt = x.alt - 100 <= groundAt(p) ? 0 : x.alt - 100; setMan(p, i, { st: alt <= 0 ? "safe" : "chute", alt: Math.max(0, alt) }); L.push("  D10 " + d + ": clear of the aircraft, falls 100 ft while it opens"); }
     }
     bailNote(p, L, "chute");
   }
@@ -96,9 +96,9 @@
       if (x.st === "pending") { setMan(p, i, { st: "free" }); }
       const y = manOf(p, i);
       if (y.st === "free") {
-        const f = Math.max(y.prev || 0, 3 + Math.ceil(dieRoll(10, "free fall, 3 + D5 (13.6)", p) / 2)), alt = y.alt - 100 * f;
+        const f = Math.max(y.prev || 0, 3 + Math.ceil(dieRoll(10, "free fall, 3 + D5 (13.6)", p) / 2)), alt = y.alt - 100 * f <= groundAt(y.c === undefined ? p : y) ? 0 : y.alt - 100 * f;
         setMan(p, i, alt <= 0 ? { st: "dead", alt: 0 } : { alt, prev: f }); L.push(who + " falls free " + 100 * f + " ft" + (alt <= 0 ? " and hits the ground: killed (13.5)" : " to " + altName(alt)));
-      } else if (y.st === "chute") { const alt = y.alt - 100; setMan(p, i, alt <= 0 ? { st: "safe", alt: 0 } : { alt }); if (alt <= 0) L.push(who + " lands by parachute (13.5)"); }
+      } else if (y.st === "chute") { const alt = y.alt - 100 <= groundAt(y.c === undefined ? p : y) ? 0 : y.alt - 100; setMan(p, i, alt <= 0 ? { st: "safe", alt: 0 } : { alt }); if (alt <= 0) L.push(who + " lands by parachute (13.5)"); }
     }));
   }
   // ---- sort de l'équipage après la partie (Operational Tables page 3) ; territoire sous le combat : state.scen.terr ----

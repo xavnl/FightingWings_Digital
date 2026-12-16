@@ -458,6 +458,7 @@
         setting: R.setting || "", emer: R.setting === "emer", pw: P.plan.power, glocRun: 0, anyInv: !!R.anyInv || isInv(p.bank), giftedLow: !!R.giftedLow, jink: (R.gUse || []).filter(u => RATES.indexOf(u.rate) >= 2).reduce((t, u) => t + u.n, 0),
         ooc: !!(R.stall || R.spin || R.comp), ts: parseCarry(p.mcarry).ts, rnd: false, s0, skf: (R.lines || []).some(x => x.act === "skidturn"), pts: fps.length ? fps.map(q => ({ c: q.c, r: q.r, hex2: q.hex2, alt: q.alt, head: q.head, trn: q.trn || "", b: q.b })) : [Object.assign({}, to, { head: p.head, trn: "" })],
         before: state.planes.filter(q => q !== p && q.moved === state.turn).map(q => q.id) };
+      const le = moveEnd(p, P.samePath ? R : Object.assign({}, R, { track: pts }), P.plan); if (le) p.logs[p.logs.length - 1].text += "\n" + le;
       afterMove(p, bm); n++;
     });
     REPORT = null; refresh(); centerOn(selected);

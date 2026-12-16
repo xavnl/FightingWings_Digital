@@ -5,7 +5,9 @@
   const isFixedShot = s => !s.def && !s.jett;                       // tir aux armes fixes (pas un tir défensif, pas un largage)
   function jettWhy(p) {
     const why = [], mvt = thisMove(p);
-    if (!storesTxt(p)) why.push("no stores carried");
+    if (!loadTxt(p)) why.push("no stores carried");
+    else if (!dropsStores(p) && !dropsTanks(p)) why.push("the tanks left are permanently stuck");
+    if (bayWhy(p) && dropsStores(p) && !rktN(p) && !dropsTanks(p)) why.push(bayWhy(p));
     if (p.status) why.push("out of play");
     else if (pilotOutNow(p)) why.push("pilot unconscious (5.7)");
     if (isInv(p.bank)) why.push("inverted attitude at the end of the move");
@@ -16,9 +18,10 @@
   }
   function jettison(p) {
     if (jettWhy(p).length) return null;
-    const what = storesTxt(p), L = [callsign(p) + " jettisons " + what + " (12.0): unaimed, no damage"];
-    p.bomb = ""; if (p.rkt) p.rkt = { t: p.rkt.t, n: 0 }; if (p.load === "loaded") { p.load = ""; L.push(callsign(p) + " is no longer loaded: normal speeds and power from next turn"); }
-    p.jettDecl = 0;
+    const st = dropsStores(p), tk = dropsTanks(p), held = st && bayWhy(p), what = [st ? (held ? (rktN(p) ? storesTxt(Object.assign({}, p, { bomb: "" })) : "") : storesTxt(p)) : "", tk ? tankTxt(p) : ""].filter(Boolean).join(" + ");
+    const L = [callsign(p) + " jettisons " + what + " (12.0): unaimed, no damage"]; if (held) L.push("  " + p.bomb + " kept: " + held);
+    if (st) { if (!held) p.bomb = ""; if (p.rkt) p.rkt = { t: p.rkt.t, n: 0 }; } if (tk) dropTanks(p, L);
+    unloaded(p, L); p.jettDecl = 0; p.jettWhat = "";
     const rec = { turn: state.turn, sh: p.id, tg: "", text: L.join("\n"), jett: true };
     logShot(p, rec);
     return rec;

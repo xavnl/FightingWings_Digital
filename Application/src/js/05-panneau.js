@@ -39,7 +39,7 @@
     const hasCopilot = pilotIdxs(p).length > 1; $("sPq2Lbl").hidden = $("sPq2").hidden = !hasCopilot; if (hasCopilot) $("sPq2").value = p.pq2;
     if (document.activeElement !== $("sBomb")) $("sBomb").value = p.bomb || ""; if (document.activeElement !== $("sBombSoft")) $("sBombSoft").value = p.bombSoft || "";
     $("sRkt").value = p.rkt && RKT[p.rkt.t] ? p.rkt.t : ""; if (document.activeElement !== $("sRktN")) $("sRktN").value = rktN(p) || ""; $("sRktN").disabled = !$("sRkt").value;
-    renderMore();                                                // surprise, éperonnage, capteurs de nuit (05rc)
+    renderLoadSet(); renderMore();                                                // surprise, éperonnage, capteurs de nuit (05rc)
     if (document.activeElement !== $("sNotes")) $("sNotes").value = p.notes || "";
     $("sSide").textContent = SIDES[p.side].name; $("sSide").className = "chip " + p.side;
     if (document.activeElement !== $("sLine")) $("sLine").value = lineOf(p);
@@ -253,7 +253,8 @@
       (p.trail || []).forEach(e => (e.pts || []).forEach(q => { const r = shiftPos(q, n, a).pos; q.c = r.c; q.r = r.r; q.hex2 = r.hex2; }));
       if (p.mvT && Array.isArray(p.mvT.pts)) p.mvT.pts.forEach(q => { const r = shiftPos(q, n, a).pos; q.c = r.c; q.r = r.r; q.hex2 = r.hex2; });
     });
-    (state.scen.flares || []).concat(state.scen.sl || []).forEach(f => { const r = shiftPos({ c: f.c, r: f.r, hex2: null }, n, a).pos; f.c = r.c; f.r = r.r; });
+    (state.scen.flares || []).concat(state.scen.sl || [], state.scen.hills || [], state.scen.bal || []).forEach(f => { const r = shiftPos({ c: f.c, r: f.r, hex2: null }, n, a).pos; f.c = r.c; f.r = r.r; });
+    (state.aab || []).forEach(f => { const r = shiftPos(f, n, a).pos; f.c = r.c; f.r = r.r; f.hex2 = r.hex2; });
     refresh(); save();
     $("mapShiftMsg").textContent = "Shifted every aircraft " + what + (short ? " (" + short + " aircraft could not go all the way: map edge)" : "") + ".";
   });

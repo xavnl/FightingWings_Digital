@@ -110,7 +110,7 @@
     if (R.boostInfo) pw.push(opt("boost", "Emergency with " + R.boostInfo.kind + (R.boostInfo.ok ? " (" + num(R.boostInfo.v) + ")" : ": " + R.boostInfo.why), mv.power, !R.boostInfo.ok && mv.power !== "boost"));
     for (let v = pm - 0.5; v > third + 1e-9; v -= 0.5) pw.push(opt(String(v), "Military " + num(v), mv.power));
     for (let v = third; v >= 0; v -= 0.5) pw.push(opt(String(v), "Cruise " + num(v), mv.power));
-    pw.push(opt("idle", "Idle (speed −0.5)", mv.power));
+    pw.push(opt("idle", noProp(a) ? "Idle" : "Idle (speed −0.5)", mv.power));
     $("mvPower").innerHTML = pw.join("");
     $("mvPower").disabled = R.powerLock !== undefined;
     if (R.powerLock !== undefined) $("mvPower").value = String(R.powerLock);
@@ -306,7 +306,7 @@
   });
 
   // ---- fin du tour de l'avion : position, vitesse, reports ; contrôles d'overstress et de black / red out ; Log et trace ; Undo ----
-  const UNDO_KEYS = ["c", "r", "hex2", "head", "alt", "speed", "half", "acc", "pitch", "bank", "mcarry", "mv", "logs", "trail", "moved", "status", "crits", "mvT", "lastV", "fixOut", "form", "flaps", "gear", "brakes", "eth", "glocC", "downT", "downWhy", "bst", "brk", "ram"];
+  const UNDO_KEYS = ["c", "r", "hex2", "head", "alt", "speed", "half", "acc", "pitch", "bank", "mcarry", "mv", "logs", "trail", "moved", "status", "crits", "mvT", "lastV", "fixOut", "form", "flaps", "gear", "brakes", "eth", "glocC", "downT", "downWhy", "bst", "brk", "ram", "rk", "bayS", "bayT", "cable"];
   function applyMove() {
     const p = selected, R = simulate(p), mv = R.mvUsed || planOf(p); if (R.errs.length || p.moved === state.turn || p.status) return;
     p.undo = JSON.stringify(UNDO_KEYS.reduce((o, k) => (o[k] = p[k] === undefined ? null : p[k], o), {}));
@@ -372,6 +372,7 @@
       jink: (R.gUse || []).filter(u => RATES.indexOf(u.rate) >= 2).reduce((t, u) => t + u.n, 0),
       ooc: !!(R.stall || R.spin || R.comp), ts: R.tsLeft || 0, rnd: !!R.random, s0: undo0.speed, skf: (R.lines || []).some(x => x.act === "skidturn"), pts: R.track.filter(q => q.fp).map(q => ({ c: q.c, r: q.r, hex2: q.hex2, alt: q.alt, head: q.head, trn: q.trn || "", b: q.b })),
       before: state.planes.filter(q => q !== p && q.moved === state.turn).map(q => q.id) };
+    const le = moveEnd(p, R, mv); if (le) p.logs[p.logs.length - 1].text += "\n" + le;      // soute, Me 163, câbles de ballon (05rd)
     const bt = boostEnd(p, R); if (bt) p.logs[p.logs.length - 1].text += "\n" + bt;      // après p.mvT : la puissance d'urgence compte pour le critique de moteur
     afterMove(p, bm);                                            // rupture du combat, éperonnage (05rc)
     const O = orderOf(), next = O && O.list.find(q => q.moved !== state.turn && !q.status);
@@ -380,6 +381,7 @@
   function undoMove() {
     const p = selected; if (!p.undo) return;
     const u = JSON.parse(p.undo); Object.keys(u).forEach(k => { p[k] = u[k] === null && k !== "hex2" && k !== "lastV" && k !== "form" ? undefined : u[k]; });
+    if (p.balU) { state.scen.bal = p.balU; p.balU = undefined; }
     if (!p.logs) p.logs = []; if (!p.trail) p.trail = [];
     absorbNotes(p, adcOf(p), false, state.turn - 1);
     p.undo = null; refresh(); centerOn(p);
