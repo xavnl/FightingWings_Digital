@@ -262,6 +262,14 @@
         <h2 id="cblTitle">Air-to-air bombs and balloons <small>(20.7, 16.4)</small></h2>
         <div id="cbLd"></div>
       </section>
+      <section aria-labelledby="cbgTitle" id="cbGrSec" hidden>
+        <h2 id="cbgTitle">Attacks on ground targets <small>(18 to 21; bombs of an earlier turn and blast zones first, the rest after the air-to-air attacks)</small></h2>
+        <div id="cbGr"></div>
+      </section>
+      <section aria-labelledby="cbaTitle" id="cbAaSec" hidden>
+        <h2 id="cbaTitle">Anti-aircraft guns <small>(24; after the blast zones, before any other fire)</small></h2>
+        <div id="cbAa"></div>
+      </section>
       <section aria-labelledby="cbeTitle">
         <h2 id="cbeTitle">End of turn checks <small>(fires, leaks, gun recharge, collisions)</small></h2>
         <div id="cbChecks"></div>
@@ -324,6 +332,13 @@
             <label title="No radio (8.5.2): flexible wingmen need the fixed 3-3-3 parameters to use the leader's initiative"><input type="checkbox" id="sNoRadio"> no radio</label></div>
           <label>Critical hits</label><div class="inl"><small id="sCrits"></small><button type="button" class="mini" id="sStatus"></button></div>
           <label for="sBomb">Bombs carried</label><div class="inl"><input id="sBomb" autocomplete="off" placeholder="none"><label title="Total soft attack strength of the bombs (A/C weapons tables): used if they explode with the aircraft (11.3)">soft strength <input id="sBombSoft" type="number" min="0" step="1" class="short"></label></div>
+          <label>Bomb details</label><details class="infobox"><summary>against ground targets: hard strength, weight, type, fuse, sight (20)</summary><div class="inl" style="flex-wrap:wrap">
+            <small>Write the number first, « 2 x 250 kg »; the strengths are the totals of all the bombs (scenario booklet).</small>
+            <label title="Total hard attack strength of the bombs">hard strength <input id="sBgHard" type="number" min="0" step="1" class="short"></label>
+            <label title="Weight of one bomb: 1,000 lb. and more also hit the next hexes (20.1)">each <input id="sBgLb" type="number" min="0" step="1" class="short"> lb.</label>
+            <select id="sBgKind" style="width:auto" aria-label="Bomb type"></select>
+            <select id="sBgFz" style="width:auto" aria-label="Bomb fuse" title="20.6"><option value="">contact fuse</option><option value="ext">contact fuse with extenders</option><option value="pen">penetration fuse</option><option value="del:1">delayed fuse, 1 turn</option><option value="del:2">delayed fuse, 2 turns</option><option value="del:3">delayed fuse, 3 turns</option></select>
+            <select id="sBgSight" style="width:auto" aria-label="Bombardier"></select></div></details>
           <label for="sRkt">Rockets</label><div class="inl"><select id="sRkt" class="short" title="Air-to-air rockets (10.7)"></select><input id="sRktN" type="number" min="0" max="48" step="1" class="short" aria-label="Number of rockets"></div>
           <label for="sLoad">Load and tanks</label><div class="inl" style="flex-wrap:wrap"><select id="sLoad" style="width:auto" title="Load status (12.0): from the load points of the data card"><option value="">not loaded</option><option value="loaded">loaded</option><option value="overloaded">overloaded</option></select>
             <label title="12.0: each one may stick when jettisoned">drop tanks <input id="sTanks" type="number" min="0" max="6" step="1" class="short"></label></div>
@@ -430,6 +445,17 @@
           <label for="scFlHex">Ground flare</label><div class="inl" style="flex-wrap:wrap"><input id="scFlHex" class="short" autocomplete="off" placeholder="from hex"><small>toward</small><select id="scFlDir" style="width:auto" aria-label="Direction of fire"></select><button type="button" class="mini" id="scFlGo">Fire</button></div>
         </div>
         <p class="note" id="scMoreMsg" role="status"></p>
+        <details class="infobox" id="scTgBox"><summary>Ground targets and anti-aircraft guns (18, 24)</summary>
+          <p class="note">The strengths are on the counters and in the scenario booklet: enter them here. A hard target has its defense strength underlined.</p>
+          <div class="form">
+            <label for="scTgName">Unit</label><div class="inl" style="flex-wrap:wrap"><input id="scTgName" autocomplete="off" placeholder="name" style="width:150px"><input id="scTgHex" class="short" autocomplete="off" placeholder="hex" aria-label="Hex"><select id="scTgSide" style="width:auto" aria-label="Side"></select></div>
+            <label for="scTgDef">Strength</label><div class="inl" style="flex-wrap:wrap"><label>defense <input id="scTgDef" type="number" min="1" class="short"></label><label>hit capacity <input id="scTgCap" type="number" min="1" class="short"></label><label><input type="checkbox" id="scTgHard"> hard</label><select id="scTgKind" style="width:auto" aria-label="Kind of target"></select></div>
+            <label for="scTgTer">Terrain</label><div class="inl" style="flex-wrap:wrap"><select id="scTgTer" style="width:auto"></select><select id="scTgEnt" style="width:auto" aria-label="Protection"><option value="1">not protected</option><option value="2">in a trench (x2)</option><option value="4">in a bunker (x4, hard)</option></select><select id="scTgHead" style="width:auto" aria-label="Facing" title="Armored vehicles and anti-aircraft guns"></select></div>
+            <label for="scTgMm">Anti-aircraft gun</label><div class="inl" style="flex-wrap:wrap"><input id="scTgMm" type="number" min="0" step="0.1" class="short" placeholder="none"><small>mm</small><label>guns <input id="scTgGuns" type="number" min="1" class="short"></label><input id="scTgFp" autocomplete="off" placeholder="firepower by range — 0-5:12, 6-10:8" style="width:250px" aria-label="Firepower by range"><select id="scTgRad" style="width:auto" aria-label="Radar"></select><label title="Guns of more than 57 mm: shots / game turns (24.3)">rate of fire <input id="scTgRof" class="short" autocomplete="off" placeholder="1/1"></label></div>
+          </div>
+          <div class="actions"><button type="button" id="scTgAdd">Add</button></div>
+          <p class="note" id="scTgMsg" role="status"></p><p class="note" id="scTgTxt"></p>
+        </details>
         <div class="form">
           <label for="scGenSide">Random crews</label><div class="inl" style="flex-wrap:wrap"><select id="scGenSide" style="width:auto" aria-label="Side"></select><select id="scGenStd" style="width:auto" aria-label="National training standard" title="National training standard (13.2), listed in the scenario booklet"></select><small>training</small><button type="button" class="mini" id="scGenGo" title="13.2: quality, ace, hero, crack shot, gifted and prior kills; replaces the present pilots. Keen eyes are not rolled: they only matter for interceptions">Roll the pilots</button></div>
           <label for="scScat">Scatter formation</label><div class="inl" style="flex-wrap:wrap"><select id="scScat" style="width:auto"></select><label><input type="checkbox" id="scScatStr"> straggled</label><select id="scScatH" style="width:auto" aria-label="Time in the air"><option value="0">under 2 h in the air</option><option value="1">2 h or more</option><option value="2">5 h or more</option></select><button type="button" class="mini" id="scScatGo" title="14.7: how many aircraft shifts the other side may make at set-up">Roll</button></div>

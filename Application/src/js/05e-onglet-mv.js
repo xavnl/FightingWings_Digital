@@ -306,7 +306,7 @@
   });
 
   // ---- fin du tour de l'avion : position, vitesse, reports ; contrôles d'overstress et de black / red out ; Log et trace ; Undo ----
-  const UNDO_KEYS = ["c", "r", "hex2", "head", "alt", "speed", "half", "acc", "pitch", "bank", "mcarry", "mv", "logs", "trail", "moved", "status", "crits", "mvT", "lastV", "fixOut", "form", "flaps", "gear", "brakes", "eth", "glocC", "downT", "downWhy", "bst", "brk", "ram", "rk", "bayS", "bayT", "cable", "gnd"];
+  const UNDO_KEYS = ["c", "r", "hex2", "head", "alt", "speed", "half", "acc", "pitch", "bank", "mcarry", "mv", "logs", "trail", "moved", "status", "crits", "mvT", "lastV", "fixOut", "form", "flaps", "gear", "brakes", "eth", "glocC", "downT", "downWhy", "bst", "brk", "ram", "rk", "bayS", "bayT", "cable", "gnd", "aim"];
   //  jets d'overstress et de black / red out du mouvement R (aussi pour un tour entier collé, 05t) ; on : les jets à faire
   function moveChecks(p, R, carry, on) {
     let text = "";

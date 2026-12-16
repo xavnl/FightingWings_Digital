@@ -15,32 +15,32 @@
     },
     M: {
       name: "Movement Phase", num: "8.2", tab: "mv", hint: "Move each aircraft in turn, checking dives, stalls, overstress and GLOC (Maneuver tab).", steps: [
-        { text: "Move ground and naval units (18.1 & 26.3).", empty: "no ground or naval units on this page" },
+        { text: "Move ground and naval units (18.1 & 26.3).", note: "ground units: Scenario tab, Ground targets, « Edit »; ships are not handled" },
         { text: "Dangerous dive, compressibility, stall & spin checks." },
         { text: "Move A/C in order of agility & initiative no. or rank. Resolve ties at initiative number's time to move." },
         { text: "Head-on attacks allowed during movement (10.3)." },
         { text: "Defensive fire, return head-on shots allowed." },
-        { text: "Strafing, skip bombs, parafrags, CB dispenser drops and torpedo bombing allowed during movement (19 & 21).", empty: "ground attack and torpedo bombing are not handled by the page" },
-        { text: "Reactive AAA fire allowed.", empty: "ground anti-aircraft fire is not handled by the page (by hand, if any)" },
+        { text: "Strafing, skip bombs, parafrags, CB dispenser drops and torpedo bombing allowed during movement (19 & 21).", note: "strafing after any FP: Combat tab, once the move is applied; skip bombs and torpedoes are not handled" },
+        { text: "Reactive AAA fire allowed.", note: "Combat tab, Anti-aircraft guns, « reaction at FP »" },
         { text: "Roll for overstress, GLOC and red out checks.", note: "rolled by the page at « Apply end of turn »; an unconscious pilot then flies at random (5.7.1)" },
-        { text: "Check for pilot disorientation for cloud or night flying.", empty: "clouds: rolled by the page at Apply (16.2); night flying is not handled" }
+        { text: "Check for pilot disorientation for cloud or night flying.", note: "rolled by the page at « Apply end of turn » (16.2, 32.3)" }
       ]
     },
     C: {
       name: "Combat Phase", num: "8.3", tab: "cb", hint: "Fire, resolve defensive fire and jettisons, then check fires, fuel and collisions (Combat tab).", steps: [
-        { text: "Resolve bombs whose TOF expired the previous turn.", empty: "no timed bombs: Combat › Stores only handles jettison" },
-        { text: "Resolve searchlight actions (evasions, then new captures).", empty: "searchlights are not handled by the page" },
-        { text: "Resolve air-to-ground blast zone, then AAA attacks.", empty: "air-to-ground and AAA attacks are not handled by the page" },
+        { text: "Resolve bombs whose TOF expired the previous turn.", note: "Combat tab, Attacks on ground targets" },
+        { text: "Resolve searchlight actions (evasions, then new captures).", note: "Combat tab, Night sensors and lights" },
+        { text: "Resolve air-to-ground blast zone, then AAA attacks.", note: "Combat tab, blast zones then Anti-aircraft guns" },
         { text: "Mistaken identity checks (fratricide, 10.5), before defensive fire." },
         { text: "Resolve defensive gunfire from X, H+, M class A/C." },
         { text: "Resolve defensive gunfire from L, F class A/C." },
         { text: "Resolve air-to-air gun and rocket attacks." },
         { text: "Launch weapons, jettison stores from A/C." },
-        { text: "Resolve air-to-ground attacks: strafes, rockets, TOF expiring bombs, torpedoes.", empty: "air-to-ground attacks are not handled by the page" },
+        { text: "Resolve air-to-ground attacks: strafes, rockets, TOF expiring bombs, torpedoes.", note: "Combat tab; torpedoes are not handled" },
         { text: "Resolve fires, explosions or other progressive damage." },
         { text: "Check for air-to-air collisions." },
         { text: "Resolve combat scale forced landings or ditchings.", empty: "forced landings and ditchings are not handled by the page" },
-        { text: "Resolve aircrew bail out attempts (13.6).", empty: "Combat tab, Bail outs: aircraft lost this turn, and crews who announced it in the Maneuver tab" }
+        { text: "Resolve aircrew bail out attempts (13.6).", note: "Combat tab, Bail outs: aircraft lost this turn, and crews who announced it in the Maneuver tab" }
       ]
     }
   };

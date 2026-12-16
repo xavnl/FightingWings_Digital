@@ -69,7 +69,7 @@
   }
   //  fin du mouvement : soute, carburant du Komet, câbles rencontrés ; renvoie le texte pour le Log
   function moveEnd(p, R, mv) {
-    const L = [], a = adcOf(p);
+    const L = [], a = adcOf(p); aimNote(p, R);                              // visée des attaques au sol (05rg)
     if (p.bay === "doors") { const o = mv && mv.bay !== undefined ? mv.bay : p.bayS || ""; if (o !== (p.bayS || "")) { p.bayS = o; p.bayT = state.turn; L.push("Bomb bay doors " + (o ? "opening" : "closing") + " (12.0)"); } }
     if (isRkt(a)) {
       const was = rkLeft(p), k = p.rk = Object.assign({ min: 8, acc: 0 }, p.rk); k.acc += (R.acc || []).filter(x => x.k === "p").reduce((t, x) => t + x.v, 0);
@@ -184,7 +184,7 @@
   function renderLoadSet() {
     const p = selected, act = document.activeElement, set = (id, v) => { if (act !== $(id)) $(id).value = v; };
     $("sLoad").value = p.load || ""; set("sTanks", tanksN(p) || ""); $("sBay").value = p.bay || ""; $("sFuse").value = String(p.fuse || 0); $("sCutter").value = p.cutter || ""; $("sRkBox").hidden = !isRkt(adcOf(p)); set("sRkMin", (p.rk || {}).min === undefined ? 8 : p.rk.min);
-    renderSetup(); set("scGround", state.scen.ground || ""); set("scHills", (state.scen.hills || []).map(h => hexName(h.c, h.r) + ":" + h.a).join(", "));
+    renderGroundSet(); renderSetup(); set("scGround", state.scen.ground || ""); set("scHills", (state.scen.hills || []).map(h => hexName(h.c, h.r) + ":" + h.a).join(", "));
     $("scBalTxt").innerHTML = (state.scen.bal || []).map(b => esc(balName(b)) + " " + altName(balAlt(b)) + ' <button type="button" class="mini" data-baldel="' + b.id + '">Remove</button>').join(" "); drawLand();
   }
   onCh("sLoad", (t, p) => { p.load = t.value; }); onCh("sTanks", (t, p) => { const n = clamp(Math.round(+t.value || 0), 0, 6); p.tanks = n ? { n, st: 0, pm: 0 } : null; });

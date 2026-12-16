@@ -88,6 +88,7 @@
     const F = inVolley(sh, S.tg);
     if (!F.h) S.errs.push("target not in the non-turning horizontal field of fire (10.7)");
     if (!F.v) S.errs.push("target not in the vertical field of fire (" + pitchName(sh.pitch, sh.bank) + ": " + vArcTxt(sh.pitch, S.h) + ", 9.2)");
+    if (!T.sr) { S.errs.push(T.name + ": air-to-ground rockets only"); return S; }
     S.sr = S.range <= T.max ? T.sr[srCol(S.range)] : null;
     if (S.sr === null || S.sr === undefined) { S.errs.push("range " + S.range + ": beyond the rockets' reach (" + T.max + ")"); return S; }
     S.unarmed = S.range < T.min; if (S.unarmed) S.warns.push("below the minimum range " + T.min + ": unarmed rockets, a hit is only one 1-1 attack, critical rating 3 (10.7)");

@@ -107,7 +107,7 @@
         // nuages (16.2, en ft), territoire sous le combat et modificateur propres à la table du sort des équipages (13.6)
         clouds: (Array.isArray(s.clouds) ? s.clouds : []).map(c => ({ b: Math.max(0, +(c || {}).b || 0), t: Math.max(0, +(c || {}).t || 0) })).filter(c => c.t > c.b),
         // année (0 : inconnue, éperonnage ch. 23), fusées éclairantes et projecteurs (32.3, 05rc)
-        year: Math.max(0, Math.round(+s.year || 0)), ground: Math.max(0, Math.round(+s.ground || 0)), hills: (Array.isArray(s.hills) ? s.hills : []).filter(h => h && +h.a > 0), bal: (Array.isArray(s.bal) ? s.bal : []).filter(b => b && b.id),   // relief et ballons (16.1, 16.4, 05rd)
+        year: Math.max(0, Math.round(+s.year || 0)), ground: Math.max(0, Math.round(+s.ground || 0)), hills: (Array.isArray(s.hills) ? s.hills : []).filter(h => h && +h.a > 0), bal: (Array.isArray(s.bal) ? s.bal : []).filter(b => b && b.id), tg: (Array.isArray(s.tg) ? s.tg : []).filter(t => t && t.id && +t.def > 0 && +t.cap > 0), pall: (Array.isArray(s.pall) ? s.pall : []).filter(h => h && h.c >= 0),   // relief et ballons (16.1, 16.4, 05rd)
         flares: Array.isArray(s.flares) ? s.flares.filter(f => f && +f.t) : [], sl: Array.isArray(s.sl) ? s.sl.filter(x => x && x.id) : [],
         night: ["full", "partial", "none"].includes(s.night) ? s.night : "", nv: s.nv && typeof s.nv === "object" ? { s: Math.round(+s.nv.s || 0), t: Math.round(+s.nv.t || 0) } : null,   // nuit (32.3, 05rb)
         terr: ["blue", "red", "neutral", "sea"].includes(s.terr) ? s.terr : "", fateMod: Math.round(+s.fateMod || 0),
@@ -142,7 +142,8 @@
         //  rechargement des armes défensives (fin au tour), armes défensives enrayées (tour de l'enrayage)
         // emports (12.0) : bombe portée (texte, "" = rien), tir défensif et largage déclarés (multijoueur)
         //  bombSoft : force « soft » totale des bombes (explosion, 11.3) ; rkt : roquettes { t: type (RKT, 05pz), n: nombre }
-        bombSoft: Math.max(0, Math.round(+p.bombSoft || 0)), rkt: p.rkt && typeof p.rkt === "object" && p.rkt.t ? { t: String(p.rkt.t), n: clamp(Math.round(+p.rkt.n || 0), 0, 48) } : null,
+        bombSoft: Math.max(0, Math.round(+p.bombSoft || 0)), bg: p.bg && typeof p.bg === "object" ? p.bg : null, aim: Array.isArray(p.aim) ? p.aim : [], gs: p.gs && p.gs.t ? p.gs : null, gd: p.gd && p.gd.o ? p.gd : null,   // attaques au sol (05rg)
+        rkt: p.rkt && typeof p.rkt === "object" && p.rkt.t ? { t: String(p.rkt.t), n: clamp(Math.round(+p.rkt.n || 0), 0, 48) } : null,
         boom: Math.round(+p.boom || 0), wreck: !!p.wreck,               // tour de son explosion ; épave entière (risque de collision, 3.3)
         bomb: String(p.bomb || ""), defDecl: p.defDecl && typeof p.defDecl === "object" ? p.defDecl : null, jettDecl: Math.round(+p.jettDecl || 0),
         crew: Array.isArray(p.crew) ? p.crew.map(String) : [], engHits: Math.round(+p.engHits || 0),
@@ -182,6 +183,7 @@
     out.shots = Array.isArray(g.shots) ? g.shots.filter(s => s && s.text) : [];       // tirs (05p)
     out.checks = Array.isArray(g.checks) ? g.checks.filter(s => s && s.text) : [];    // feux, collisions de fin de tour
     out.dz = Array.isArray(g.dz) ? g.dz.filter(x => x && x.a && x.b) : [];            // zones de danger du head-on (10.3, 05p)
+    ["gb", "bz", "fo"].forEach(k => { out[k] = Array.isArray(g[k]) ? g[k].filter(x => x && x.id) : []; });   // bombes, souffles, DCA lourde (05rg)
     out.aab = Array.isArray(g.aab) ? g.aab.filter(x => x && x.id) : [];                // bombes air-air en l'air (20.7, 05rd)
     out.det = Array.isArray(g.det) ? g.det.filter(x => x && x.by && x.tg) : [];        // détections radar (32.4, 05rc)
     out.lineDraw = g.lineDraw && typeof g.lineDraw === "object" ? g.lineDraw : {};       // « If on a line, only one is blind » (10.5, 05pz)
@@ -197,7 +199,7 @@
   if (!state) state = cleanGame(clone(window.TWD_START || DEFAULT));
   setBoard(state.scen.board);
   let selected = state.planes.find(p => p.id === state.sel) || state.planes[0];
-  const gameData = () => ({ v: 1, turn: state.turn, phase: state.phase, scen: state.scen, sel: selected.id, dice: state.dice || [], init: state.init || null, boost: state.boost || {}, nextTails: state.nextTails || null, shots: state.shots || [], checks: state.checks || [], dz: state.dz || [], det: state.det || [], aab: state.aab || [], lineDraw: state.lineDraw || {}, seq: state.seq || 0, mp: state.mp || null, adcLib: state.adcLib || [],
+  const gameData = () => ({ v: 1, turn: state.turn, phase: state.phase, scen: state.scen, sel: selected.id, dice: state.dice || [], init: state.init || null, boost: state.boost || {}, nextTails: state.nextTails || null, shots: state.shots || [], checks: state.checks || [], dz: state.dz || [], det: state.det || [], aab: state.aab || [], gb: state.gb || [], bz: state.bz || [], fo: state.fo || [], lineDraw: state.lineDraw || {}, seq: state.seq || 0, mp: state.mp || null, adcLib: state.adcLib || [],
     planes: state.planes.map(p => { const q = Object.assign({}, p); delete q.obj; return q; }) });
   function save() { try { localStorage.setItem(GAME_KEY, JSON.stringify(gameData())); } catch (e) {} }
 

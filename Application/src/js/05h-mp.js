@@ -44,7 +44,7 @@
     const M = mpOf(), me = meName(), I = initOf(), planes = {};
     state.planes.filter(p => p.owner === me && !p.status).forEach(p => {
       planes[p.id] = M.step === "DEC" ? { tail: I.tails[p.id] || "", follow: I.follow[p.id] !== false, sfr: !!p.sfr } :
-        { decl: p.decl && p.decl.turn === state.turn ? p.decl : null, defDecl: p.defDecl && p.defDecl.turn === state.turn ? p.defDecl : null, jett: p.jettDecl === state.turn, jettWhat: p.jettWhat || "" };
+        { decl: p.decl && p.decl.turn === state.turn ? p.decl : null, defDecl: p.defDecl && p.defDecl.turn === state.turn ? p.defDecl : null, jett: p.jettDecl === state.turn, jettWhat: p.jettWhat || "", gd: p.gd && p.gd.turn === state.turn ? p.gd : null };
     });
     return { app: "Fighting Wings Digital orders", gid: M.gid, turn: state.turn, step: M.step, player: me, planes };
   }
@@ -65,7 +65,7 @@
       n++;
       if (o.step === "DEC") { if (d.tail) I.tails[id] = d.tail; else delete I.tails[id]; I.follow[id] = d.follow !== false; if (d.sfr !== undefined && !!d.sfr !== !!p.sfr) { p.sfr = !!d.sfr; p.mv = null; } }
       else {                                                      // tir déjà résolu : pas touché
-        if (!(state.shots || []).some(s => s.turn === state.turn && s.sh === id && isFixedShot(s))) p.decl = d.decl || null;
+        if (!(state.shots || []).some(s => s.turn === state.turn && s.sh === id && isFixedShot(s))) { p.decl = d.decl || null; if (d.gd !== undefined) p.gd = d.gd; }
         if (!(state.shots || []).some(s => s.turn === state.turn && s.sh === id && s.def && !s.frat && !s.sting)) p.defDecl = d.defDecl || null;
         if (!(state.shots || []).some(s => s.turn === state.turn && s.sh === id && s.jett)) { p.jettDecl = d.jett ? state.turn : 0; p.jettWhat = ["tanks", "stores"].includes(d.jettWhat) ? d.jettWhat : ""; }
       }
@@ -114,6 +114,7 @@
       attack(p, p.decl); p.decl = null; msgs.push(callsign(p) + " fired");
     });
     declaredJett().forEach(p => { const r = jettison(p); msgs.push(callsign(p) + (r ? " jettisons its stores" : ": no jettison (" + jettWhy(p).join("; ") + ")")); p.jettDecl = 0; });
+    resolveGround(msgs);
     return msgs.length ? msgs : ["No declared attack to resolve."];
   }
 
@@ -209,7 +210,7 @@
   function applyLocks() {
     const lock = mpOn() && !isRef(), p = selected, mine = ownsP(p), mover = curMover(), M = mpOf();
     ["inRoll", "addPlane", "delPlane", "mvNextTurn", "gmPrev", "gmNext", "gmNew", "cbFire", "cbDFire", "cbRkFire", "cbJett", "sStatus"].forEach(id => { $(id).hidden = lock; });
-    document.querySelectorAll("#cbFrat button, #cbLine button, #cbBail button, #cbNl button, #cbNl select, #cbLd button").forEach(el => { el.hidden = lock; });      // dés jetés par l'arbitre (10.5)
+    document.querySelectorAll("#cbFrat button, #cbLine button, #cbBail button, #cbNl button, #cbNl select, #cbLd button, #cbGr .ref, #cbAa .ref").forEach(el => { el.hidden = lock; });      // dés jetés par l'arbitre (10.5)
     $("inDecl").querySelectorAll("select, input").forEach(el => {
       const id = el.dataset.tail || el.dataset.follow || el.dataset.sfr, q = id && state.planes.find(x => x.id === id);
       if (lock && q && (q.owner !== meName() || M.step !== "DEC")) el.disabled = true;
@@ -226,6 +227,7 @@
     $("cbDDecl").hidden = !mpOn(); $("cbDDecl").disabled = !canDecl;
     $("cbJettDecl").hidden = !mpOn() || !loadTxt(p); $("cbJettW").disabled = mpOn() && !canDecl;
     $("cbRkDecl").hidden = !mpOn(); $("cbRkDecl").disabled = !canDecl || !!$("cbRkFire").dataset.bad; $("cbJettDecl").disabled = !canDecl;
+    $("cbGr").querySelectorAll("select, input").forEach(el => { if (!mine) el.disabled = true; }); $("cbGr").querySelectorAll('[data-gb="dec"], [data-gb="undec"]').forEach(el => { if (!canDecl) el.disabled = true; }); if (lock) $("cbAa").querySelectorAll("input").forEach(el => { el.disabled = true; });
     $("cbDGuns").querySelectorAll("input").forEach(el => { if (!mine) el.disabled = true; }); $("cbDTgt").disabled = !mine;
     $("tab-cb").querySelectorAll("#cbTgt, #cbFof, #cbRate, #cbSlip, #cbSnaps, #cbTs, #cbBurst, #cbOvr, #cbTail, #cbCrack, #cbArea, #cbSight, #cbMid, #cbRkN, #cbRkMates").forEach(el => { el.disabled = !mine; });
     if (!mine) $("cbGuns").querySelectorAll("input").forEach(el => { el.disabled = true; });

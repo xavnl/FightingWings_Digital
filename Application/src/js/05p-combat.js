@@ -155,7 +155,7 @@
 
   // ---- interdits communs aux tirs du pilote (armes fixes, roquettes) ----
   function attackBans(sh, tg, errs) {
-    if (sh.gnd || tg.gnd) errs.push(callsign(sh.gnd ? sh : tg) + " is on the ground" + (sh.gnd ? "" : ": strafing is not covered by the page"));
+    if (sh.gnd || tg.gnd) errs.push(callsign(sh.gnd ? sh : tg) + " is on the ground" + (sh.gnd ? "" : ": attack it as a ground target (Combat tab, Attacks on ground targets)"));
     const mvt = thisMove(sh), I = initOf();
     if (!canFire(sh)) errs.push(callsign(sh) + " is out of play");
     else if (!canShoot(sh)) errs.push(callsign(sh) + " was shot down by defensive fire, resolved before the fixed gun attacks (8.3)");
@@ -584,7 +584,7 @@
         p.o2out = []; p.mcarry = knockOut(p, out, p.mcarry);
       }
     });
-    bailTurn(L); hiddenTurn(L); surpTurn(L); breakTurn(L); slTurn(L); loadTurn(L); gndTurn(L); dzTurn();
+    bailTurn(L); hiddenTurn(L); surpTurn(L); breakTurn(L); slTurn(L); loadTurn(L); gndTurn(L); groundTurn(L); dzTurn();
     state.turn++; nightTurn(L);
     // moteur arrêté ce tour (11.3) : son feu s'éteint en D10 tours ; les contrôles de progression continuent jusque-là
     alive().forEach(p => Object.keys(p.eng || {}).forEach(i => {
@@ -631,7 +631,7 @@
     tg.hitsLog = (tg.hitsLog || []).concat({ turn: state.turn, n: dmg, by: sh ? sh.id : "" });
     if (nc) L.push("Critical hits: " + hits + " hits, ratings " + guns.map(g => g.crit).join(" / ") + " → " + nc);
     let mid = ctx.raw % 2 ? 1 : 0;
-    list.forEach((g, i) => applyCrit(tg, ctx, L, i + 1, mult > 1 ? mult : isMid(g) && mid++ % 2 === 0 ? 2 : 1));   // toutes jouées, même si l'avion est déjà abattu (11.2)
+    list.forEach((g, i) => applyCrit(tg, ctx, L, i + 1, mult > 1 ? mult : g.dbl ? 2 : isMid(g) && mid++ % 2 === 0 ? 2 : 1));   // toutes jouées, même si l'avion est déjà abattu (11.2)
     if (!tg.status && tg.hits > ta.dmg[1]) tg.wreck = true;
     if (!tg.status && tg.hits > ta.dmg[1]) shotDown(tg, sh, tg.hits + " hits > " + ta.dmg[1], L);
     else if (!tg.status && tg.hits > ta.dmg[0]) L.push(callsign(tg) + ": " + tg.hits + " hits > " + ta.dmg[0] + ", severely damaged (11.1)");

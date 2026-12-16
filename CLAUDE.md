@@ -1740,6 +1740,20 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
 - Vérifié (port 8825) : 3 000 mouvements normaux et 300 ordres d'initiative identiques à la version d'avant ; 1 792 mouvements simplifiés au hasard écrits par le Log et relus sans écart ; formation de 9 Nells et annulation.
 - Pas fait : mouvements secrets (16.2), remorquage de planeurs, variantes d'armement « (N3) », et ce qui sort du combat tournant (attaque au sol, porte-avions, campagne).
 
+## Attaque au sol et DCA (lot 42 ; 05rg-sol-bombes-dca.js nouveau, 03, 05-panneau, 05e, 05h, 05p, 05pz, 05q, 05rd, 05s, 05x, body, manuels, 16/12/2026)
+
+- Demande de l'utilisateur : « On continue avec les points de règles restants ». Forces des bombes, des cibles et des canons : dans le livret de scénarios (absent du dossier), donc saisies par le joueur.
+- **Cibles** : `scen.tg` (onglet Scenario), `gUnits()` y ajoute les avions posés ; `gHits` (blindé : pas de cumul ; canon touché : supprimé D5 tours). Modificateurs de terrain : `GTER`.
+- **Visée** : `p.aim` (3 derniers tours, écrit par `aimNote` dans `moveEnd`, annulé par Undo), comptée à rebours par `aimFps` ; menu « Aiming » pour la corriger à la main.
+- **Attaques** (`gCalc` / `gGo`) : mitraillage `strafeOf` (aussi pendant le mouvement, `atMid`), roquettes `grktOf` (table `ATG`), bombes `bombOf` / `dropBombs` / `explodeBombs` (tables `RP` par façon de bombarder, dispersion `SCAT`).
+  Enregistrées dans `state.shots` avec `gatk` et `chute: true` (bloque les autres tirs du tour). Déclarées par un joueur PBEM : `p.gd`, résolues par `resolveGround`, après les largages.
+- `state.gb` = bombes en l'air (explosent au tour `at`), `state.bz` = souffles, `scen.pall` = fumées, `state.fo` = ordres de tir de la DCA lourde ; dessinés en 3D par `drawGround`.
+- **DCA** : jusqu'à 57 mm, tir visé ou de réaction (`aaGroups`, `aaShoot`) ; au-delà, barrage (`foFire`). Dégâts par `applyHits` avec une arme fictive (`aaGun`).
+- Lectures choisies : pas de bonus « excess firepower » contre le sol (règle écrite pour les avions) ; limite de dispersion arrondie au-dessus (texte ; la table dit au-dessous) ; largage sans visée = bombes au hasard ;
+  au premier tir dispersé d'un barrage, la page choisit le décalage à la place du camp visé.
+- Vérifié (port 8825) : 3 000 mouvements et 1 500 tirs identiques à la version d'avant ; 7 000 attaques au sol au hasard sans erreur ; DCA, bombes, souffles, déclaration PBEM, Undo, décalage de carte, sauvegarde relue.
+- Pas fait : navires, torpilles, ricochet (21.1), canons de 75 mm et plus, mitraillage aux armes défensives, unités dans un bâtiment, bombardement en formation, campagne, mouvements secrets.
+
 ## Partage d'une partie (tools/share.py, 5/12/2026, comme Warbirds Digital)
 
 - `python tools/share.py "scenarios/Vicious Bees/Vicious Bees.json"` (depuis Application\, lance build.py) → `build/partage/<nom du JSON>/` :
