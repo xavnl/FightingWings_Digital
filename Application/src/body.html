@@ -195,6 +195,7 @@
             <select id="cbBurst" class="short" title="10.1: half burst = 2 columns left (crack shot 1), 0.5 ammo; long burst = 1 column right, 2 ammo, jam on 85+">
               <option value="normal">Normal burst (1 ammo)</option><option value="half">Half burst (0.5 ammo, −2 col.)</option><option value="long">Long burst (2 ammo, +1 col.)</option></select>
             <label id="cbSightRow" title="10.2.1: nose machine guns use 2 ammo; if the shot misses, the cannons use only 0.5 (long burst 1). Range 7 at most"><input type="checkbox" id="cbSight"> Sighting burst</label>
+            <label id="cbMidRow" title="10.3: a head-on attack may be fired during the move; fire it now, before the target moves">Fired <select id="cbMid" style="width:auto"></select></label>
             <label id="cbOvrRow" title="Moved on paper: the page cannot check the field of fire FP by FP"><input type="checkbox" id="cbOvr"> checked on paper</label></div>
           <label></label><small class="note" id="cbLbNote"></small>
           <label for="cbTail">Range 0</label><div class="inl"><input type="checkbox" id="cbTail"><small>the shooter tails the target (no collision check, 8.6.2)</small></div>
@@ -248,6 +249,10 @@
       <section aria-labelledby="cbbTitle" id="cbBailSec">
         <h2 id="cbbTitle">Bail outs <small>(13.5, 13.6; after the attacks and checks)</small></h2>
         <div id="cbBail"></div>
+      </section>
+      <section aria-labelledby="cbnTitle" id="cbNlSec">
+        <h2 id="cbnTitle">Night sensors and lights <small>(32.3, 32.4; after all the moves)</small></h2>
+        <div id="cbNl"></div>
       </section>
       <section aria-labelledby="cbeTitle">
         <h2 id="cbeTitle">End of turn checks <small>(fires, leaks, gun recharge, collisions)</small></h2>
@@ -312,6 +317,16 @@
           <label>Critical hits</label><div class="inl"><small id="sCrits"></small><button type="button" class="mini" id="sStatus"></button></div>
           <label for="sBomb">Bombs carried</label><div class="inl"><input id="sBomb" autocomplete="off" placeholder="none"><label title="Total soft attack strength of the bombs (A/C weapons tables): used if they explode with the aircraft (11.3)">soft strength <input id="sBombSoft" type="number" min="0" step="1" class="short"></label></div>
           <label for="sRkt">Rockets</label><div class="inl"><select id="sRkt" class="short" title="Air-to-air rockets (10.7)"></select><input id="sRktN" type="number" min="0" max="48" step="1" class="short" aria-label="Number of rockets"></div>
+          <label>Surprise</label><div class="inl" style="flex-wrap:wrap"><button type="button" class="mini" id="sSurp" title="14.6: straight ahead at cruise power on its first turn (two turns without radio); at night (32.3) until attacked or until it sees an attacker"></button> <small id="sSurpTxt"></small>
+            <button type="button" class="mini" id="sLeave" title="8.4: leaves with its formation when the enemy lets it go. The page offers it by itself when the conditions are met (Maneuver tab)">Leaves the battle (8.4)</button></div>
+          <label for="sKami">Ramming</label><div class="inl"><select id="sKami" style="width:auto" title="Chapter 23: kamikazes. The Taran types appear by themselves in the Maneuver tab when the aircraft may use them"><option value="">no kamikaze</option><option value="vol">volunteer kamikaze (scenario)</option><option value="self">self-sacrifice decided</option><option value="no">self-sacrifice refused (roll failed)</option></select></div>
+          <label>Night sensors</label><details class="infobox"><summary>radar, infrared, flares (32.3, 32.4)</summary><div class="inl" style="flex-wrap:wrap">
+            <label>Radar range <input id="sNfMin" type="number" min="0" step="1" class="short" aria-label="Minimum radar range"> to <input id="sNfMax" type="number" min="0" step="1" class="short" aria-label="Maximum radar range"></label>
+            <select id="sNfArc" style="width:auto" aria-label="Horizontal radar arc"><option value="30">11 to 01 lines</option><option value="60">10 to 02 lines</option><option value="90">09 to 03 lines</option></select>
+            <select id="sNfV" style="width:auto" aria-label="Vertical radar arc"><option value="0">vertical: level</option><option value="1">vertical: shallow</option><option value="2">vertical: steep</option></select>
+            <label><input type="checkbox" id="sNfIr"> infrared scanner</label> <label><input type="checkbox" id="sNfTwr"> tail warning radar</label>
+            <label title="Codes of the defensive guns aimed by radar, e.g. TT, TG">radar-aimed guns <input id="sNfFcr" autocomplete="off" class="short" placeholder="none"></label>
+            <label>illumination flares <input id="sFlr" type="number" min="0" step="1" class="short"></label></div></details>
           <label for="sNotes">Notes</label><input id="sNotes" autocomplete="off" placeholder="e.g. leader, M-25A engine">
         </div>
         <dl class="attitude">
@@ -389,12 +404,19 @@
             <button type="button" class="mini" id="scWxRoll">Roll</button></div>
           <label for="scTerr">Territory below</label><div class="inl" style="flex-wrap:wrap"><select id="scTerr" style="width:auto"></select><small>other fate modifiers</small><input id="scFate" type="number" step="5" class="short"></div>
         </div>
+        <div class="form">
+          <label for="scYear">Year</label><div class="inl"><input id="scYear" type="number" min="0" max="1999" step="1" class="short" placeholder="unknown"><small>limits the ramming attacks allowed (chapter 23)</small></div>
+          <label for="scSurpSide">Surprised side</label><div class="inl"><select id="scSurpSide" style="width:auto"></select><button type="button" class="mini" id="scSurpGo" title="14.6: wings level; straight ahead at cruise power on the first turn (two without radio). At night: until attacked or until they see an attacker">Surprise all its aircraft</button></div>
+          <label for="scSlHex">Searchlight</label><div class="inl" style="flex-wrap:wrap"><input id="scSlHex" class="short" autocomplete="off" placeholder="hex"><label><input type="checkbox" id="scSlRad"> radar directed</label><button type="button" class="mini" id="scSlAdd">Add</button> <small id="scSlTxt"></small></div>
+          <label for="scFlHex">Ground flare</label><div class="inl" style="flex-wrap:wrap"><input id="scFlHex" class="short" autocomplete="off" placeholder="from hex"><small>toward</small><select id="scFlDir" style="width:auto" aria-label="Direction of fire"></select><button type="button" class="mini" id="scFlGo">Fire</button></div>
+        </div>
+        <p class="note" id="scMoreMsg" role="status"></p>
         <p class="note" id="scWxMsg" role="status"></p><p class="note" id="scCloudNote"></p>
         <details class="infobox" style="margin-top:8px"><summary>ⓘ What is this?</summary>
         <p class="note">Clouds (16.2) cover the whole map. An aircraft at the base or top altitude skims the cloud and is seen from that side; inside, aircraft see each other at range 1 only (2 if the target burns).
           The page applies this to sighting, tailing, formations and attacks, and rolls disorientation when a move in clouds is applied. Secret plots of hidden aircraft are left to the players.
           At night (32.3) an aircraft is seen only within the visual range: the D5s rolled at the start and on turns 5, 10, 15… plus the engines of the aircraft looked at (doubled without flame dampers, set in the Aircraft tab). Burning or illuminated aircraft are always seen.
-          The page applies it like clouds, with the night disorientation and low level rolls; flares, searchlights and radar are left to the players (tick « Illuminated » in the Aircraft tab).
+          The page applies it like clouds, with the night disorientation and low level rolls; radar, infrared scanners and flares carried are set in the Aircraft tab, searchlights and ground flares below; their rolls are in the Combat tab. Other lights: tick « Illuminated » in the Aircraft tab.
           The territory is used after the game for the fate of crews who bailed out (13.6). Other modifiers: −15 escape network; at sea −10 per searching aircraft, −20 friendly ships, +10 nearer the enemy, +30 winter, +5 sharks.</p>
         </details>
       </section>

@@ -164,6 +164,8 @@
     if (parseCarry(sh.mcarry).hh && sh.moved === state.turn) errs.push("hammerhead declared this turn: no gun fire or stores (7.0)");
     if (I.fixed && I.fixed[sh.id]) errs.push("started the turn in fixed formation: no fixed gun fire (8.5.1)");
     if (I.unsighted && I.unsighted[tg.id]) errs.push(callsign(tg) + " started the turn unsighted: no attack (8.1.2)");
+    if (brkOn(sh)) errs.push("breaking off: no attacks (8.4)");
+    if (surprised(sh) === "night") errs.push("surprised at night: no gun fire until attacked or until it sees an attacker (32.3)");
     if (activePilot(sh) === undefined) errs.push("pilot out of action");
     else if (pilotOutNow(sh)) errs.push("pilot unconscious: no combat action (5.7)");
     else if (leavingNow(sh)) errs.push("pilot bailing out this turn: no attacks (13.5)");
@@ -178,6 +180,7 @@
   function shotOf(sh, opt) {
     const a = adcOf(sh), tg = state.planes.find(q => q.id === opt.tgt);
     if (!a || !tg) return shotPart(sh, opt);
+    if (opt.mid) return midShot(sh, opt);                         // tir frontal pendant le mouvement (10.3, 05rc)
     const use = a.guns.filter(g => !isDefGun(g) && (!opt.groups || opt.groups.includes(g.id)) && !gunOut(sh, g) && ammoLeft(sh, g) > 0);
     const big = use.filter(isBig), small = use.filter(g => !isBig(g));
     if (!big.length || !small.length) return shotPart(sh, opt);
@@ -518,7 +521,7 @@
       return;
     }
     if (area === "Flight controls") {
-      const big = ["M", "H"].includes(clsOf(tg)), d = d10("critical effect (flight controls)"), r = d + (big ? 1 : 0);
+      const big = ["M", "H"].includes(clsOf(tg)); let d, r; do { d = d10("critical effect (flight controls)"); r = d + (big ? 1 : 0); } while (ctx.reroll && (r === 7 || r === 10));   // reroll : hélice dans la queue (23.2)
       out("flight controls D10 " + d + (big ? " + 1" : "") + " = " + r);
       const tail = () => { add("Tail structure"); out("tail structure hit (−1.0 safe dive speed)"); if (has("Tail structure") >= destroysAt(tg)) wreck(has("Tail structure") + " tail structure hits"); };
       if (r <= 2) tail();
@@ -578,7 +581,7 @@
         p.o2out = []; p.mcarry = knockOut(p, out, p.mcarry);
       }
     });
-    bailTurn(L); hiddenTurn(L);
+    bailTurn(L); hiddenTurn(L); surpTurn(L); breakTurn(L); slTurn(L);
     state.turn++; nightTurn(L);
     // moteur arrêté ce tour (11.3) : son feu s'éteint en D10 tours ; les contrôles de progression continuent jusque-là
     alive().forEach(p => Object.keys(p.eng || {}).forEach(i => {
@@ -819,6 +822,7 @@
   function defFireWhy(p, g) {
     const mvt = thisMove(p), cls = (adcOf(p) || {}).cls || "F", fmd = /^(F|MF)/.test(cls) || /D/.test(cls), why = [];
     if (!canFire(p)) why.push("out of play");
+    if (surprised(p) === "night") why.push("surprised at night: no gun fire yet (32.3)");
     if (mvt && mvt.ng) why.push("negative-G this turn");
     if (mvt && mvt.snaps) why.push("snap roll this turn");
     if ((mvt && mvt.anyInv) || isInv(p.bank)) why.push("inverted during the turn");
@@ -837,7 +841,7 @@
     if ((p.reload || {})[g.id] >= state.turn) why.push("reloading until the end of turn " + p.reload[g.id]);
     if (firedDef(p, g)) why.push(g.id + " already fired this turn (10.5)");
     if (!A) { why.push("no field of fire known for " + g.id); return { ok: false, why }; }
-    if (unseenWhy(p, t) && !nightReply(p, t)) why.push("target " + unseenWhy(p, t) + (nightHides(p, t) ? "; may be fired at after its own attack" : ""));
+    if (unseenWhy(p, t) && !nightReply(p, t) && !fcrOn(p, g, t)) why.push("target " + unseenWhy(p, t) + (nightHides(p, t) ? "; may be fired at after its own attack" : ""));
     if (parseCarry(p.mcarry).dis && !nightOn()) why.push("aircraft disoriented in clouds: no attacks (16.2)");
     const b = relBearing(p, t), h = rangeHex(p, t), dAlt = t.alt - p.alt;
     // arme à main : côté désigné (sinon le premier tir le désigne) ; changement de côté en cours
@@ -987,6 +991,7 @@
       rechargeList(p).forEach(g => out.push({ kind: "recharge", p, f: g.id }));
     });
     // empilements (3.2) : même position, même altitude ; limites sûres selon la formation et la classe
+    ramChecks(out);                                              // éperonnages (ch. 23, 05rc)
     const A = alive(), seen = new Set(), I = initOf();
     A.forEach(p => {
       const key = posName(p) + "@" + p.alt; if (seen.has(key)) return; seen.add(key);
@@ -998,7 +1003,8 @@
       if (safe) return;
       if (st.length === 2 && (tailDeclared(st[0].id, st[1].id) || tailDeclared(st[1].id, st[0].id))) return;   // tailing déclaré : pas de collision (3.3)
       const last = st.slice().sort((x, y) => ((thisMove(y) || {}).seq || 0) - ((thisMove(x) || {}).seq || 0))[0];
-      out.push({ kind: "stack", p: last, pool: st.filter(q => q !== last), why: enemy ? "enemy in the stack" : "over the safe stacking limit (" + st.length + ")" });
+      const pool = st.filter(q => q !== last && !ramClears(last, q)); if (!pool.length) return;
+      out.push({ kind: "stack", p: last, pool, why: enemy ? "enemy in the stack" : "over the safe stacking limit (" + st.length + ")" });
     });
     // à portée 0 d'un avion hors de contrôle (3.3) : vol au hasard ou turn stall, ou décroché / en vrille à la même altitude ou au-dessus
     A.forEach(p => {
@@ -1082,12 +1088,13 @@
       L.push(callsign(p) + " recharge " + c.f + ": D10 " + d + (d <= 7 ? " ≤ 7: back in action" : ": jammed until landing"));
       if (d <= 7) p.gunsOut = (p.gunsOut || []).filter(g => g !== c.f);
       p.jamDef = Object.assign({}, p.jamDef, { [c.f]: -1 });
+    } else if (c.kind === "ram" && !ramTry(c, L)) {             // le pilote renonce : rien d'autre ici
     } else {
       // collision (3.3) : % ≥ 85 ; mods : taille la plus grande ×5, qualité du pilote, entrée par l'arrière / l'avant, plus lent
       const pool = c.pool.filter(q => !q.status || q.killedTurn === state.turn), all = [p].concat(pool), M = [];
       const big = Math.max(...all.map(q => (adcOf(q) && adcOf(q).size) || 0)); if (big) M.push([5 * big, "size"]);
       const pq = { Recruit: 10, Green: 5, Veteran: -5 }[p.pq] || 0; if (pq) M.push([pq, p.pq.toLowerCase()]); if (p.hero || p.ace) M.push([-5, "hero / ace"]);
-      if (c.kind === "shot0") M.push([5, "range 0 shot"]);
+      if (c.kind === "shot0") M.push([5, "range 0 shot"]); if (c.kind === "ram") M.push([c.ram === "t1" ? 15 : 30, RAM[c.ram]]);
       const t0 = pool[0], b = t0 ? relBearing(t0, p) : null;
       if (b !== null && Math.abs(b) > 90.01) M.push([-5, "entered from aft of the 3 / 9 line"]);
       else if (b !== null && t0) M.push([Math.round(combSpeed(deflection(p, t0).fin, p.speed, t0.speed)), "entered from the front: combined speed"]);
@@ -1107,7 +1114,7 @@
       if (r >= 85 && pool.length) {
         const v = pool.length > 1 ? pool[dieRoll(pool.length, "collision: which aircraft", p) - 1] : pool[0];
         L.push("  → collides with " + callsign(v));
-        collideDamage(p, v, L);
+        if (c.kind === "ram" && /t1|t2/.test(c.ram)) ramDamage(c.ram, p, v, L); else collideDamage(p, v, L);
       }
       // la zone de danger ne donne droit qu'à une tentative : retirée dès qu'elle est contrôlée, collision ou non (10.3)
       if (c.kind === "dz") state.dz = (state.dz || []).filter(z => z !== c.dz);

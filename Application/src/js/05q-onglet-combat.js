@@ -6,6 +6,7 @@
   // contrôles de fin de tour : déjà jetés ce tour ? encore à jeter (aussi pour « What to do now? », 05x)
   const checkDone = c => (state.checks || []).some(x => x.turn === state.turn && x.key === c.kind + ":" + c.p.id + ":" + (c.f || c.why));
   const pendingChecks = () => endChecks().filter(c => !checkDone(c));
+  const fired0 = p => (state.shots || []).some(s => s.turn === state.turn && s.sh === p.id && isFixedShot(s));
   function renderCombat() {
     const p = selected, o = optOf(p), a = adcOf(p), mvt = thisMove(p);
     $("cbWho").textContent = callsign(p);
@@ -26,6 +27,8 @@
     const slip = o.slip !== undefined ? o.slip : (mvt ? mvt.slip : ""), snaps = o.snaps !== undefined ? +o.snaps : (mvt ? mvt.snaps : 0);
     $("cbFof").value = fof; $("cbRate").value = String(rate < 1 ? -1 : Math.min(3, rate)); $("cbSlip").value = slip; if (document.activeElement !== $("cbSnaps")) $("cbSnaps").value = snaps;
     $("cbMvNote").textContent = mvt ? "From this turn's move (Maneuver tab); change only if needed." : "Not moved with the Maneuver tab this turn (moved on paper?): set these by hand.";
+    const ML = fired0(p) ? [] : midList(p, o); $("cbMidRow").hidden = !ML.length && !o.mid;     // tir frontal pendant le mouvement (10.3, 05rc)
+    $("cbMid").innerHTML = selOpt(0, "at the end of its move", o.mid || 0) + ML.map(([i, r]) => selOpt(i, "head-on after FP " + i + " of its move, range " + r, o.mid)).join("") + (o.mid && !ML.some(x => x[0] === +o.mid) ? selOpt(o.mid, "after FP " + o.mid, o.mid) : "");
     $("cbOvrRow").hidden = !!mvt; $("cbOvr").checked = !!o.ovr;
     if (o.burst === undefined && p.pq === "Recruit") o.burst = "long";  // 13.1 : recrue = toujours rafale longue (défaut seulement, un autre choix reste une erreur bloquante)
     const S = shotOf(p, o);
@@ -51,7 +54,7 @@
       const c = hitChance(S.mod, S.col);
       $("cbChance").textContent = (c ? "Chance to hit: " + num(c) + " % (" + ODDS_COLS[S.col] + ", LH mods " + (S.mod > 0 ? "+" : "") + S.mod + ")" : "No chance to hit at these odds.") + (S.second ? " 37mm or larger guns: " + num(hitChance(S.second.mod, S.second.col)) + " % or more." : "");
     } else $("cbChance").textContent = "";
-    renderFrat(); renderDefFire(); renderSting(); renderRockets(); renderStores(); renderBail();
+    renderFrat(); renderDefFire(); renderSting(); renderRockets(); renderStores(); renderBail(); renderLights();
     // tirs du tour, contrôles de fin de tour
     const shots = (state.shots || []).filter(s => s.turn === state.turn);
     $("cbShots").textContent = shots.length ? shots.map(s => s.text).join("\n\n") : "No shot this turn.";
@@ -59,7 +62,7 @@
     const todo = C.map((c, i) => {
       if (checkDone(c)) return "";
       const what = c.kind === "fire" ? c.f.toLowerCase() + " — D10 fire progress (Combat Tables page 2)" : c.kind === "leak" ? "oil / coolant leak — D10 ≤ 2: another leak" :
-        c.kind === "o2" ? "no oxygen, " + bandOf(c.p.alt) + " band — D5 against D10, crew unconscious (11.3)" : c.kind === "recharge" ? c.f + " jammed — recharge D10 ≤ 7" : "collision check (" + c.why + ") — % ≥ 85 (3.3)";
+        c.kind === "o2" ? "no oxygen, " + bandOf(c.p.alt) + " band — D5 against D10, crew unconscious (11.3)" : c.kind === "ram" ? "ramming: " + c.why + " (23)" : c.kind === "recharge" ? c.f + " jammed — recharge D10 ≤ 7" : "collision check (" + c.why + ") — % ≥ 85 (3.3)";
       return '<p class="note">' + esc(callsign(c.p)) + ": " + esc(what) + ' <button type="button" class="mini" data-chk="' + i + '">Roll</button></p>';
     }).join("");
     $("cbChecks").innerHTML = (todo || '<p class="note">Nothing (more) to check now.</p>') + done.map(d => '<pre class="lines">' + esc(d.text) + "</pre>").join("");
@@ -195,13 +198,13 @@
     o.groups = [...$("cbGuns").querySelectorAll("input[data-g]")].filter(i => i.checked).map(i => i.dataset.g); if (o.groups.length === all.length) delete o.groups;
     refresh();
   });
-  [["cbFof", "fof", v => v], ["cbRate", "rate", v => +v], ["cbSlip", "slip", v => v], ["cbCrack", "crack", v => +v], ["cbArea", "area", v => v], ["cbBurst", "burst", v => v]]
+  [["cbFof", "fof", v => v], ["cbRate", "rate", v => +v], ["cbSlip", "slip", v => v], ["cbCrack", "crack", v => +v], ["cbArea", "area", v => v], ["cbBurst", "burst", v => v], ["cbMid", "mid", v => +v]]
     .forEach(([id, k, f]) => $(id).addEventListener("change", e => { optOf(selected)[k] = f(e.target.value); refresh(); }));
   $("cbSnaps").addEventListener("input", e => { optOf(selected).snaps = Math.max(0, Math.round(+e.target.value || 0)); refresh(); });
   [["cbTs", "ts"], ["cbSight", "sight"], ["cbTail", "tail"], ["cbOvr", "ovr"]].forEach(([id, k]) => $(id).addEventListener("change", e => { optOf(selected)[k] = e.target.checked; refresh(); }));
   $("cbFire").addEventListener("click", () => {
     const p = selected, rec = fire(p, optOf(p)); if (!rec) return;
-    delete cbOpt[p.id].burst; delete cbOpt[p.id].ts;
+    delete cbOpt[p.id].burst; delete cbOpt[p.id].ts; delete cbOpt[p.id].mid;
     $("cbResult").textContent = rec.text; refresh();
   });
   $("cbDeclare").addEventListener("click", () => { const p = selected; p.decl = Object.assign({}, optOf(p), { turn: state.turn }); refresh(); });

@@ -32,7 +32,7 @@
     state.planes.forEach(p => {
       const a = adcOf(p), m = /(\d+)\s*-\s*(\d+)/.exec((a && a.vp) || ""), to = out[other(p.side)];
       if (!m) return;
-      if (p.status) { to.total += +m[2]; to.lines.push(callsign(p) + " " + p.status + ": " + m[2]); }
+      if (p.status && p.status !== LEFT) { to.total += +m[2]; to.lines.push(callsign(p) + " " + p.status + ": " + m[2]); }
       else if (isSevere(p)) { to.total += +m[1]; to.lines.push(callsign(p) + " severely damaged: " + m[1]); }
       crewNames(p).forEach((nm, i) => {                              // chaque homme perdu ou revenu (13.2)
         const x = crewVP(p, i); if (!x || !x.v) return; const o = x.back ? out[p.side] : to;
@@ -41,7 +41,7 @@
     });
     const B = state.scen.bombVP;
     if (B) {
-      const n = state.planes.filter(p => p.side === B.side && !p.status && p.bomb).length;
+      const n = state.planes.filter(p => p.side === B.side && (!p.status || p.status === LEFT) && p.bomb).length;
       if (n) { out[B.side].total += n * B.per; out[B.side].lines.push(n + " aircraft still carrying their bomb × " + B.per + " (scenario special rule): " + n * B.per); }
     }
     return out;

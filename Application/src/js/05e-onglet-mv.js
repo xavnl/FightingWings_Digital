@@ -156,6 +156,7 @@
     if (R.hhOk) ex.push('<label title="7.0"><input type="checkbox" data-x="hh"' + (mv.hh ? " checked" : "") + '> Declare Hammerhead at end of this move (vertical climb at adjusted min speed ± 0.5)</label>');
     if (mv.end === "or180") ex.push('<label title="6.4.1: LV / IV, either rotation direction, no effect on heading but may shift which side of a hex side the aircraft ends on">Reversal direction <select data-x="endDir">' +
       opt("R", "turn right", mv.endDir === "L" ? "L" : "R") + opt("L", "turn left", mv.endDir === "L" ? "L" : "R") + "</select></label>");
+    ex.push(...moreExtra(p));                                    // rupture du combat, éperonnage (05rc)
     $("mvExtra").innerHTML = ex.join(""); $("mvExtra").hidden = !ex.length;
     // lignes : refaites seulement si leur nombre ou leurs actions changent (sinon la saisie en cours garde le curseur)
     const sig = mv.lines.map(L => (L.act || "fly") + (L.rate || "") + (L.tfac || "") + (L.rn || "")).join("|") + (isVertEnd(R) ? "v" : "");
@@ -173,6 +174,7 @@
     const M = (L) => modTxt(modsSum(L)) + modsTxt2(L);
     const oo = [];
     if (p.status) oo.push('<p class="warnline">' + esc(callsign(p)) + " is " + p.status + ": removed from play.</p>");
+    oo.push(...moreOoc(p, btn));
     if (R.oocNeed === "stall" && !mv.ooc) oo.push('<p class="warnline">Start speed below the adjusted minimum: stall, % dice' + esc(M(stallMods(p, mv, cs, false))) + " (≥ 60: spin, 4.5).</p>" + btn("stall", "Stall / spin check (%)"));
     if (R.wallowNeed && !mv.wallow) oo.push('<p class="warnline">Flying on the slats below the adjusted minimum speed: D5 extra decel (5.8).</p>' + btn("wallow", "Wallowing (D5)"));
     if (R.cabNeed && !mv.cab) oo.push('<p class="warnline">Control cables jamming: D10 before moving, odd = TT rates or less, even = no effect.</p>' + btn("cab", "Cables (D10)"));
@@ -211,6 +213,7 @@
   $("mvEndM").addEventListener("change", e => { const mv = planOf(selected); mv.freeH = e.target.value === "fh"; mv.end = mv.freeH ? "" : e.target.value; mvChanged(); });
   $("mvExtra").addEventListener("change", e => {
     const k = e.target.dataset.x; if (!k) return;
+    if (moreChange(k, e.target.value)) { refresh(); return; }
     if (k === "bail") { selected.bailDecl = e.target.value ? { turn: state.turn, all: e.target.value === "all" } : null; mvChanged(); return; }
     if (k === "wingLoad") { selected.wingLoad = e.target.checked; mvChanged(); return; }   // propre à l'avion, pas au tour
     if (k === "eng") { const mv = planOf(selected); mv.eng = Object.assign({}, mv.eng || selected.eth); if (e.target.value) mv.eng[e.target.dataset.e] = e.target.value; else delete mv.eng[e.target.dataset.e]; mvChanged(); return; }
@@ -264,6 +267,7 @@
   $("mvClear").addEventListener("click", () => { const o = planOf(selected); selected.mv = Object.assign(defaultPlan(selected), { ooc: o.ooc, dd: o.dd, comp: o.comp, power: o.power, rec: o.rec, hhRoll: o.hhRoll, hhBank: o.hhBank, wallow: o.wallow, cab: o.cab, rnd: o.rnd, ts: o.ts, dspin: o.dspin }); mvChanged(); });
   $("mvOoc").addEventListener("click", e => {
     const k = e.target.dataset.ooc, p = selected, mv = planOf(p), mvP = powerLock(p) === null ? mv : Object.assign({}, mv, { power: powerLock(p) }), cs = parseCarry(p.mcarry); if (!k) return;
+    if (moreRoll(k, p)) { refresh(); return; }
     const spinRolls = o => Object.assign(o, { fac: dieRoll(10, "spin facing changes (4.5.2)", p), fall: dieRoll(10, "spin altitude loss D5 (4.5.2)", p) });
     if (k === "stall" && !mv.ooc) {
       const d = dieRoll(100, "stall into spin check (4.5)", p), mod = modsSum(stallMods(p, mvP, cs, false));
@@ -302,11 +306,11 @@
   });
 
   // ---- fin du tour de l'avion : position, vitesse, reports ; contrôles d'overstress et de black / red out ; Log et trace ; Undo ----
-  const UNDO_KEYS = ["c", "r", "hex2", "head", "alt", "speed", "half", "acc", "pitch", "bank", "mcarry", "mv", "logs", "trail", "moved", "status", "crits", "mvT", "lastV", "fixOut", "form", "flaps", "gear", "brakes", "eth", "glocC", "downT", "downWhy", "bst"];
+  const UNDO_KEYS = ["c", "r", "hex2", "head", "alt", "speed", "half", "acc", "pitch", "bank", "mcarry", "mv", "logs", "trail", "moved", "status", "crits", "mvT", "lastV", "fixOut", "form", "flaps", "gear", "brakes", "eth", "glocC", "downT", "downWhy", "bst", "brk", "ram"];
   function applyMove() {
     const p = selected, R = simulate(p), mv = R.mvUsed || planOf(p); if (R.errs.length || p.moved === state.turn || p.status) return;
     p.undo = JSON.stringify(UNDO_KEYS.reduce((o, k) => (o[k] = p[k] === undefined ? null : p[k], o), {}));
-    let text = logText(p, R), carry = R.carry; const undo0 = JSON.parse(p.undo), cs0 = parseCarry(p.mcarry);
+    let text = logText(p, R), carry = R.carry; const bm = beforeMove(p), undo0 = JSON.parse(p.undo), cs0 = parseCarry(p.mcarry);
     // overstress (5.6) : % ≥ 95 → D10 (−2 par longeron, +2 par queue déjà touchés) ≤ 7 longeron, ≥ 8 structure de queue
     if (R.osN && !R.destroyed) {
       const M = [], add = (v, t) => { if (v) M.push({ v, t }); };
@@ -366,9 +370,10 @@
     const pw = cs0.idle && powerLock(Object.assign({}, p, { mcarry: undo0.mcarry, mv: null })) !== null && p.mvT ? p.mvT.pw : mv.power;   // réglage gardé si la manette se bloque ou si le pilote s'évanouit
     p.mvT = { turn: state.turn, seq: state.seq, fps: R.fps, rateMax: R.rateMax, snaps: R.snaps, slip: R.slipKind, et: !!R.et, ng: !!R.ng, fof: R.fofDir || "", setting: R.setting || "", emer: R.setting === "emer", pw: R.powerLock !== undefined && !cs0.idle ? R.powerLock : pw, glocRun, anyInv: !!R.anyInv, giftedLow: !!R.giftedLow,
       jink: (R.gUse || []).filter(u => RATES.indexOf(u.rate) >= 2).reduce((t, u) => t + u.n, 0),
-      ooc: !!(R.stall || R.spin || R.comp), ts: R.tsLeft || 0, rnd: !!R.random, pts: R.track.filter(q => q.fp).map(q => ({ c: q.c, r: q.r, hex2: q.hex2, alt: q.alt, head: q.head, trn: q.trn || "" })),
+      ooc: !!(R.stall || R.spin || R.comp), ts: R.tsLeft || 0, rnd: !!R.random, s0: undo0.speed, skf: (R.lines || []).some(x => x.act === "skidturn"), pts: R.track.filter(q => q.fp).map(q => ({ c: q.c, r: q.r, hex2: q.hex2, alt: q.alt, head: q.head, trn: q.trn || "", b: q.b })),
       before: state.planes.filter(q => q !== p && q.moved === state.turn).map(q => q.id) };
     const bt = boostEnd(p, R); if (bt) p.logs[p.logs.length - 1].text += "\n" + bt;      // après p.mvT : la puissance d'urgence compte pour le critique de moteur
+    afterMove(p, bm);                                            // rupture du combat, éperonnage (05rc)
     const O = orderOf(), next = O && O.list.find(q => q.moved !== state.turn && !q.status);
     if (next) select(next); else { refresh(); centerOn(p); }
   }

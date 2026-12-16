@@ -106,6 +106,8 @@
         bombVP: s.bombVP && SIDES[s.bombVP.side] ? { side: s.bombVP.side, per: +s.bombVP.per || 1 } : null,
         // nuages (16.2, en ft), territoire sous le combat et modificateur propres à la table du sort des équipages (13.6)
         clouds: (Array.isArray(s.clouds) ? s.clouds : []).map(c => ({ b: Math.max(0, +(c || {}).b || 0), t: Math.max(0, +(c || {}).t || 0) })).filter(c => c.t > c.b),
+        // année (0 : inconnue, éperonnage ch. 23), fusées éclairantes et projecteurs (32.3, 05rc)
+        year: Math.max(0, Math.round(+s.year || 0)), flares: Array.isArray(s.flares) ? s.flares.filter(f => f && +f.t) : [], sl: Array.isArray(s.sl) ? s.sl.filter(x => x && x.id) : [],
         night: ["full", "partial", "none"].includes(s.night) ? s.night : "", nv: s.nv && typeof s.nv === "object" ? { s: Math.round(+s.nv.s || 0), t: Math.round(+s.nv.t || 0) } : null,   // nuit (32.3, 05rb)
         terr: ["blue", "red", "neutral", "sea"].includes(s.terr) ? s.terr : "", fateMod: Math.round(+s.fateMod || 0),
         formRange: { blue: Math.max(0, Math.round(+((s.formRange || {}).blue) || 0)), red: Math.max(0, Math.round(+((s.formRange || {}).red) || 0)) } },
@@ -132,7 +134,7 @@
         moved: Math.round(+p.moved || 0), lastV: p.lastV === null || p.lastV === undefined || p.lastV === "" ? null : Math.max(0, Math.round(+p.lastV)), undo: typeof p.undo === "string" ? p.undo : null,
         lead: String(p.lead || ""), form: ["fixed", "flexible"].includes(p.form) ? p.form : "", noRadio: !!p.noRadio,   // formation menée (8.5), sans radio
         fixOut: Math.round(+p.fixOut || 0),                             // hors de la formation fixe jusqu'à ce tour inclus (limites dépassées, 8.5.1)                                     // leader de formation (8.5) : id d'un avion du même camp
-        status: ["destroyed", "crashed"].includes(p.status) ? p.status : "",   // hors jeu
+        status: ["destroyed", "crashed", "broke off"].includes(p.status) ? p.status : "",   // hors jeu
         crits: Array.isArray(p.crits) ? p.crits.map(String) : [],        // coups critiques reçus (« Wing spar »… ; combat au lot 4)
         wia: !!p.wia, severe: !!p.severe, bnRoll: !!p.bnRoll,   // bnRoll : prise de commande d'un bombardier/navigateur déjà tentée (11.3)
         // combat FW (05p) : état de l'équipage ("", "WIA", "OUT", "KIA" par membre), critiques moteur / carburant déjà reçus,
@@ -157,6 +159,9 @@
         // avion perdu (tour, cause), sauts en parachute, pilote d'origine (PV), sans entraînement aux instruments, tours caché, cockpit brûlé (05ra)
         downT: Math.round(+p.downT || 0), downWhy: String(p.downWhy || ""), bail: p.bail && typeof p.bail === "object" ? p.bail : null, bailDecl: p.bailDecl && typeof p.bailDecl === "object" ? p.bailDecl : null,
         pilot0: p.pilot0 && typeof p.pilot0 === "object" ? p.pilot0 : null, noInst: !!p.noInst, nt: ["shroud", "N"].includes(p.nt) ? p.nt : "", lit: !!p.lit, bst: p.bst && typeof p.bst === "object" ? p.bst : null, chuteOk: Math.sign(+p.chuteOk || 0), hid: Math.round(+p.hid || 0), pitHits: Math.round(+p.pitHits || 0),
+        // surprise (14.6), rupture du combat (8.4), éperonnage (23), fusées portées et capteurs de nuit (32.3, 32.4) : 05rc
+        surp: p.surp && typeof p.surp === "object" ? { k: p.surp.k === "night" ? "night" : "day", t: Math.round(+p.surp.t || 0) } : null, brk: p.brk && typeof p.brk === "object" ? p.brk : null, ram: p.ram && typeof p.ram === "object" ? p.ram : null,
+        kami: ["vol", "self", "no"].includes(p.kami) ? p.kami : "", flr: Math.max(0, Math.round(+p.flr || 0)), flrT: Math.round(+p.flrT || 0), eluT: Math.round(+p.eluT || 0), nf: p.nf && typeof p.nf === "object" ? p.nf : null,
         killedTurn: Math.round(+p.killedTurn || 0), mvT: p.mvT && typeof p.mvT === "object" ? p.mvT : null,
         owner: String(p.owner || ""), decl: p.decl && typeof p.decl === "object" ? p.decl : null };   // multijoueur : joueur, tir déclaré (05h)
       q.ctr = p.ctr === "" ? "" : (CTR_BY_ID[p.ctr] ? p.ctr : counterFor(adcLookup(q.adc)) || "");
@@ -172,6 +177,7 @@
     out.shots = Array.isArray(g.shots) ? g.shots.filter(s => s && s.text) : [];       // tirs (05p)
     out.checks = Array.isArray(g.checks) ? g.checks.filter(s => s && s.text) : [];    // feux, collisions de fin de tour
     out.dz = Array.isArray(g.dz) ? g.dz.filter(x => x && x.a && x.b) : [];            // zones de danger du head-on (10.3, 05p)
+    out.det = Array.isArray(g.det) ? g.det.filter(x => x && x.by && x.tg) : [];        // détections radar (32.4, 05rc)
     out.lineDraw = g.lineDraw && typeof g.lineDraw === "object" ? g.lineDraw : {};       // « If on a line, only one is blind » (10.5, 05pz)
     out.mp = g.mp && typeof g.mp === "object" ? g.mp : null;                         // multijoueur (05h-mp.js)
     out.phase = ["I", "M", "C"].includes(g.phase) ? g.phase : "I";                    // phase du bandeau solo (05s-tour.js)
@@ -185,7 +191,7 @@
   if (!state) state = cleanGame(clone(window.TWD_START || DEFAULT));
   setBoard(state.scen.board);
   let selected = state.planes.find(p => p.id === state.sel) || state.planes[0];
-  const gameData = () => ({ v: 1, turn: state.turn, phase: state.phase, scen: state.scen, sel: selected.id, dice: state.dice || [], init: state.init || null, boost: state.boost || {}, nextTails: state.nextTails || null, shots: state.shots || [], checks: state.checks || [], dz: state.dz || [], lineDraw: state.lineDraw || {}, seq: state.seq || 0, mp: state.mp || null, adcLib: state.adcLib || [],
+  const gameData = () => ({ v: 1, turn: state.turn, phase: state.phase, scen: state.scen, sel: selected.id, dice: state.dice || [], init: state.init || null, boost: state.boost || {}, nextTails: state.nextTails || null, shots: state.shots || [], checks: state.checks || [], dz: state.dz || [], det: state.det || [], lineDraw: state.lineDraw || {}, seq: state.seq || 0, mp: state.mp || null, adcLib: state.adcLib || [],
     planes: state.planes.map(p => { const q = Object.assign({}, p); delete q.obj; return q; }) });
   function save() { try { localStorage.setItem(GAME_KEY, JSON.stringify(gameData())); } catch (e) {} }
 

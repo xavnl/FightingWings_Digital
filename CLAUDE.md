@@ -1646,8 +1646,26 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
   (179 pions au lieu de 328) et les extensions Vassal manquaient. RÉPARÉ : `MC200Glad.vmdx` recopié ; `airpower40.vdmx` est PERDU, ses noms
   (imprimés sur les pions) sont dans `KNOWN` et ses deux Hawk français dans `KEEP` (extract_vassal.py) : ne jamais vider `build/counters/`
   (copie suivie par Git dans `build/dist/counters/`). `counterFor` : un nom fini par un chiffre ne vaut plus pour un numéro plus long (P-40 / P-400).
-- Pas fait : fusées, projecteurs, radar et infrarouge de nuit (case « Illuminated » seulement) ; limite de 10 minutes du F-4/Z ; Me 163 ; variantes
+- Pas fait (fusées, projecteurs, radar et infrarouge de nuit : faits au lot 36) : limite de 10 minutes du F-4/Z ; Me 163 ; variantes
   d'armement entre parenthèses (30 mm « (N3) » du G-6/U4).
+
+## Surprise, rupture du combat, éperonnage, capteurs de nuit, tir frontal en cours de mouvement (lot 36 ; 05rc-surprise-rupture-eperon.js nouveau, 03, 05d, 05e, 05g, 05p, 05q, 05r, 05rb, 05h, 05t, body, 16/12/2026)
+
+- Demande de l'utilisateur : « On continue avec les points de règles restants si il en reste ».
+- **Surprise (14.6, 32.3.2)** : `p.surp` { k: day / night, t } ; `surprised(p)` calcule l'état, `surpLimits` contrôle le mouvement (fin de `simulate`) ; de nuit, ni tir
+  fixe ni tir défensif, jet de vue en fin de tour (`surpTurn`). Réglée par camp (Scenario) ou par avion (Aircraft).
+- **Rupture (8.4)** : `p.brk` { t, n, bad, end } ; compte dans `beforeMove` / `afterMove` (Apply et texte collé), annulation et sortie dans `breakTurn` (`advanceTurn`) ;
+  `brkUnit` = formation qui doit partir ensemble. Nouveau statut « broke off » (`LEFT`) : hors jeu mais PAS une perte (PV, initiative) ; tout test « avion perdu » doit l'exclure.
+- **Éperonnage (ch. 23)** : `p.kami`, `p.ram` { turn, k }, cibles atteintes dans `mvT.ram` ; contrôle kind « ram » dans `endChecks`, qui remplace celui d'empilement
+  (`ramClears`) sauf si le pilote renonce. `scen.year` limite les cas (0 = inconnue : tout permis).
+- **Nuit (32.3, 32.4)** : `p.nf` (saisi à la main, aucune fiche du projet ne le donne), `sensorSees` lu par `unseenWhy`, `state.det` (radar arrière, canons à radar), fusées `scen.flares`,
+  projecteurs `scen.sl` ; `isLit` en tient compte ; dessinés en 3D. Panneau Combat › Night sensors and lights.
+- **Tir frontal pendant le mouvement (10.3)** : `opt.mid` = numéro du FP ; `midShot` rejoue le tireur à ce point et à sa vitesse de départ (`mvT.s0`, `pts[].b`) ; refusé si la cible a bougé depuis.
+  Compte comme le tir fixe du tour.
+- Lectures choisies : suivi radar = cible vue (tir permis) ; un avion parti avec sa bombe compte encore pour le bonus de Jolly Rogers.
+- Vérifié (port 8825, copie de Vicious Bees) : 3 000 mouvements et 1 433 tirs au hasard identiques à la version d'avant ; chaque règle sur un cas construit, 120 éperonnages, boutons, Undo, sauvegarde relue.
+- Pas fait : tir frontal en cours de mouvement déclaré par un joueur PBEM puis résolu plus tard (à tirer tout de suite par l'arbitre) ; 10 minutes du F-4/Z, Me 163 ;
+  atterrissage, ballons, planeurs, attaque au sol, campagne, mouvements secrets (hors du combat tournant).
 
 ## Partage d'une partie (tools/share.py, 5/12/2026, comme Warbirds Digital)
 

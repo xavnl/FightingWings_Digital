@@ -107,7 +107,7 @@
   //  tirage au sort au jet d'initiative (il peut ne pas l'être)
   const lineLow = v => /6:00|six/i.test(String((adcOf(v) || {}).blind || ""));
   const lineBlindTo = q => alive().filter(v => enemies(v, q) && lineLow(v) && blindTo(v, q));
-  const isUnsighted = q => { const V = alive().filter(v => enemies(v, q)); return V.length > 0 && V.every(v => blindTo(v, q)) && lineBlindTo(q).length < 2; };
+  const isUnsighted = q => { const V = alive().filter(v => enemies(v, q)); return V.length > 0 && V.every(v => blindTo(v, q)) && lineBlindTo(q).length < 2 && !detected(q); };   // détecté par radar au tour d'avant (32.4)
 
   // ---- tailing (8.1.1) : test simple ou test de déflexion ; renvoie { ok, why[], test } ----
   function tailCheck(t, q) {
@@ -185,7 +185,7 @@
     const l = leaderOf(p); if (l && l.hero && formationCheck(p, l).ok) L.push([1, "hero leader"]);
     if (isSevere(p)) L.push([-1, "severely damaged"]);
     if ((p.crits || []).some(c => /oil on canopy/i.test(c))) L.push([-2, "oil on canopy"]);
-    const lost = state.planes.filter(q => q.side === p.side && q.status && (q.hero || q.ace)).reduce((t, q) => t + (q.hero ? 1 : 0) + (q.ace ? 1 : 0), 0);
+    const lost = state.planes.filter(q => q.side === p.side && q.status && q.status !== LEFT && (q.hero || q.ace)).reduce((t, q) => t + (q.hero ? 1 : 0) + (q.ace ? 1 : 0), 0);
     if (lost) L.push([-lost, "own hero / ace shot down"]);
     if (boostOf(p.side)) L.push([2, "enemy shot down"]);
     if (p.noRadio && !(l && formationCheck(p, l).ok)) {               // 8.5.2 : sans radio, plus de la moitié des ennemis dans l'angle mort

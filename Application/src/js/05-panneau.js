@@ -39,6 +39,7 @@
     const hasCopilot = pilotIdxs(p).length > 1; $("sPq2Lbl").hidden = $("sPq2").hidden = !hasCopilot; if (hasCopilot) $("sPq2").value = p.pq2;
     if (document.activeElement !== $("sBomb")) $("sBomb").value = p.bomb || ""; if (document.activeElement !== $("sBombSoft")) $("sBombSoft").value = p.bombSoft || "";
     $("sRkt").value = p.rkt && RKT[p.rkt.t] ? p.rkt.t : ""; if (document.activeElement !== $("sRktN")) $("sRktN").value = rktN(p) || ""; $("sRktN").disabled = !$("sRkt").value;
+    renderMore();                                                // surprise, éperonnage, capteurs de nuit (05rc)
     if (document.activeElement !== $("sNotes")) $("sNotes").value = p.notes || "";
     $("sSide").textContent = SIDES[p.side].name; $("sSide").className = "chip " + p.side;
     if (document.activeElement !== $("sLine")) $("sLine").value = lineOf(p);
@@ -121,7 +122,7 @@
   $("sLead").addEventListener("change", e => { selected.lead = e.target.value; refresh(); });
   $("sForm").addEventListener("change", e => { selected.form = e.target.value; refresh(); });
   $("sNoRadio").addEventListener("change", e => { selected.noRadio = e.target.checked; refresh(); });
-  $("sStatus").addEventListener("click", () => { const p = selected; if (p.status) { p.status = ""; p.downT = 0; p.downWhy = ""; p.bail = null; p.crew = (p.crew || []).map(s => s === "BAIL" ? "" : s); } else p.status = "destroyed"; refresh(); });
+  $("sStatus").addEventListener("click", () => { const p = selected; if (p.status) { p.status = ""; p.downT = 0; p.downWhy = ""; p.bail = null; p.brk = null; p.crew = (p.crew || []).map(s => s === "BAIL" ? "" : s); } else p.status = "destroyed"; refresh(); });
   $("sAce").addEventListener("change", e => { selected.ace = e.target.checked; refresh(); });
   $("sHero").addEventListener("change", e => { selected.hero = e.target.checked; refresh(); });
   $("sGifted").addEventListener("change", e => { selected.gifted = e.target.checked; refresh(); });
@@ -252,6 +253,7 @@
       (p.trail || []).forEach(e => (e.pts || []).forEach(q => { const r = shiftPos(q, n, a).pos; q.c = r.c; q.r = r.r; q.hex2 = r.hex2; }));
       if (p.mvT && Array.isArray(p.mvT.pts)) p.mvT.pts.forEach(q => { const r = shiftPos(q, n, a).pos; q.c = r.c; q.r = r.r; q.hex2 = r.hex2; });
     });
+    (state.scen.flares || []).concat(state.scen.sl || []).forEach(f => { const r = shiftPos({ c: f.c, r: f.r, hex2: null }, n, a).pos; f.c = r.c; f.r = r.r; });
     refresh(); save();
     $("mapShiftMsg").textContent = "Shifted every aircraft " + what + (short ? " (" + short + " aircraft could not go all the way: map edge)" : "") + ".";
   });

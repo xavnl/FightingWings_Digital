@@ -77,11 +77,11 @@
   const NIGHT = { full: { t: "full moon", d: 4, k: 2 }, partial: { t: "partial moon", d: 2, k: 1 }, none: { t: "no moon", d: 1, k: 0.5 } };
   const nightOn = () => !!NIGHT[state.scen.night];
   const nightType = p => { const a = adcOf(p) || {}; return p.nt === "N" || /\(N\)|night[- ]?fighter/i.test((a.name || "") + " " + (a.type || "")); };
-  const isLit = q => !!q.lit || burning(q);
+  const isLit = q => !!q.lit || burning(q) || flareLit(q) || slOn(q).length > 0;   // fusées et projecteurs : 05rc
   const nightRange = q => { const N = NIGHT[state.scen.night]; return state.scen.nv.s + Math.floor(N.k * engCount(q) * (p => p.nt === "shroud" || nightType(p) ? 1 : 2)(q) + 1e-9); };
   const nightHides = (v, q) => nightOn() && !!state.scen.nv && !isLit(q) && totalRange(v, q) > nightRange(q);
   //  v ne voit pas q : "" ou la raison
-  const unseenWhy = (v, q) => cloudHides(v, q) ? "hidden by clouds (16.2)" : nightHides(v, q) ? "in the dark, range " + totalRange(v, q) + " beyond visual range " + nightRange(q) + " (32.3)" : "";
+  const unseenWhy = (v, q) => cloudHides(v, q) ? "hidden by clouds (16.2)" : nightHides(v, q) && !sensorSees(v, q) ? "in the dark, range " + totalRange(v, q) + " beyond visual range " + nightRange(q) + " (32.3)" : "";
   //  10.5, 32.3 : les armes défensives peuvent répondre à un attaquant non vu, après son tir
   const nightReply = (p, t) => nightHides(p, t) && !cloudHides(p, t) && (state.shots || []).some(s => s.turn === state.turn && s.sh === t.id && s.tg === p.id && !s.aborted && isFixedShot(s));
   function rollNight() {
@@ -104,7 +104,7 @@
     T.forEach((q, i) => { const o = i ? T[i - 1].head : p.head; n += Math.min((q.head - o + 12) % 12, (o - q.head + 12) % 12); });
     add(2 * Math.max(0, n - 1), n + " facing / pitch changes"); add(2 * Math.max(0, Math.floor(p.speed - 4 + 1e-9)), "speed above 4.0");
     add(pilotIdxs(p).length > 1 ? 0 : 5, "one pilot"); add(state.scen.night === "none" ? 5 : 0, "no moon"); add(p.pq === "Veteran" ? -5 : 0, "veteran");
-    add(state.scen.night === "full" || p.lit ? -5 : 0, "full moon or flare light"); add(/radar altimeter/i.test((adcOf(p) || {}).notes || "") ? -5 : 0, "radar altimeter");
+    add(state.scen.night === "full" || p.lit || flareLit({ c: R.endPos.c, r: R.endPos.r, hex2: R.endPos.hex2, alt: R.endAlt, crits: [] }) ? -5 : 0, "full moon or flare light"); add(/radar altimeter/i.test((adcOf(p) || {}).notes || "") ? -5 : 0, "radar altimeter");
     const d = dieRoll(100, "night low level flight (32.3)", p), r = d + modsSum(M); if (r >= 98) R.crash = true;
     return "Night flight at " + R.endAlt + " ft: % " + d + modTxt(modsSum(M)) + modsTxt2(M) + " = " + r + (r >= 98 ? " ≥ 98: crashes into the ground, crew killed" : ": no accident") + " (32.3)";
   }
@@ -122,7 +122,7 @@
   function chuteShot(sh, p, i) {
     const x = manOf(p, i), a = adcOf(sh), S = { errs: [], mods: [], sh }, M = (v, t) => { if (v) S.mods.push({ v, t }); }, mvt = thisMove(sh); if (!x || x.st !== "chute" || !a) return null;
     const t = x.c === undefined ? { c: p.c, r: p.r, hex2: p.hex2 } : { c: x.c, r: x.r, hex2: x.hex2 }, long = sh.pq === "Recruit", need = long ? 2 : 0.5;
-    if (sh.status || sh.side === p.side || !mvt || firedFixed(sh) || sh.chuteOk === -1 || mvt.et || mvt.ooc || (initOf().fixed || {})[sh.id] || activePilot(sh) === undefined || pilotOutNow(sh) || leavingNow(sh) || parseCarry(sh.mcarry).dis || (long && sh.wia)) return null;
+    if (sh.status || sh.side === p.side || !mvt || firedFixed(sh) || brkOn(sh) || surprised(sh) === "night" || sh.chuteOk === -1 || mvt.et || mvt.ooc || (initOf().fixed || {})[sh.id] || activePilot(sh) === undefined || pilotOutNow(sh) || leavingNow(sh) || parseCarry(sh.mcarry).dis || (long && sh.wia)) return null;
     const h = rangeHex(sh, t), dAlt = x.alt - sh.alt, v = vertRange(dAlt); S.range = Math.max(h, v) + Math.floor(Math.min(h, v) / 2);
     if (!inHArc(sh, sh.head, mvt.ng ? "" : mvt.fof, t) || !inVArc(sh.pitch, h, dAlt)) return null;
     S.use = a.guns.filter(g => !isDefGun(g) && !isOblique(g) && !gunOut(sh, g) && ammoLeft(sh, g) >= need && ((a.gunAF[g.id] || [])[S.range] || 0) > 0);

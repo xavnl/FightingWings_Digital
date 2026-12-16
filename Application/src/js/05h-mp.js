@@ -192,7 +192,7 @@
   function applyLocks() {
     const lock = mpOn() && !isRef(), p = selected, mine = ownsP(p), mover = curMover(), M = mpOf();
     ["inRoll", "addPlane", "delPlane", "mvNextTurn", "gmPrev", "gmNext", "gmNew", "cbFire", "cbDFire", "cbRkFire", "cbJett", "sStatus"].forEach(id => { $(id).hidden = lock; });
-    document.querySelectorAll("#cbFrat button, #cbLine button, #cbBail button").forEach(el => { el.hidden = lock; });      // dés jetés par l'arbitre (10.5)
+    document.querySelectorAll("#cbFrat button, #cbLine button, #cbBail button, #cbNl button, #cbNl select").forEach(el => { el.hidden = lock; });      // dés jetés par l'arbitre (10.5)
     $("inDecl").querySelectorAll("select, input").forEach(el => {
       const id = el.dataset.tail || el.dataset.follow, q = id && state.planes.find(x => x.id === id);
       if (lock && q && (q.owner !== meName() || M.step !== "DEC")) el.disabled = true;
@@ -210,7 +210,7 @@
     $("cbJettDecl").hidden = !mpOn() || !storesTxt(p);
     $("cbRkDecl").hidden = !mpOn(); $("cbRkDecl").disabled = !canDecl || !!$("cbRkFire").dataset.bad; $("cbJettDecl").disabled = !canDecl;
     $("cbDGuns").querySelectorAll("input").forEach(el => { if (!mine) el.disabled = true; }); $("cbDTgt").disabled = !mine;
-    $("tab-cb").querySelectorAll("#cbTgt, #cbFof, #cbRate, #cbSlip, #cbSnaps, #cbTs, #cbBurst, #cbOvr, #cbTail, #cbCrack, #cbArea, #cbSight, #cbRkN, #cbRkMates").forEach(el => { el.disabled = !mine; });
+    $("tab-cb").querySelectorAll("#cbTgt, #cbFof, #cbRate, #cbSlip, #cbSnaps, #cbTs, #cbBurst, #cbOvr, #cbTail, #cbCrack, #cbArea, #cbSight, #cbMid, #cbRkN, #cbRkMates").forEach(el => { el.disabled = !mine; });
     if (!mine) $("cbGuns").querySelectorAll("input").forEach(el => { el.disabled = true; });
     $("sLine").disabled = lock && !mine;
   }

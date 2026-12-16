@@ -428,7 +428,7 @@
   // ---- plan par défaut : puissance militaire maxi, pas de transition, pas de ligne ----
   //  volets, train et aérofreins : comme au tour précédent tant que le joueur n'y touche pas (4.2, 16.3.1) ; turn stall en cours : 1re ligne
   function defaultPlan(p) {
-    return { power: "max", trans: "keep", oc: 0, end: "", fix: "nose", brakes: p.brakes || 0, flaps: p.flaps || "", gear: p.gear || "", eng: Object.assign({}, p.eth), lines: parseCarry(p.mcarry).ts ? [{ h: 0, v: 0, act: "tstall" }] : [] };
+    return { power: surpPower(p), trans: "keep", oc: 0, end: "", fix: "nose", brakes: p.brakes || 0, flaps: p.flaps || "", gear: p.gear || "", eng: Object.assign({}, p.eth), lines: parseCarry(p.mcarry).ts ? [{ h: 0, v: 0, act: "tstall" }] : [] };
   }
   const planOf = p => (p.mv = p.mv && Array.isArray(p.mv.lines) ? p.mv : defaultPlan(p));
 
@@ -1431,6 +1431,7 @@
     const hhMinS = perfVal(p, bandOf(R.endAlt), "min");
     R.hhOk = !R.stall && !R.tsLeft && !R.spin && !R.comp && !R.recovered && !R.crash && !R.destroyed && R.endPitch === 3 && hhMinS !== null && Math.abs(R.end - hhMinS) <= 0.5 + 1e-9 && !dmgOf(p).rudder;
     if (R.hhOk && mv.hh) R.carry = (R.carry ? R.carry + " " : "") + "HH";
+    surpLimits(p, R, mv, err);                                   // avion surpris (14.6, 32.3.2)
     return R;
   }
 

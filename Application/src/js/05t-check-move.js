@@ -440,7 +440,7 @@
       if (!sideHeadingOk(end)) { bad.push(callsign(p) + ": on a hex side the counter must be parallel to the side (2.7)"); return; }
       const keep = { hand: d.hand, owner: d.owner };
       if (P.done) { applyParsed(p, Object.assign({}, d, keep)); n++; return; }
-      const R = P.R, from = { c: p.c, r: p.r, hex2: p.hex2, alt: p.alt, head: p.head, b: p.bank }, to = { c: d.c, r: d.r, hex2: d.hex2, alt: d.alt, head: d.head, b: d.bank };
+      const R = P.R, bm = beforeMove(p), s0 = p.speed, from = { c: p.c, r: p.r, hex2: p.hex2, alt: p.alt, head: p.head, b: p.bank }, to = { c: d.c, r: d.r, hex2: d.hex2, alt: d.alt, head: d.head, b: d.bank };
       const undo = JSON.stringify(UNDO_KEYS.concat(noteChange(p, d) ? LINE_KEYS : []).reduce((o, k) => (o[k] = p[k] === undefined ? null : p[k], o), {}));
       if (P.samePath) R.track[R.track.length - 1].alt = d.alt;             // altitude de fin du rapport
       const pts = P.samePath ? R.track.map(q => ({ c: q.c, r: q.r, hex2: q.hex2, alt: q.alt, head: q.head, b: q.b })) : [from, to];
@@ -456,9 +456,9 @@
       const cs = parseCarry(p.mcarry), fps = P.samePath ? R.track.filter(q => q.fp) : [];
       p.mvT = { turn: state.turn, seq: state.seq, fps: R.fps, rateMax: R.rateMax, snaps: R.snaps, slip: R.slipKind, et: !!R.et, ng: !!R.ng, fof: cs.turn ? cs.turn.dir : R.lastFaceDir || "",
         setting: R.setting || "", emer: R.setting === "emer", pw: P.plan.power, glocRun: 0, anyInv: !!R.anyInv || isInv(p.bank), giftedLow: !!R.giftedLow, jink: (R.gUse || []).filter(u => RATES.indexOf(u.rate) >= 2).reduce((t, u) => t + u.n, 0),
-        ooc: !!(R.stall || R.spin || R.comp), ts: parseCarry(p.mcarry).ts, rnd: false, pts: fps.length ? fps.map(q => ({ c: q.c, r: q.r, hex2: q.hex2, alt: q.alt, head: q.head, trn: q.trn || "" })) : [Object.assign({}, to, { head: p.head, trn: "" })],
+        ooc: !!(R.stall || R.spin || R.comp), ts: parseCarry(p.mcarry).ts, rnd: false, s0, skf: (R.lines || []).some(x => x.act === "skidturn"), pts: fps.length ? fps.map(q => ({ c: q.c, r: q.r, hex2: q.hex2, alt: q.alt, head: q.head, trn: q.trn || "", b: q.b })) : [Object.assign({}, to, { head: p.head, trn: "" })],
         before: state.planes.filter(q => q !== p && q.moved === state.turn).map(q => q.id) };
-      n++;
+      afterMove(p, bm); n++;
     });
     REPORT = null; refresh(); centerOn(selected);
     $("cmMsg").innerHTML = '<p class="pos">' + n + " aircraft moved.</p>" + (bad.length ? '<p class="neg">' + bad.map(esc).join("<br>") + "</p>" : "");
