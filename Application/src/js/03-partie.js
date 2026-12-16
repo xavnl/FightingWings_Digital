@@ -123,7 +123,7 @@
         pitch: clamp(Math.round(+p.pitch || 0), -3, 3), bank: norm6(p.bank), mcarry: String(p.mcarry || ""), load: LOADS.includes(p.load) ? p.load : "",
         flaps: ["mvr", "land"].includes(p.flaps) ? p.flaps : "",   // volets déployés en fin de tour précédent (5.8.1, 16.3.1)
         gear: p.gear === "down" ? "down" : "",                      // train sorti en fin de tour précédent (16.3.1)
-        brakes: clamp(Math.round(+p.brakes || 0), 0, 10), wingLoad: !!p.wingLoad,   // aérofreins ouverts (decel par tour, 4.2) ; charge sous les ailes (12.0)
+        brakes: clamp(Math.round(+p.brakes || 0), 0, 10), wingLoad: !!p.wingLoad, sfr: !!p.sfr,   // aérofreins ouverts (decel par tour, 4.2) ; charge sous les ailes (12.0)
         pq: PQ.includes(p.pq) ? p.pq : "Regular", ace: !!p.ace, hero: !!p.hero, gifted: !!p.gifted, crack: clamp(Math.round(+p.crack || 0), 0, 2),
         // qualité du co-pilote (13.2 : un niveau de moins que le pilote, pas < recrue) : défaut recalculé tant que rien n'a
         //  été choisi à la main ; utilisée dès que le co-pilote prend les commandes à la place du pilote (11.3, lot 23/25)

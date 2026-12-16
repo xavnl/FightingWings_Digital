@@ -112,7 +112,7 @@
     for (let v = third; v >= 0; v -= 0.5) pw.push(opt(String(v), "Cruise " + num(v), mv.power));
     pw.push(opt("idle", noProp(a) ? "Idle" : "Idle (speed −0.5)", mv.power));
     $("mvPower").innerHTML = pw.join("");
-    $("mvPower").disabled = R.powerLock !== undefined || (!!R.ground && R.ground !== "run");
+    $("mvPower").disabled = !!R.sfr || R.powerLock !== undefined || (!!R.ground && R.ground !== "run");
     if (R.powerLock !== undefined) $("mvPower").value = String(R.powerLock);
     // transitions (FATT) depuis l'attitude de départ
     const tr = [opt("keep", "None (stay " + attLabel(R.sPos || 0, R.sInv) + ")", mv.trans || "keep")];
@@ -122,11 +122,11 @@
         opt(o.id, (d === "pull" ? "Pull " : "Push ") + o.e.label + " → " + attLabel(o.endPos, invSide(o.endPos) || ((o.endPos === 3 || o.endPos === 9) && R.sInv !== !!o.e.rv)) + ": " + o.e.code + (o.ok ? "" : " — " + (o.slow ? "turn stall: " : "") + o.why), mv.trans, !o.ok && !o.slow && mv.trans !== o.id)).join("") + "</optgroup>");
     });
     $("mvPitch").innerHTML = tr.join("");
-    $("mvPitch").disabled = !!(R.ground || R.stall || R.spin || R.comp || R.recovered || R.hammerhead || R.random);
+    $("mvPitch").disabled = !!(R.ground || R.stall || R.spin || R.comp || R.recovered || R.hammerhead || R.random || R.sfr);
     // OC (6.1.3)
     const ocs = []; for (let v = R.ocUp || 0; v >= -(R.ocDn || 0); v -= 100) ocs.push(v);
     $("mvOc").innerHTML = ocs.map(v => opt(String(v), v ? (v > 0 ? "+" : "−") + Math.abs(v) + " ft" : "None", String(R.ocForced ? -(R.ocDn || 0) : (mv.oc || 0)))).join("");
-    $("mvOc").disabled = !!R.ocForced || !!R.random || !!R.ground; $("mvEndM").disabled = !!R.random || !!R.ground;
+    $("mvOc").disabled = !!R.ocForced || !!R.random || !!R.ground; $("mvEndM").disabled = !!R.random || !!R.ground || !!R.sfr;
     const ends = [["", "None"], ["or180", "Optional reverse 180° (LV / IV)"], ["or150", "Optional reverse 150° (banked)"], ["or120", "Optional reverse 120° (banked)"], ["fh", "Free HFP (pure vertical)"]];
     $("mvEndM").innerHTML = ends.map(([v, t]) => opt(v, t, mv.freeH ? "fh" : (mv.end || ""))).join("");
     // réglages en plus : correction après virage NG / inversé, aérofreins, attitude de sortie de vrille
@@ -346,8 +346,8 @@
     }
     return { text, carry, glocRun };
   }
-  function applyMove() {
-    const p = selected, R = simulate(p), mv = R.mvUsed || planOf(p); if (R.errs.length || p.moved === state.turn || p.status) return;
+  function applyPlane(p) {                                        // applique le mouvement prévu de l'avion p ; vrai si c'est fait
+    const R = simulate(p), mv = R.mvUsed || planOf(p); if (R.errs.length || p.moved === state.turn || p.status) return false;
     p.undo = JSON.stringify(UNDO_KEYS.reduce((o, k) => (o[k] = p[k] === undefined ? null : p[k], o), {}));
     let text = logText(p, R), carry = R.carry; const bm = beforeMove(p), undo0 = JSON.parse(p.undo), cs0 = parseCarry(p.mcarry);
     const ck = moveChecks(p, R, carry, { os: true, gloc: true }), glocRun = ck.glocRun; text += ck.text; carry = ck.carry;
@@ -382,17 +382,22 @@
     const bt = boostEnd(p, R); if (bt) p.logs[p.logs.length - 1].text += "\n" + bt;      // après p.mvT : la puissance d'urgence compte pour le critique de moteur
     gndApply(p, R);                                              // sol et atterrissage (05re)
     afterMove(p, bm);                                            // rupture du combat, éperonnage (05rc)
+    return true;
+  }
+  function applyMove() {
+    if (!applyPlane(selected)) return; const p = selected;
     const O = orderOf(), next = O && O.list.find(q => q.moved !== state.turn && !q.status);
     if (next) select(next); else { refresh(); centerOn(p); }
   }
-  function undoMove() {
-    const p = selected; if (!p.undo) return;
+  function undoPlane(p) {
+    if (!p.undo) return;
     const u = JSON.parse(p.undo); Object.keys(u).forEach(k => { p[k] = u[k] === null && k !== "hex2" && k !== "lastV" && k !== "form" ? undefined : u[k]; });
     if (p.balU) { state.scen.bal = p.balU; p.balU = undefined; }
     if (!p.logs) p.logs = []; if (!p.trail) p.trail = [];
     absorbNotes(p, adcOf(p), false, state.turn - 1);
-    p.undo = null; refresh(); centerOn(p);
+    p.undo = null;
   }
+  function undoMove() { if (!selected.undo) return; undoPlane(selected); refresh(); centerOn(selected); }
   $("pfApply").addEventListener("click", applyMove);
   $("pfUndo").addEventListener("click", undoMove);
   $("mvNextTurn").addEventListener("click", () => {

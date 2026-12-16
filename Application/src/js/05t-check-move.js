@@ -78,6 +78,8 @@
         if (m[6]) a.fac = Math.round(+m[6] / 30);
         if (/bank\s+back/i.test(m[0])) a.keep = "back";
         out.push(a);
+      } else if ((m = /^undo\s+R([LR])\s+(\d+)\s*FPs?/i.exec(s))) {   // roulis défait, seul sur sa ligne : roulis dans l'autre sens, bank inchangé (5.1)
+        out.push({ act: "roll" + (m[1].toUpperCase() === "L" ? "R" : "L"), need: +m[2], n1: 0, n2: 1, part: true });
         // préfixe « s » / « g » (5.5, collé devant le code de rythme sans espace : « sBT », « gTT ») : lu et ignoré — le moteur
         //  retrouve le bonus lui-même (chartS, 05d-manoeuvre.js) d'après la transition et l'attitude réelles de l'avion, pas
         //  d'après ce que le joueur a écrit ; accepté pour que la ligne ne soit pas rejetée comme « non comprise ».
@@ -332,6 +334,10 @@
         if (m) out.oc = Math.round((Math.abs(+m[1]) >= 50 ? +m[1] : +m[1] * 1000) / 100) * 100;
         return;
       }
+      if (!man && /\bsimplified flight\b|^Power\s*=\s*SFR\b/i.test(line)) {   // vol simplifié (16.5)
+        const d = (re, a, b) => (m => m ? (new RegExp("^" + a, "i").test(m[1]) ? 1 : new RegExp("^" + b, "i").test(m[1]) ? -1 : 0) : 0)(re.exec(line));
+        out.sfr = { sfSlow: /speed\s*[-−]\s*0?\.5/i.test(line), sfAtt: d(/\bnose\s+(up|down)/i, "up", "down"), sfBank: d(/\bbank\s+(right|left)/i, "right", "left") }; hv = cmHV(line); cmConfig(line, out); return;
+      }
       if (!man) {
         let pw = cmPowerFrom(line), tr = cmTransFrom(line); if (typeof pw === "number" && /^Power\s*=\s*mil/i.test(line)) out.mil = true;
         if (pw === undefined) pw = cmPowerLoose(line);
@@ -374,21 +380,21 @@
   }
   const planFrom = (X, p) => Object.assign(defaultPlan(p), { lines: X.lines, oc: X.oc || 0 }, X.power === undefined || X.power === null ? {} : { power: X.power }, X.trans === undefined ? {} : { trans: X.trans }, X.ts ? { ts: X.ts } : {}, cmExtra(X, p));
   //  MC étalé, volets, train, action au sol : seulement s'ils sont écrits et possibles pour cet avion
-  const cmExtra = (X, p) => Object.assign({}, X.mcc ? { mcc: X.mcc } : {}, X.gear !== undefined && hasGear(p) && !p.gnd ? { gear: X.gear } : {}, X.flaps !== undefined && (X.flaps === "mvr" ? hasMvrFlaps(p) : hasFlaps(p)) ? { flaps: X.flaps } : {}, X.ga && p.gnd ? { ga: X.ga, lines: [] } : {});
+  const cmExtra = (X, p) => Object.assign({}, X.mcc ? { mcc: X.mcc } : {}, X.gear !== undefined && hasGear(p) && !p.gnd ? { gear: X.gear } : {}, X.flaps !== undefined && (X.flaps === "mvr" ? hasMvrFlaps(p) : hasFlaps(p)) ? { flaps: X.flaps } : {}, X.ga && p.gnd ? { ga: X.ga, lines: [] } : {}, X.sfr || { sfSlow: false, sfAtt: 0, sfBank: 0 });
   const cmGearUp = p => hasGear(p) && !gearDown(p) ? "lands with the gear up (" + (planOf(p).gear === "down" ? "lowered only this turn" : "nothing says it is down") + "): forced landing" : "";
   function runCheckMove() {
     const REP = readReport($("cmText").value);
     if (REP.recs.length > 1) { showReport(REP); return; }
     const p = selected, X = parseCheckMove($("cmText").value, p.bank, p.mcarry), mv = planOf(p);
     if (!X.lines.length && !(p.gnd && X.ga)) { $("cmMsg").innerHTML = '<p class="neg">No maneuver line found (e.g. « 2H TT 2/2 R30 to NNW », « 3H », « 1H RR 2/2 to IR »).</p>'; return; }
-    if (X.power !== undefined) mv.power = X.power === null ? mv.power : X.power;
+    p.sfr = !!X.sfr; if (X.power !== undefined) mv.power = X.power === null ? mv.power : X.power;
     if (X.trans !== undefined) mv.trans = X.trans;
     mv.lines = X.lines; mv.oc = X.oc; mv.mcc = 0; mv.land = ""; if (X.ts && !mv.ts) mv.ts = X.ts;
     Object.assign(mv, cmExtra(X, p)); cmLand(p, mv, X);
     mvChanged();
     const R = lastR || simulate(p);
     let h = '<p class="note">Read: power <b>' + esc(cmPowerLabel(mv.power)) + "</b> · transition <b>" + esc(cmTransLabel(mv.trans)) + "</b></p>";
-    const more = [X.mcc ? "mandatory altitude change " + X.mcc * 100 + " ft per FP" : "", X.gear !== undefined && mv.gear === X.gear ? "gear " + (X.gear || "up") : "", X.flaps !== undefined && mv.flaps === X.flaps ? "flaps " + ({ mvr: "maneuver", land: "landing" }[X.flaps] || "up") : "", mv.land ? "touch-down after FP " + mv.land : "", mv.ga && p.gnd ? "on the ground: " + ({ run: "take-off run", taxi: "taxi", taxiL: "taxi left", taxiR: "taxi right", start: "engine start" }[mv.ga] || "stays in place") : ""].filter(Boolean);
+    const more = [X.sfr ? "simplified flight" + (X.sfr.sfSlow ? ", speed −0.5 at the start" : "") + (X.sfr.sfAtt ? ", nose " + (X.sfr.sfAtt > 0 ? "up" : "down") : "") + (X.sfr.sfBank ? ", bank " + (X.sfr.sfBank > 0 ? "right" : "left") : "") : "", X.mcc ? "mandatory altitude change " + X.mcc * 100 + " ft per FP" : "", X.gear !== undefined && mv.gear === X.gear ? "gear " + (X.gear || "up") : "", X.flaps !== undefined && mv.flaps === X.flaps ? "flaps " + ({ mvr: "maneuver", land: "landing" }[X.flaps] || "up") : "", mv.land ? "touch-down after FP " + mv.land : "", mv.ga && p.gnd ? "on the ground: " + ({ run: "take-off run", taxi: "taxi", taxiL: "taxi left", taxiR: "taxi right", start: "engine start" }[mv.ga] || "stays in place") : ""].filter(Boolean);
     if (more.length) h += '<p class="note">Also read: <b>' + esc(more.join(" · ")) + "</b></p>"; if (mv.land && cmGearUp(p)) h += '<p class="note warn">' + esc(cmGearUp(p)) + "</p>";
     if (X.notes.length) h += '<p class="note">' + X.notes.map(esc).join("<br>") + "</p>";
     if (X.unread.length) h += '<p class="note warn">' + X.unread.map(esc).join("<br>") + " (edit that line in the table below if it matters)</p>";
@@ -460,7 +466,7 @@
       const td = rc.moves && !X.land && rc.tail.find(t => CM_LAND.test(t) && !/incident/i.test(t)); if (td) X.land = cmLandFrom(td, X.lines.reduce((t, L) => t + (L.h || 0) + (L.v || 0), 0));   // poser écrit après la position finale
       //  jets déjà faits par le joueur ou l'arbitre, écrits dans le texte : pas refaits ici
       const all = rc.raw.concat(rc.tail, rc.remarks).filter(t => !/check.*at « Apply »/i.test(t)).join("\n");   // l'annonce du jet par la page n'est pas le jet
-      rc.diced = { os: /over-?\s?stress.*(?:%|\d|no damage|safe|passed)/i.test(all), gloc: /(?:black|red)-?\s?out.*(?:%|\d|no effect|safe|passed)|\bGLOC\s*\d/i.test(all), oil: /oil starvation/i.test(all), land: /Landing Incident Table|\bRolls \d+ hex|Slides one hex/i.test(all) };
+      rc.diced = { os: /over-?\s?stress.*(?:%|\d|no damage|safe|passed)/i.test(all), gloc: /(?:black|red)-?\s?out.*(?:%|\d|no effect|safe|passed)|\bGLOC\s*\d/i.test(all), oil: /oil starvation/i.test(all), dis: /≥ \d+: disoriented/i.test(all) ? "on" : /(?:dis|re)orient/i.test(all), low: /night (?:low level )?flight at.*crashes/i.test(all) ? "crash" : /night (?:low level )?flight at/i.test(all), land: /Landing Incident Table|\bRolls \d+ hex|Slides one hex/i.test(all) };
       rc.left = (m => m ? +m[1] - (m[2] ? +m[2] : +m[1]) : 0)(/\bRolls (\d+) hex(?:es)?(?:.*?, (\d+) this turn)?/i.exec(all)); rc.slide = /Slides one hex/i.test(all); rc.ready = (m => m ? +m[1] : 0)(/ready on turn (\d+)/i.exec(all)); if (rc.roll === undefined) rc.roll = true;
       rc.unread = X.unread.map(t => t.replace(/^line \d+: /, ""));
       rc.notes = X.notes.map(t => t.replace(/^line \d+: /, ""));
@@ -474,18 +480,18 @@
   }
   // rejoue un mouvement du rapport sur l'avion tel qu'il est : { R, d (fin à appliquer), diffs [texte] }
   function playRec(rc) {
-    const p = rc.p, old = p.mv, done = p.moved === state.turn;
+    const p = rc.p, old = p.mv, oldS = p.sfr, done = p.moved === state.turn;
     if (done) return { done, d: rc.end, diffs: rc.end && lineOf(Object.assign(mergeLine(p, rc.end), { mcarry: p.mcarry })) !== lineOf(p) ? ["already moved: its position will be changed to the one in the report"] : [] };
-    p.mv = rc.moves ? planFrom(rc.moves, p) : defaultPlan(p);
+    p.mv = rc.moves ? planFrom(rc.moves, p) : defaultPlan(p); if (rc.moves) p.sfr = !!rc.moves.sfr;
     if (rc.moves) cmLand(p, p.mv, rc.moves); const gu = p.mv.land ? cmGearUp(p) : "";
     p.mv.rndPlan = true;                                            // mouvement déjà joué par son joueur : jamais refait au hasard (5.7.1)
-    const plan = p.mv, R = simulate(p); p.mv = old;
+    const plan = p.mv, R = simulate(p); p.mv = old; p.sfr = oldS;
     const diffs = [], q = Object.assign({}, p, { c: R.endPos && R.endPos.c, r: R.endPos && R.endPos.r, hex2: R.endPos && R.endPos.hex2, head: R.endHead, alt: R.endAlt, speed: R.end, half: R.newHalf, acc: R.rem, pitch: R.endPitch, bank: R.endBank, mcarry: R.carry });
     const played = !!rc.moves && !!R.endPos && R.end !== undefined;
     if (rc.start && posName(rc.start) !== posName(p)) diffs.push("starts at " + posName(rc.start) + " in the report, at " + posName(p) + " in this game");
     let samePath = played; if (gu) diffs.push(gu);
     if (played && ((R.osN && rc.diced.os) || (R.glocN && rc.diced.gloc) || (R.oilStarve && rc.diced.oil))) diffs.push("dice already in the text, not rolled again: enter any damage they gave in the Aircraft tab");
-    const due = played ? [R.osN && !rc.diced.os ? "os" : "", R.glocN && !rc.diced.gloc ? "gloc" : "", R.oilStarve && !rc.diced.oil ? "oil" : "", R.touch && !rc.diced.land ? "land" : ""].filter(Boolean) : [];
+    const due = played ? [R.osN && !rc.diced.os ? "os" : "", R.glocN && !rc.diced.gloc ? "gloc" : "", R.oilStarve && !rc.diced.oil ? "oil" : "", R.touch && !rc.diced.land ? "land" : "", !rc.diced.dis && cloudCheck(p, R, parseCarry(p.mcarry), true) ? "dis" : "", !rc.diced.low && nightLow(p, R, true) ? "low" : ""].filter(Boolean) : [];
     if (due.includes("land")) return { R, plan, played, samePath, d: q, diffs: diffs.concat(R.errs.map(e => "page: " + e)), due };   // poser : fin calculée, puis les dés
     if (rc.moves && played && rc.end) {
       const d = rc.end, cmp = (t, a, b) => { if (a !== b) diffs.push(t + ": report " + a + ", page " + b); };
@@ -499,7 +505,7 @@
     return { R, plan, played, samePath, d: rc.end || q, diffs, due };
   }
   const carryOnly = t => { const cs = parseCarry(t); cs.notes = []; return carryText(cs); };
-  const CM_DUE = { os: "overstress (5.6)", gloc: "black-out (5.7)", oil: "oil starvation, one power step lost (3.6)", land: "landing roll and incident (16.3)" };
+  const CM_DUE = { os: "overstress (5.6)", gloc: "black-out (5.7)", oil: "oil starvation, one power step lost (3.6)", land: "landing roll and incident (16.3)", dis: "disorientation (16.2, 32.3)", low: "low level flight at night (32.3)" };
   const cmDue = P => (P.due || []).map(k => k === "gloc" && P.R.redOut ? "red-out (5.7)" : CM_DUE[k]).join(", ");
   let REPORT = null;
   function showReport(REP) {
@@ -536,8 +542,9 @@
       const pts = P.samePath ? R.track.map(q => ({ c: q.c, r: q.r, hex2: q.hex2, alt: q.alt, head: q.head, b: q.b })) : [from, to];
       const text = ["TURN" + pad2(state.turn)].concat(rc.copied ? ["Moved as " + callsign(rc.copied)] : rc.raw, rc.remarks.map(t => "<<<" + t + ">>>"),
         lineOf(mergeLine(p, d))).join("\n");
+      const on = k => rc.roll && (P.due || []).includes(k), low = on("low") ? nightLow(p, R) : "", cl = on("dis") ? cloudCheck(p, R, parseCarry(p.mcarry)) : null;   // avant de bouger l'avion : lus sur son départ
       applyParsed(p, Object.assign({}, d, keep));
-      p.undo = undo; const on = k => rc.roll && (P.due || []).includes(k);
+      p.undo = undo; if (rc.moves) p.sfr = !!rc.moves.sfr;
       p.logs = (p.logs || []).filter(x => x.turn !== state.turn).concat({ turn: state.turn, text });
       p.trail = (p.trail || []).filter(e => e.turn !== state.turn && e.turn > state.turn - 3).concat({ turn: state.turn, pts });
       const noExc = (R.trans && R.trans.e.rv) || R.stall || R.recovered || R.fixNeed || R.spin || !P.played;
@@ -546,6 +553,10 @@
       //  jets du mouvement (5.6, 5.7), avant p.mvT du tour : le nombre de tours de suite aux rythmes de black-out s'y lit
       const ck = P.played ? moveChecks(p, R, p.mcarry, { os: on("os"), gloc: on("gloc") }) : { text: "", glocRun: 0 };
       if (ck.text) { p.logs[p.logs.length - 1].text += ck.text; p.mcarry = ck.carry; }
+      if (low) { p.logs[p.logs.length - 1].text += "\n" + low; if (R.crash) p.status = "crashed"; }
+      if (cl) { p.logs[p.logs.length - 1].text += "\n" + cl.text; if (cl.on && !parseCarry(p.mcarry).dis) p.mcarry = (p.mcarry ? p.mcarry + " " : "") + "DISO"; }
+      if (rc.diced && rc.diced.dis === "on" && !parseCarry(p.mcarry).dis) p.mcarry = (p.mcarry ? p.mcarry + " " : "") + "DISO";   // jets déjà écrits dans le texte
+      if (rc.diced && rc.diced.low === "crash") p.status = "crashed";
       if (on("oil")) { p.crits = (p.crits || []).concat("Power loss"); p.logs[p.logs.length - 1].text += "\nOil starvation: one step power loss critical hit (3.6)"; }
       if (R.destroyed) { p.status = "destroyed"; p.downT = state.turn; p.downWhy = "wing or tail lost in its move"; if (p.bail) p.bail = Object.assign({}, p.bail, { n0: p.bail.n || 0 }); }
       const cs = parseCarry(p.mcarry), fps = P.samePath ? R.track.filter(q => q.fp) : [];
@@ -557,7 +568,7 @@
       if (R.ground === "start" && rc.ready) p.gnd = cleanGnd(Object.assign({}, p.gnd, { on: rc.ready }));   // dés déjà jetés
       else if (R.ground || on("land")) gndApply(p, R.touch && !on("land") ? Object.assign({}, R, { touch: null }) : R);
       else if (R.touch && p.alt <= groundAt(p) + 100) { p.alt = groundAt(p); p.gnd = cleanGnd({ left: rc.left, t: state.turn, off: rc.slide, inc: rc.diced.land }); }   // posé, dés jetés ailleurs
-      afterMove(p, bm); if (ck.text || on("oil") || on("land")) rolled.push(callsign(p)); n++;
+      afterMove(p, bm); if (ck.text || low || cl || on("oil") || on("land")) rolled.push(callsign(p)); n++;
     });
     REPORT = null; refresh(); centerOn(selected);
     $("cmMsg").innerHTML = '<p class="pos">' + n + " aircraft moved.</p>" + (rolled.length ? '<p class="note">Dice rolled for ' + esc(rolled.join(", ")) + ": results in their Log.</p>" : "") + (bad.length ? '<p class="neg">' + bad.map(esc).join("<br>") + "</p>" : "");

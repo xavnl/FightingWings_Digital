@@ -195,30 +195,31 @@
     return L;
   }
   function rollInitiative() {
-    const I = initOf(); I.rolls = {}; I.sides = {};
+    const I = initOf(); I.rolls = {}; I.sides = {}; I.sfr = {};
     // état au début du tour, figé : hors de contrôle, non repéré, formations
     //  (pilote évanoui, vol au hasard : avant tous les autres de sa classe, 5.7.1, comme les avions U)
     I.ooc = {}; I.gone = {}; I.unsighted = {}; I.fixed = {}; I.inForm = {};
     alive().forEach(p => { I.gone[p.id] = flyRandom(p); I.ooc[p.id] = isOoc(p) || I.gone[p.id]; I.unsighted[p.id] = isUnsighted(p) && !(lineBlindTo(p).length && dieRoll(10, "hidden on the 6:00 line of " + callsign(lineBlindTo(p)[0]) + ": even = seen (8.1.2)", p) % 2 === 0); });
     alive().forEach(p => { I.fixed[p.id] = inFixed(p); const l = leaderOf(p); I.inForm[p.id] = !!(l && formationCheck(p, l).ok); });
     alive().forEach(p => {
+      if (sfrOn(p)) { I.sfr[p.id] = true; I.rolls[p.id] = { d: 0, mod: 0, fin: 0, tb: [] }; return; }   // vol simplifié (16.5) : pas d'initiative individuelle
       const d = dieRoll(10, "initiative", p), mods = initMods(p), mod = mods.reduce((t, m) => t + m[0], 0);
       I.rolls[p.id] = { d, mod, fin: d + mod, tb: [] };
     });
     // égalités : D10 sans modificateur, autant qu'il faut (8.1)
     const key = id => [I.rolls[id].fin].concat(I.rolls[id].tb).join(",");
     for (let guard = 0; guard < 20; guard++) {
-      const groups = {}; Object.keys(I.rolls).forEach(id => { (groups[key(id)] = groups[key(id)] || []).push(id); });
+      const groups = {}; Object.keys(I.rolls).filter(id => !I.sfr[id]).forEach(id => { (groups[key(id)] = groups[key(id)] || []).push(id); });
       const ties = Object.values(groups).filter(g => g.length > 1); if (!ties.length) break;
       ties.forEach(g => g.forEach(id => I.rolls[id].tb.push(dieRoll(10, "initiative tie-break", planeById(id)))));
     }
     // classes X, H, M et avions U des deux camps : un D10 par camp, le plus bas déplace d'abord (8.1)
     const groupOf = p => I.fixed[p.id] ? "X" : clsOf(p);
-    ["X", "H", "M", "U"].forEach(c => {
-      const has = sd => alive().some(p => p.side === sd && (c === "U" ? I.ooc[p.id] : groupOf(p) === c));
+    ["X", "H", "M", "U", "S"].forEach(c => {                       // S : vol simplifié (16.5), tous les avions du camp
+      const has = sd => alive().some(p => p.side === sd && (c === "S" ? I.sfr[p.id] : c === "U" ? I.ooc[p.id] : groupOf(p) === c));
       const sides = Object.keys(SIDES).filter(has);
       if (sides.length < 2) return;
-      const r = {}; do { sides.forEach(sd => { r[sd] = dieRoll(10, "class " + c + " side roll (" + SIDES[sd].name + ")"); }); } while (r.blue === r.red);
+      const r = {}; do { sides.forEach(sd => { r[sd] = dieRoll(10, (c === "S" ? "simplified flight, side roll (" : "class " + c + " side roll (") + SIDES[sd].name + ")"); }); } while (r.blue === r.red);
       I.sides[c] = r;
     });
     refresh();
@@ -231,15 +232,15 @@
     const I = initOf(); if (!Object.keys(I.rolls).length) return null;
     const L = alive().filter(p => I.rolls[p.id]), cmp = cmpRoll(I), follows = {};
     const fixed = p => I.fixed ? !!I.fixed[p.id] : inFixed(p), uns = p => I.unsighted ? !!I.unsighted[p.id] : isUnsighted(p), isO = p => I.ooc ? !!I.ooc[p.id] : isOoc(p);
-    const radioUsed = {}, gone = p => !!(I.gone || {})[p.id];
+    const sf = p => !!(I.sfr || {})[p.id], radioUsed = {}, gone = p => !!(I.gone || {})[p.id];
     L.forEach(p => {
       if (gone(p)) return;                                             // vol au hasard : ne suit personne
       const t = I.tails[p.id] && L.find(q => q.id === I.tails[p.id]);
       if (t && t !== p) { follows[p.id] = { to: t.id, why: "tails " + callsign(t) + " (8.1.1)" }; return; }
-      const l = leaderOf(p); if (!l || !L.includes(l) || gone(l)) return;
+      const l = leaderOf(p); if (!l || !L.includes(l) || gone(l) || sf(p) !== sf(l)) return;
       if (fixed(p) && fixed(l)) { follows[p.id] = { to: l.id, why: "fixed formation, " + callsign(l) }; return; }
       const fc = formationCheck(p, l), inF = I.inForm ? !!I.inForm[p.id] : fc.ok;
-      if (!inF || fc.type !== "flexible" || I.follow[p.id] === false || cmp(l, p) <= 0) return;
+      if (!inF || fc.type !== "flexible" || I.follow[p.id] === false || (!sf(p) && cmp(l, p) <= 0)) return;
       if (fc.sub) {                                                   // radio : un seul leader subordonné par camp et par tour (8.5.2)
         if (l.noRadio || p.noRadio) return;
         if (radioUsed[p.side]) return; radioUsed[p.side] = p.id;
@@ -251,16 +252,17 @@
     const free = L.filter(p => !follows[p.id]);
     const sideOrder = c => { const S = I.sides[c]; return S ? Object.keys(S).sort((a, b) => S[a] - S[b]) : Object.keys(SIDES); };
     const withU = P => { const U = P.filter(isO), R = P.filter(p => !isO(p)); const sU = sideOrder("U"); return sU.flatMap(s => U.filter(p => p.side === s).sort(cmp)).concat(R.sort(cmp)); };
+    const withS = (P, f) => sideOrder("S").flatMap(s => P.filter(p => sf(p) && p.side === s)).concat(f(P.filter(p => !sf(p))));   // vol simplifié : avant les autres de la classe (16.5)
     const groups = [];
     const X = free.filter(fixed);
-    groups.push(["X", sideOrder("X").flatMap(s => withU(X.filter(p => p.side === s)))]);
+    groups.push(["X", withS(X, Q => sideOrder("X").flatMap(s => withU(Q.filter(p => p.side === s))))]);
     const rest = free.filter(p => !fixed(p)), seen = rest.filter(p => !uns(p)), hidden = rest.filter(uns);
-    ["H", "M"].forEach(c => groups.push([c, sideOrder(c).flatMap(s => withU(seen.filter(p => p.side === s && clsOf(p) === c)))]));
-    const FL = seen.filter(p => ["F", "L"].includes(clsOf(p)) || !["H", "M"].includes(clsOf(p)));
+    ["H", "M"].forEach(c => groups.push([c, withS(seen.filter(p => clsOf(p) === c), Q => sideOrder(c).flatMap(s => withU(Q.filter(p => p.side === s))))]));
+    const FL0 = seen.filter(p => !["H", "M"].includes(clsOf(p))), FL = FL0.filter(p => !sf(p)); groups.push(["F / L", withS(FL0.filter(sf), () => [])]);
     groups.push(["F / L overloaded", withU(FL.filter(p => p.load === "overloaded"))]);
     groups.push(["L loaded", withU(FL.filter(p => p.load === "loaded" && clsOf(p) === "L"))]);
     groups.push(["F / L", withU(FL.filter(p => p.load !== "overloaded" && !(p.load === "loaded" && clsOf(p) === "L")))]);
-    groups.push(["unsighted", withU(hidden)]);
+    groups.push(["unsighted", withS(hidden, withU)]);
     const out = [], grp = {};
     // ordre de rang (8.5.2) : le leader, ses wingmen (et les avions qui le suivent en tailing), puis les leaders subordonnés et leurs wingmen
     const rankKey = q => wingmenOf(q).length && leaderOf(q) && follows[q.id] && follows[q.id].to === (leaderOf(q) || {}).id ? 1 : 0;
@@ -292,7 +294,7 @@
       const opts = '<option value="">—</option>' + A.filter(q => q !== p).map(q => {
         const c = tailCheck(p, q); return '<option value="' + q.id + '"' + (tl === q ? " selected" : "") + ">" + esc(callsign(q)) + (c.ok ? " ✓" : "") + "</option>"; }).join("");
       const ld = leaderOf(p), fc = ld ? formationCheck(p, ld) : null, wm = wingmenOf(p).length;
-      const tags = (isOoc(p) ? ' <small class="neg">U: out of control</small>' : "") + (isUnsighted(p) ? ' <small class="neg">unsighted</small>' : "") + (p.load ? " <small>" + p.load + "</small>" : "");
+      const tags = (isOoc(p) ? ' <small class="neg">U: out of control</small>' : "") + (isUnsighted(p) ? ' <small class="neg">unsighted</small>' : "") + (p.load ? " <small>" + p.load + "</small>" : "") + (p.gnd ? "" : '<br><label title="16.5: no accel or decel count, EZ and TT turns only; no initiative roll, moves first in its class"><input type="checkbox" data-sfr="' + p.id + '"' + (p.sfr ? " checked" : "") + (p.moved === state.turn ? " disabled" : "") + "> <small>simplified flight</small></label>" + (p.sfr && sfrWhy(p) ? ' <small class="neg">not possible: ' + esc(sfrWhy(p)) + "</small>" : ""));
       const fTxt = ld ? esc(callsign(ld)) + " · " + fc.type + " " + fc.name + (fc.ok ? ' <span class="ok">in formation</span>' + (fc.type === "flexible" ? ' <label><input type="checkbox" data-follow="' + p.id + '"' + (I.follow[p.id] !== false ? " checked" : "") + "> follow</label>" : "")
         : '<br><small class="neg">' + fc.why.map(esc).join("; ") + "</small>" + (fc.type === "fixed" && p.bomb && !isSevere(p) ? '<br><small class="neg">scenario: bombers keep their fixed formation unless damaged or after jettisoning their bombs</small>' : "")) : wm ? "leads " + wm + " · " + formTypeOf(p) : "—";
       return '<tr><td>' + dotHtml(p) + esc(callsign(p)) + tags + "</td><td>" + esc(cardCls(p)) + (inFixed(p, I) ? " → X" : "") + "</td><td>" + esc(p.pq) + (p.ace ? " ace" : "") + (p.hero ? " hero" : "") +
@@ -316,15 +318,16 @@
     $("inOrder").innerHTML = O.list.map((p, i) => {
       const r = I.rolls[p.id], mods = initMods(p);
       return "<tr" + (p === selected ? ' class="row sel"' : ' class="row"') + ' data-id="' + p.id + '"><td>' + (i + 1) + "</td><td>" + dotHtml(p) + esc(callsign(p)) + "</td><td>" + esc(O.grp[p.id]) + (O.isO(p) ? " · U" : "") +
-        "</td><td>" + r.d + (mods.length ? " " + mods.map(m => (m[0] > 0 ? "+" : "") + m[0] + " " + m[1]).join(", ") : "") + " = <b>" + r.fin + "</b>" + (r.tb.length ? " <small>tie-break " + r.tb.join(", ") + "</small>" : "") +
+        "</td><td>" + ((I.sfr || {})[p.id] ? "simplified flight: no roll (16.5)" : r.d + (mods.length ? " " + mods.map(m => (m[0] > 0 ? "+" : "") + m[0] + " " + m[1]).join(", ") : "") + " = <b>" + r.fin + "</b>" + (r.tb.length ? " <small>tie-break " + r.tb.join(", ") + "</small>" : "")) +
         "</td><td>" + (O.follows[p.id] ? esc(O.follows[p.id].why) : O.isO(p) ? ((I.gone || {})[p.id] ? "random flight: first in its class (5.7.1)" : "out of control: first in its class (8.1)") : O.uns(p) ? "unsighted: moves last (8.1.2)" : "") + "</td><td>" + (p.moved === state.turn ? "✓ moved" : "") + "</td></tr>";
     }).join("");
-    $("inSides").textContent = Object.keys(I.sides).map(c => "Class " + c + ": " + Object.keys(I.sides[c]).map(s => SIDES[s].name + " " + I.sides[c][s]).join(", ") + " (lower moves first)").join(" · ");
+    $("inSides").textContent = Object.keys(I.sides).map(c => (c === "S" ? "Simplified flight: " : "Class " + c + ": ") + Object.keys(I.sides[c]).map(s => SIDES[s].name + " " + I.sides[c][s]).join(", ") + " (lower moves first)").join(" · ");
   }
   $("inRoll").addEventListener("click", rollInitiative);
   $("inDecl").addEventListener("change", e => {
     const I = initOf();
     if (e.target.dataset.tail && tailPhase() !== "locked") { const DT = declTails(); if (e.target.value) DT[e.target.dataset.tail] = e.target.value; else delete DT[e.target.dataset.tail]; }
+    if (e.target.dataset.sfr) { const q = planeById(e.target.dataset.sfr); if (q && q.moved !== state.turn) { q.sfr = e.target.checked; q.mv = null; } }
     if (e.target.dataset.follow) I.follow[e.target.dataset.follow] = e.target.checked;
     refresh();
   });

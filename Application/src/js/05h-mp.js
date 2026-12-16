@@ -43,7 +43,7 @@
   function ordersData() {
     const M = mpOf(), me = meName(), I = initOf(), planes = {};
     state.planes.filter(p => p.owner === me && !p.status).forEach(p => {
-      planes[p.id] = M.step === "DEC" ? { tail: I.tails[p.id] || "", follow: I.follow[p.id] !== false } :
+      planes[p.id] = M.step === "DEC" ? { tail: I.tails[p.id] || "", follow: I.follow[p.id] !== false, sfr: !!p.sfr } :
         { decl: p.decl && p.decl.turn === state.turn ? p.decl : null, defDecl: p.defDecl && p.defDecl.turn === state.turn ? p.defDecl : null, jett: p.jettDecl === state.turn, jettWhat: p.jettWhat || "" };
     });
     return { app: "Fighting Wings Digital orders", gid: M.gid, turn: state.turn, step: M.step, player: me, planes };
@@ -63,7 +63,7 @@
       const p = state.planes.find(x => x.id === id), d = o.planes[id];
       if (!p || p.owner !== o.player) return;                   // un joueur ne donne d'ordres qu'à ses avions
       n++;
-      if (o.step === "DEC") { if (d.tail) I.tails[id] = d.tail; else delete I.tails[id]; I.follow[id] = d.follow !== false; }
+      if (o.step === "DEC") { if (d.tail) I.tails[id] = d.tail; else delete I.tails[id]; I.follow[id] = d.follow !== false; if (d.sfr !== undefined && !!d.sfr !== !!p.sfr) { p.sfr = !!d.sfr; p.mv = null; } }
       else {                                                      // tir déjà résolu : pas touché
         if (!(state.shots || []).some(s => s.turn === state.turn && s.sh === id && isFixedShot(s))) p.decl = d.decl || null;
         if (!(state.shots || []).some(s => s.turn === state.turn && s.sh === id && s.def && !s.frat && !s.sting)) p.defDecl = d.defDecl || null;
@@ -211,7 +211,7 @@
     ["inRoll", "addPlane", "delPlane", "mvNextTurn", "gmPrev", "gmNext", "gmNew", "cbFire", "cbDFire", "cbRkFire", "cbJett", "sStatus"].forEach(id => { $(id).hidden = lock; });
     document.querySelectorAll("#cbFrat button, #cbLine button, #cbBail button, #cbNl button, #cbNl select, #cbLd button").forEach(el => { el.hidden = lock; });      // dés jetés par l'arbitre (10.5)
     $("inDecl").querySelectorAll("select, input").forEach(el => {
-      const id = el.dataset.tail || el.dataset.follow, q = id && state.planes.find(x => x.id === id);
+      const id = el.dataset.tail || el.dataset.follow || el.dataset.sfr, q = id && state.planes.find(x => x.id === id);
       if (lock && q && (q.owner !== meName() || M.step !== "DEC")) el.disabled = true;
     });
     // mouvement : à l'étape MPH, seulement l'avion dont c'est le tour (le joueur qui le pilote, ou l'arbitre)

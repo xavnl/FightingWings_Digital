@@ -1701,7 +1701,7 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
 - **Planeurs (17.6)** : `isGlider`, d'après le texte de la fiche ; aucune fiche du dossier, vérifié sur une fiche de test. Remorquage pas fait.
 - **Onglet Scenario** : tirage des pilotes (13.2, `genCrew`), dispersion (14.7, `scatter` : donne le nombre, les décalages se font à la main). **Game › Wounded crew** (11.3, `p.live`).
 - Vérifié (port 8825) : 3 000 mouvements et 1 433 tirs identiques à la version d'avant ; 567 atterrissages au hasard, décollage, roulage, 74 tirs frontaux suivis, 4 000 pilotes tirés, Undo, sauvegarde relue.
-- Pas fait : porte-avions, mouvements secrets (16.2), vol simplifié (16.5), attaque au sol, campagne, soleil et traînées (poser collé : lot 40).
+- Pas fait : porte-avions, mouvements secrets (16.2), attaque au sol, campagne, soleil et traînées (poser collé : lot 40, vol simplifié : lot 41).
 
 ## Mouvements collés : atterrissage, jets d'un tour entier, écritures abrégées (lot 40 ; 05t, 05d, 05e, body, manuels, 16/12/2026)
 
@@ -1709,7 +1709,7 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
 - **Lu en plus** : poser (« Touch-down at 2244, grass », « lands at … », sur sa ligne, en fin de ligne de manœuvre ou après la position finale ; `cmLandFrom`, `cmLand` retrouve le FP sur le trajet) ;
   MC étalé (`mcc`) ; train et volets (`cmConfig` ; le Log de la page écrit maintenant « Configuration: gear down ») ; roulage, décollage, mise en route (`cmGa`).
 - **Jets d'un tour entier** : `moveChecks` (05e, commun à Apply et au texte collé) ; case « roll here » par avion (`P.due` : overstress, black-out, panne d'huile, poser), cochée d'office ; un jet déjà
-  écrit dans le texte n'est pas refait (`rc.diced`), ses dégâts restent à saisir. PIÈGE : l'annonce « check … at « Apply » » du Log n'est pas un jet. Nuages et vol de nuit à basse altitude : pas jetés.
+  écrit dans le texte n'est pas refait (`rc.diced`), ses dégâts restent à saisir. PIÈGE : l'annonce « check … at « Apply » » du Log n'est pas un jet. Nuages et vol de nuit à basse altitude : lot 41.
 - **Écritures abrégées** (`cmTerse`) : « BT R1/2 », « HTs », « stBT », « RL to IR » ou « TT L30 to N » sans compte (toute la ligne), « SkR », « RV to E LB », « 1V TIFF R30 to W » (le FP, puis le facing gratuit).
   Roulis écrit seulement où il finit (`cmBackRoll`) : ses premiers FPs sont repris aux virages ou au vol droit d'avant, seulement si tout retombe juste ; une note le dit.
 - « Mil. (0) » : militaire au maximum (et non croisière) si c'est la puissance maxi du tour.
@@ -1717,7 +1717,20 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
   rythme après un virage fini gardait l'ancien rythme.
 - Vérifié (port 8825) : 86 mouvements réels des journaux de l'utilisateur (31 mieux lus, aucun moins bien ; 2 lignes Tiger Wings restent incomprises) ; 2 324 mouvements au hasard écrits par le Log et relus
   (2 écarts, roulis défaits) ; 1 433 tirs identiques, 3 000 mouvements identiques sauf le cas corrigé ; poser, Undo, décollage, jets lancés, décochés ou déjà écrits.
-- Pas fait : un roulis défait (« undo RR 1 FP ») écrit seul sur sa ligne est lu comme du vol droit.
+
+## Vol simplifié, et fin des manques des mouvements collés (lot 41 ; 05rf-vol-simplifie.js nouveau, 03, 05d, 05e, 05g, 05h, 05ra, 05rb, 05rc, 05t, manuels, 16/12/2026)
+
+- Demande de l'utilisateur : « On continue avec les points de règles restants ».
+- **Vol simplifié (16.5)** : `p.sfr` (cases dans Initiative et Maneuver, gardé d'un tour à l'autre, transmis dans les ordres PBEM de l'étape DEC) ; plan `mv.sfSlow`, `mv.sfAtt`, `mv.sfBank`.
+  `simulate()` passe la main à `sfrSim` quand `sfrOn(p)` ; `sfrWhy` = raisons de voler normalement ce tour (inversé, vrille, au sol, sous la mini…). Le report d'accel `p.acc` est gardé tel quel.
+- Initiative : pas de jet individuel (`I.sfr`, figé au jet) ; dans chaque classe ils bougent en premier, les deux camps se départagent au D10 (`I.sides.S`).
+- **Formation d'un coup** : « Apply to the whole formation » (`sfrRoll`) joue le même mouvement pour tous les avions menés (mêmes vitesse, demi-FP, attitude, bank, cap, report) ; les autres sont listés avec la raison.
+  En multijoueur : arbitre seulement. `applyMove` / `undoMove` sont découpés en `applyPlane(p)` / `undoPlane(p)`, qui ne touchent ni à la sélection ni à l'affichage.
+- **Mouvements collés** : « undo RR 1 FP » seul sur sa ligne ; jets de désorientation et de vol de nuit à basse altitude dans « roll here » (`P.due` : dis, low) ; un résultat déjà écrit (désorienté, écrasé) est appliqué, pas refait.
+- Corrigé : un slip ou skid exécuté au bord de la carte arrêtait la page ; message normal.
+- Lectures choisies : au-dessous du maxi, la vitesse s'arrête 0.5 avant le maxi atteignable, sauf en piqué (attitude de départ ou de fin) ; le ± 0.5 par 500 ft compte l'altitude totale changée dans le tour.
+- Vérifié (port 8825) : 3 000 mouvements normaux et 300 ordres d'initiative identiques à la version d'avant ; 1 792 mouvements simplifiés au hasard écrits par le Log et relus sans écart ; formation de 9 Nells et annulation.
+- Pas fait : mouvements secrets (16.2), remorquage de planeurs, variantes d'armement « (N3) », et ce qui sort du combat tournant (attaque au sol, porte-avions, campagne).
 
 ## Partage d'une partie (tools/share.py, 5/12/2026, comme Warbirds Digital)
 

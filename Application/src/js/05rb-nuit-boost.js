@@ -103,8 +103,8 @@
       rt > lim.r && rt < 3 && RATES[rt] + " rate with " + lim.t + " night training", at > lim.a && Math.abs(R.endPitch) !== 3 && "attitude too steep for " + lim.t + " night training"].filter(Boolean);
   }
   //  vol à 200 ft ou moins la nuit : % ≥ 98 = l'avion percute le sol (R.crash)
-  function nightLow(p, R) {
-    if (!nightOn() || R.crash || R.destroyed || R.ground || R.touch || R.endAlt - groundAt(R.endPos) > 200) return "";
+  function nightLow(p, R, dry) {
+    if (!nightOn() || R.crash || R.destroyed || R.ground || R.touch || R.endAlt - groundAt(R.endPos) > 200) return ""; if (dry) return "due";
     const M = [], add = (v, t) => { if (v) M.push({ v, t }); }, T = R.track || []; let n = R.trans ? R.trans.e.steps : 0;
     T.forEach((q, i) => { const o = i ? T[i - 1].head : p.head; n += Math.min((q.head - o + 12) % 12, (o - q.head + 12) % 12); });
     add(2 * Math.max(0, n - 1), n + " facing / pitch changes"); add(2 * Math.max(0, Math.floor(p.speed - 4 + 1e-9)), "speed above 4.0");

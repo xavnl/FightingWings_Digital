@@ -167,22 +167,24 @@
     const ex = loadExtra(p), on = brkOn(p), w = brkWhy(p), U = brkUnit(p), K = ramKinds(p), k = ramming(p);
     if (foes(p).length && (on || state.turn > 5 || p.brk)) ex.push('<label title="8.4: declared at the start of the move, from turn 6. Five moves ending further from the nearest enemy, with no attack on it and no pursuit. No attacks meanwhile (defensive fire and jettison allowed)">Breaking off <select data-x="brk">' +
       selOpt("", "no", on ? "1" : "") + selOpt("1", on ? "yes, " + p.brk.n + " of 5 moves done" : "start" + (U.length > 1 ? ", " + U.length + " aircraft together" : "") + (w ? " — " + w : ""), on ? "1" : "", !on && !!w) + "</select></label>");
+    ex.push(...sfrExtra(p));
     if (K.length && !on) ex.push('<label title="Chapter 23: declared at the start of the move; a Taran needs a target that has already moved. Check the date and the pilots allowed by the scenario">Ramming <select data-x="ram">' + selOpt("", "no", k) + K.map(x => selOpt(x, RAM[x], k)).join("") + "</select></label>");
     return ex;
   }
   function moreChange(k, v) {
-    if (k === "brk") setBreak(selected, !!v); else if (k === "ram") selected.ram = v ? { turn: state.turn, k: v } : null; else return false;
+    if (k === "brk") setBreak(selected, !!v); else if (k === "ram") selected.ram = v ? { turn: state.turn, k: v } : null; else if (k === "sfr") setSfr(selected, v); else return false;
     return true;
   }
   function moreOoc(p, btn) {
     if (p.status || !adcOf(p)) return []; if (p.gnd) return gndOoc(p);
-    const out = [], w = p.moved !== state.turn && kamiWhy(p), s = surprised(p);
+    const out = sfrOoc(p, btn), w = p.moved !== state.turn && kamiWhy(p), s = surprised(p);
     if (s && p.moved !== state.turn) out.push('<p class="warnline">Surprised: ' + (s === "night" ? "straight and level, no gun fire, until attacked or until it sees an attacker (32.3)" : "straight ahead at cruise power or less, no change of attitude or bank, minimum VFPs, this turn" + (p.noRadio && state.turn === p.surp.t ? " and the next one if not attacked (no radio)" : "") + " (14.6)") + ".</p>");
     if (w) out.push('<p class="warnline">Optional: self-sacrifice, ' + esc(w) + " — % ≤ 40, only one roll in the game (23.1).</p>" + btn("kami", "Self-sacrifice (%)"));
     if (foes(p).length && (p.moved !== state.turn || alive().every(q => q.moved === state.turn)) && !autoBreak(p)) out.push('<p class="note">The conditions of an automatic break-off are met (8.4).</p>' + btn("leave", "Leave the battle"));
     return out;
   }
   function moreRoll(k, p) {
+    if (sfrRoll(k, p)) return true;
     if (k === "kami" && kamiWhy(p)) kamiRoll(p); else if (k === "leave" && !autoBreak(p)) bailNote(p, [leaveBattle(p, "automatic break-off")], "leave"); else return false;
     return true;
   }

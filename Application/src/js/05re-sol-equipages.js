@@ -71,7 +71,7 @@
   const landSurf = (p, mv) => SURF[mv.landS] ? mv.landS : isFloat(p) ? "calm" : "run";
   //  FPs où le poser est possible : 100 ft au-dessus du sol, palier, ailes à plat, et tout droit ensuite
   function landPts(p, R) {
-    if (p.gnd || p.pitch || R.endPitch || R.trans || R.stall || R.spin || R.comp || R.random || R.tsLeft || R.crash || R.destroyed || !R.track) return [];
+    if (p.gnd || R.sfr || p.pitch || R.endPitch || R.trans || R.stall || R.spin || R.comp || R.random || R.tsLeft || R.crash || R.destroyed || !R.track) return [];
     const F = R.track.map((q, i) => ({ q, i })).filter(x => x.q.fp), ok = x => x.q.alt === groundAt(x.q) + 100 && !x.q.b && R.track.slice(x.i).every(y => y.alt === x.q.alt && !y.b && y.head === x.q.head);
     return F.map((x, k) => ({ n: k + 1, q: x.q, i: x.i, ok: ok(x) })).filter(x => x.ok);
   }

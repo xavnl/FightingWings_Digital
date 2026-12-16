@@ -173,11 +173,12 @@
     return M;
   }
   //  à la fin du mouvement (avant de changer l'avion) : { text, on } ; on = désorienté (report « DISO »)
-  function cloudCheck(p, R, cs0) {
+  function cloudCheck(p, R, cs0, dry) {                           // dry : seulement dire s'il y a un contrôle à faire
     const nt = nightOn(); if ((!(state.scen.clouds || []).length && !nt) || R.crash || R.destroyed || pilotGone(p)) return null;
     const inEnd = inCloud(R.endAlt), touch = R.track.some((q, i) => (q.fp || i === R.track.length - 1) && inCloud(q.alt)), blind = touch || state.scen.night === "none";
     const M = orientMods(p, blind), m = modsSum(M), rule = nt ? "32.3" : "16.2", roll = t => dieRoll(100, t + " (" + rule + ")", p);
     if (cs0.dis && (nt || inCloud(p.alt))) {
+      if (dry) return true;
       if (!inEnd && !nt) return { on: true, text: "Disoriented pilot out of the clouds: normal flight from the next turn (16.2)" };
       const d = roll("reorientation"), r = d + m, lim = inEnd ? 20 : 40; return { on: r > lim, text: "Reorientation: % " + d + modTxt(m) + modsTxt2(M) + " = " + r + (r > lim ? " > " + lim + ": still disoriented" : " ≤ " + lim + ": reoriented") + " (" + rule + ")" };
     }
@@ -185,7 +186,7 @@
     const noIns = count(p, "Flight instruments out") && !inForm(p) && (inEnd || state.scen.night === "none") ? ["flight instruments lost"] : [];
     const nw = nt ? nightRisks(p, R).concat(state.scen.night === "none" ? noIns : []) : [], need = nw.length ? 51 : 80;
     const why = nw.length ? nw : !touch ? [] : [R.anyInv && "inverted", Math.max(Math.abs(p.pitch), Math.abs(R.endPitch)) >= 2 && "steep or vertical attitude", R.slipKind, R.rateMax >= 2 && RATES[R.rateMax] + " rate"].concat(noIns).filter(Boolean);
-    if (!why.length) return null;
+    if (!why.length) return null; if (dry) return true;
     const d = roll("disorientation"), r = d + m;
     return { on: r >= need, text: (nw.length ? "Night flight (" : "In clouds (") + why.join(", ") + "): % " + d + modTxt(m) + modsTxt2(M) + " = " + r + (r >= need ? " ≥ " + need + ": disoriented, no attacks, no tailing, random flight " + (nt ? "until reoriented" : "while in clouds") : ": no disorientation") + " (" + rule + ")" };
   }

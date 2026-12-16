@@ -584,6 +584,7 @@
   function simulate(p) {
     if (p.gnd && adcOf(p)) return groundSim(p);                  // au sol (16.3, 05re)
     if (adcOf(p) && flyRandom(p) && !planOf(p).rndPlan) return randomSim(p);
+    if (sfrOn(p)) return sfrSim(p);                              // vol simplifié (16.5, 05rf)
     const a = adcOf(p), R = { errs: [], warns: [], lines: [], acc: [], dec: [], notes: [], track: [], gUse: [] };
     let mv = planOf(p);
     const err = t => R.errs.push(t), warn = t => R.warns.push(t);
@@ -1231,8 +1232,8 @@
         if (!slip || !slip.ready) lerr("no slip or skid ready to execute (set-up FPs not met, 5.4)");
         else if (h !== 1 || v !== 0) lerr("the slip or skid is executed with one HFP (5.4): 1H on this line");
         else {
-          const back = R.track[R.track.length - 2], from = { c: back.c, r: back.r, hex2: back.hex2 };
-          const nx = slipStep(from, scr(head), sideOf(slip.side));
+          const back = R.track[R.track.length - 2], from = back && { c: back.c, r: back.r, hex2: back.hex2 };
+          const nx = back && slipStep(from, scr(head), sideOf(slip.side));
           if (!nx) lerr("off the map");
           else { pos = nx; R.track[R.track.length - 1] = { c: pos.c, r: pos.r, hex2: pos.hex2, alt, head, fp: true, trn: "", b: bank }; }
           txt = "X" + SLIP_PBEM[slip.kind] + slip.side;
@@ -1460,6 +1461,7 @@
   const PBEM_KEY = k => /^n?(ez|tt|ht|bt|et)$/.test(k) ? "t" : ({ pt: "tr", pu: "tr", iovs: "os", ss: "mv", sk: "mv", st: "mv", sn: "mv", wm: "m", wa: "m", ts: "m", inv: "m", db: "m", dm: "m", tc: "TrCr" })[k] || k;
   const PBEM_ACC = ["p", "d", "c", "da"], PBEM_DEC = ["cl", "c", "os", "tr", "ca", "t", "mv", "m"];
   function formula(R) {
+    if (R.sfr && R.sfrTxt) return R.sfrTxt;
     const group = (L, order) => {
       const G = []; L.forEach(x => { const k = PBEM_KEY(x.k), g = G.find(y => y.k === k); if (g) g.v += x.v; else G.push({ k, v: x.v }); });
       return G.sort((a, b) => (order.indexOf(a.k) + 99) % 99 - (order.indexOf(b.k) + 99) % 99);
