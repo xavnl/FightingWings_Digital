@@ -120,7 +120,12 @@ PAINT_ID = {
             # un gris-vert uni, pas un camouflage à deux tons. Dessous gris clair uni (demande explicite du 12/12/2026 :
             # oublier le ton ambre réel du Zero, trop fin pour cette échelle). Bandes rouges de fuselage arrière : voir
             # STRIPE_ID plus bas (même demande que pour le chevron de l'A6M3).
-            "a6m2-zero": ((150, 145, 125), (150, 145, 125), (205, 205, 205))}
+            "a6m2-zero": ((150, 145, 125), (150, 145, 125), (205, 205, 205)),
+            # Scrap over Malta (20/12/2026) : Hurricane Mk.IA (Trop.) = camouflage désertique du Mk.IIB (Trop.) ; Gladiator =
+            # Dark Green / Dark Earth de la RAF (la fiche dit « Finland (U.K.) ») ; MC.200 = sable tacheté de vert sombre.
+            "hurricane-mk-ia-trop": ((123, 95, 66), (174, 143, 99), (150, 184, 196), (174, 143, 99)),
+            "gladiator-mk-ii": ((85, 92, 62), (125, 92, 58), (160, 170, 181)),
+            "mc-200-saetta": ((214, 188, 122), (120, 108, 62), (178, 184, 188), (214, 188, 122))}
 # dessus (face « dessus » seulement) : pion Vassal à utiliser, quand counter_for() choisirait mal tout seul.
 # A6M3, D3A2 : build/data/counters.js n'a que des variantes datées « A6M3 1943 », « D3A2 1942 »…, jamais une entrée
 # « A6M3 » / « D3A2 » toute seule comme pour A6M2 ou F4U-1D (counter_for() ne trouve rien) — mêmes pions déjà utilisés
@@ -128,7 +133,12 @@ PAINT_ID = {
 # trouve bien un pion (« Hurricane Mk. II » est un préfixe de son nom normalisé), mais le premier de la liste
 # (hurriit) est le camouflage EUROPÉEN, faux pour cette variante désertique — hurriiegyptt (même groupe de pions,
 # théâtre Égypte/désert) choisi à la place.
-COUNTER_ID = {"a6m3": "a6m3bvillet", "d3a2-val": "d3a2coral1942top", "hurricane-mk-iib-trop": "hurriiegyptt"}
+COUNTER_ID = {"a6m3": "a6m3bvillet", "d3a2-val": "d3a2coral1942top", "hurricane-mk-iib-trop": "hurriiegyptt",
+              "hurricane-mk-ia-trop": "hurricanemki2t", "gladiator-mk-ii": "gladiatormkiit", "mc-200-saetta": "mc200africat"}
+# fiches en image (PNG) ou scannées, dont la zone des 3 vues n'est pas celle de ZONE (20/12/2026) : zone en fractions de la
+# page (gauche, haut, droite, bas), choisie pour ne contenir ni texte ni cadre ; image ramenée à 8,5 pouces de large à DPI
+ZONE_ID = {"mc-200-saetta": (0.428, 0.035, 0.97, 0.302), "hurricane-mk-ia-trop": (0.430, 0.046, 0.965, 0.312),
+           "gladiator-mk-ii": (0.432, 0.048, 0.968, 0.322)}
 
 # Bande de couleur unie reprise d'une marque du pion Vassal réel (chevron, bande…) et reportée sur les côtés et le
 # dessous (12/12/2026, demande de l'utilisateur sur l'A6M3 : « la ligne rouge à l'arrière du fuselage », un chevron
@@ -216,11 +226,38 @@ def counter_for(name, counters):
     return best["imgs"][0] if best else None
 
 
+def no_text(img):
+    """Pion sans son nom imprimé (20/12/2026 : le texte rapetissait l'avion) : seule la plus grande tache opaque est gardée."""
+    w, h = img.size
+    a = img.getchannel("A").tobytes()
+    seen, best = bytearray(w * h), []
+    for s in range(w * h):
+        if seen[s] or a[s] < 40:
+            continue
+        seen[s] = 1
+        q, pts = deque([s]), []
+        while q:
+            k = q.popleft(); pts.append(k)
+            x, y = k % w, k // w
+            for xx, yy in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)):
+                if 0 <= xx < w and 0 <= yy < h and not seen[yy * w + xx] and a[yy * w + xx] >= 40:
+                    seen[yy * w + xx] = 1; q.append(yy * w + xx)
+        if len(pts) > len(best):
+            best = pts
+    keep = bytearray(w * h)
+    for k in best:
+        keep[k] = a[k]
+    out = img.copy()
+    out.putalpha(Image.frombytes("L", (w, h), bytes(keep)))
+    return out
+
+
 def face_img(img, fw, fh):
     """Face « dessus » en vraie couleur : image du pion (RGBA), recadrée sur son contenu opaque, mise à l'échelle
     (sans déformer) et centrée sur un fond BG de la taille cible — même convention que face() (marge PAD comprise)."""
     W, H = round(fw * (1 + 2 * PAD)), round(fh * (1 + 2 * PAD))
-    bbox = img.getbbox()
+    img = no_text(img)
+    bbox = img.getchannel("A").getbbox()
     if bbox:
         img = img.crop(bbox)
     scale = min(W / img.width, H / img.height) * 0.92
@@ -237,6 +274,21 @@ try:
     from PIL import Image
 except ImportError:
     Image = None
+
+
+def render_zone(src, zone):
+    """Comme render(), pour une fiche de ZONE_ID (image, ou page 1 d'un PDF scanné)."""
+    with tempfile.TemporaryDirectory() as tmp:
+        if src.lower().endswith(".pdf"):
+            base = os.path.join(tmp, "p")
+            subprocess.run(["pdftoppm", "-f", "1", "-l", "1", "-r", str(DPI), "-singlefile", src, base], check=True)
+            src = base + ".ppm"
+        with Image.open(src) as f:
+            im = f.convert("RGB")
+    k = 8.5 * DPI / im.width
+    im = im.crop(tuple(round(v * (im.width, im.height)[i % 2]) for i, v in enumerate(zone)))
+    im = im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
+    return im.width, im.height, im.tobytes()
 
 
 def render(pdf):
@@ -444,7 +496,9 @@ CAMO_UNDERSIDE = set()
 # moteur / hélice au centre (lui aussi une grande tache claire, mais qui n'est pas un trou — distingué des deux
 # petits trous du cockpit par sa position plus basse, y ≥ 40) ; trouvé en décodant la vue de face brute et en
 # comparant visuellement avec une mise en couleurs aléatoire par tache.
-GAP_ID = {"i-15bis": {"min_size": 60, "avoid": (140, 220, 40, 123)}}
+GAP_ID = {"i-15bis": {"min_size": 60, "avoid": (140, 220, 40, 123)},
+          # min_h : hauteur mini d'un trou (les ailes du Gladiator, claires et minces, ne sont pas des trous)
+          "gladiator-mk-ii": {"min_size": 60, "min_h": 11, "avoid": (140, 200, 35, 123)}}
 SKY = (152, 198, 232)
 
 
@@ -452,7 +506,7 @@ def gap_mask(view, gap):
     min_size, avoid = gap["min_size"], gap.get("avoid")
     mask = set()
     for b in light_blobs(view):
-        if len(b) < min_size:
+        if len(b) < min_size or max(p[1] for p in b) - min(p[1] for p in b) + 1 < gap.get("min_h", 0):
             continue
         if avoid:
             ax0, ax1, ay0, ay1 = avoid
@@ -520,7 +574,7 @@ def face(view, fw, fh):
 
 
 def box(pdf, country, bid="", name=""):
-    w, h, px = render(pdf)
+    w, h, px = render_zone(pdf, ZONE_ID[bid]) if bid in ZONE_ID else render(pdf)
     bg = background(w, h, px)
     cl = sorted(clusters(w, h, bg), key=len, reverse=True)
     cl = [c for c in cl if len(c) >= 0.03 * len(cl[0])]

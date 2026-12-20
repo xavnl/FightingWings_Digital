@@ -30,6 +30,13 @@
       "autoPort": false
     },
     {
+      "name": "partage-malta",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "8829", "--directory", "Application/build/partage/Scrap over Malta"],
+      "port": 8829,
+      "autoPort": false
+    },
+    {
       "name": "test",
       "runtimeExecutable": "python",
       "runtimeArgs": ["-m", "http.server", "8825", "--directory", "Application/build/dist"],

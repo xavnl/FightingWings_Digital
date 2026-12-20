@@ -1780,6 +1780,12 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
   ajouté tout seul quand la fin écrite est celle du mouvement rejoué. Vitesse différente au tour suivant : le petit nombre reste permis si la ligne du Turn Chart est un « split »
   (lecture choisie, la règle n'en dit rien).
 
+## Avions en feu sur la carte 3D (04b-feu.js, 20/12/2026)
+
+- Demande de l'utilisateur. Flammes et fumée tant que p.crits contient « Minor fire », « Major fire » ou « Fuel fire » (au moteur touché sur un multimoteur), mot « FIRE » dans
+  l'étiquette. Rien à sauvegarder : `firesOf` déduit tout ; `updateFire` (updatePlane) refait les images si les feux changent, `fireTick` (loop) les anime (fixe si mouvements réduits).
+- Feu seulement ÉCRIT entre crochets (« Minor engine fire », p.mcarry) : dessiné, mais ses effets ne sont pas appliqués.
+
 ## Partage d'une partie (tools/share.py, 5/12/2026, comme Warbirds Digital)
 
 - `python tools/share.py "scenarios/Vicious Bees/Vicious Bees.json"` (depuis Application\, lance build.py) → `build/partage/<nom du JSON>/` :
@@ -1805,6 +1811,15 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
 - Fiche Bf 109E-3 (late) = page 4 de `ADC\GE\FW_ADC_set_3_Early_Bf_109E.pdf` (extract_adc.py ne lit que la page 1) : lue par script
   ponctuel, gardée dans l'adcLib du JSON ; Minibox `build/boxes/bf-109e-3-emil-late.json` faite de même, dessus = pion bf109etop
   sans son texte imprimé (relancer extract_boxes.py ne saurait pas la refaire).
+
+## Scénario Scrap over Malta (20/12/2026)
+
+- `scenarios/Scrap over Malta/Scrap over Malta.json` : partie en cours au DÉBUT du tour 6, d'après `Bureau\Scrap over Malta.txt` (positions et
+  joueurs seulement) ; 2 Gladiator II et 3 Hurricane I (bleu) / 9 Mc.200 (rouge) ; ailiers #2 de #1 et #6 de #4 (« IF »). Le fichier ne donne ni
+  qualité des pilotes (tous Regular), ni munitions, ni dégâts. Mc.200 #3 « 4/? TS » (turn stall, FPs restants inconnus) et #7 « MF » restent
+  en texte. Hurricane : fiche Mk.IA (Trop.), hélice Rotol. Partage : share.py, prévisualisation « partage-malta » (port 8829).
+- Minibox des trois fiches de `adc_manual` : extract_boxes.py lit maintenant les fiches PNG ou scannées (`ZONE_ID`, zone des 3 vues en fractions
+  de la page) ; `no_text` retire le nom imprimé sur le pion (les Minibox d'avant ne sont pas refaites) ; `GAP_ID` a un `min_h`.
 
 ## Repris tel quel de Tiger Wings
 
