@@ -404,7 +404,7 @@
       h += '<p class="pos">No rule problem found.</p>';
       if (R.touch) h += '<p class="note">Landing: the roll and the incident check, if any, are rolled with « Apply end of turn ». The end line you pasted is not compared.</p>';
       else if (X.declaredEnd) {
-        const got = endLineOf(mergeNotes(p, X.declaredEnd), R), want = lineOf(mergeLine(p, X.declaredEnd));
+        const got = endLineOf(mergeNotes(p, X.declaredEnd), parseCarry(X.declaredEnd.mcarry).cyc ? R : Object.assign({}, R, { carry: noCyc(R.carry) })), want = lineOf(mergeLine(p, X.declaredEnd));
         h += got === want ? '<p class="pos">✓ Matches the end line you pasted.</p>' :
           '<p class="neg">⚠ Differs from the end line you pasted:<br>yours: ' + esc(want) + "<br>page: " + esc(got) + "</p>";
       }
@@ -503,9 +503,13 @@
     }
     if (rc.moves && !rc.copied) R.errs.forEach(e => diffs.push("page: " + e));
     if (!rc.moves) diffs.push("no move in the report: only the end position is used");
-    return { R, plan, played, samePath, d: rc.end || q, diffs, due };
+    //  cycle du « split » (5.2) : un joueur ne l'écrit pas, la page le garde quand la fin écrite est bien celle du mouvement rejoué
+    let d = rc.end || q; const cr = parseCarry(R.carry).cyc, cd = parseCarry(d.mcarry);
+    if (rc.end && samePath && cr && !cd.turn && !cd.cyc && d.head === q.head && d.bank === q.bank) { cd.cyc = cr; d = Object.assign({}, d, { mcarry: carryText(cd) }); }
+    return { R, plan, played, samePath, d, diffs, due };
   }
-  const carryOnly = t => { const cs = parseCarry(t); cs.notes = []; return carryText(cs); };
+  const carryOnly = t => { const cs = parseCarry(t); cs.notes = []; cs.cyc = null; return carryText(cs); };
+  const noCyc = t => { const cs = parseCarry(t); cs.cyc = null; return carryText(cs); };   // sans le cycle du « split », que les joueurs n'écrivent pas
   const CM_DUE = { os: "overstress (5.6)", gloc: "black-out (5.7)", oil: "oil starvation, one power step lost (3.6)", land: "landing roll and incident (16.3)", dis: "disorientation (16.2, 32.3)", low: "low level flight at night (32.3)" };
   const cmDue = P => (P.due || []).map(k => k === "gloc" && P.R.redOut ? "red-out (5.7)" : CM_DUE[k]).join(", ");
   let REPORT = null;

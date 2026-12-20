@@ -18,6 +18,10 @@
     if (t === "60" || t === "90") return { deg: +t, txt: t };
     return { req: t.split("-").map(Number), txt: t };
   }
+  //  « split » 3-2 (5.2) : le grand nombre une ou plusieurs fois, puis UNE fois le petit, et le cycle recommence. t.second = le petit
+  //  est permis pour ce facing ; s'il reçoit quand même autant de FPs que le grand, c'est le grand qui est joué.
+  const splitReq = (E, t) => E.deg ? 1 : E.req.length > 1 && t.second && t.prog < E.req[0] ? E.req[1] : E.req[0];
+  const splitNext = (E, t) => !E.deg && E.req.length > 1 && splitReq(E, t) === E.req[0];   // après ce facing : petit nombre permis au suivant ?
   // ---- Fractional Values Table (3.5.1, Flight Tables page 3) : nombre → [1/4, 1/3, 1/2, 2/3] ----
   const FVT = { 0.5: [0, 0, 0, 0.5], 1: [0, 0.5, 0.5, 0.5], 1.5: [0.5, 0.5, 0.5, 1], 2: [0.5, 0.5, 1, 1.5], 2.5: [0.5, 1, 1, 1.5], 3: [0.5, 1, 1.5, 2],
     3.5: [1, 1, 1.5, 2.5], 4: [1, 1.5, 2, 2.5], 4.5: [1, 1.5, 2, 3], 5: [1, 1.5, 2.5, 3.5], 5.5: [1.5, 2, 2.5, 3.5], 6: [1.5, 2, 3, 4], 6.5: [1.5, 2, 3, 4.5],
@@ -377,12 +381,14 @@
   //  virage « 2HTR » (FPs, rythme, sens ; « 2NHTR » = virage NG, 5.9), roulis « 1RL » / « 1SRL » (snap), slip « 3SSR », skid « 3SKL »,
   //  skidding turn « 3STL » ; vrille « SPIN2L » ; idle forcé « IDLE » (4.3.1) ; tours d'effets NG « NG2 » (3.6) ; tours de piqué
   //  dangereux « DD1 » (4.7) ; compressibilité « COMP1 » (4.7) ; black / red out « GLOC3 » (5.7) ; hammerhead déclaré « HH »
-  //  (7.0, résolu au début du tour suivant) ; turn stall « TS3 » = FPs encore à jouer, « TSC » = recrue désorientée (4.6.1) ; le reste (« MF », « SD ») est gardé.
+  //  (7.0, résolu au début du tour suivant) ; « 0BTR* » = pas de virage en cours, mais le petit nombre du « split » (2-1, 3-2) est permis
+  //  au premier facing (cs.cyc, 5.2 ; à part de cs.turn : ni decel payé, ni virage reporté pour le tir, le décrochage…) ; turn stall « TS3 » = FPs encore à jouer, « TSC » = recrue désorientée (4.6.1) ; le reste (« MF », « SD ») est gardé.
   function parseCarry(t) {
-    const cs = { turn: null, roll: null, slip: null, spin: null, idle: false, ng: 0, dd: 0, comp: 0, gloc: 0, hh: false, ts: 0, conf: false, dis: false, notes: [] };
+    const cs = { turn: null, cyc: null, roll: null, slip: null, spin: null, idle: false, ng: 0, dd: 0, comp: 0, gloc: 0, hh: false, ts: 0, conf: false, dis: false, notes: [] };
     String(t || "").replace(/\b(S[SKT])([LR])\s+(\d+)\s*\/\s*\d+/gi, "$3$1$2").split(/[\s,]+/).filter(Boolean).forEach(tok => {
       let m;
       if ((m = /^SPIN(\d+)([LR])$/i.exec(tok))) cs.spin = { n: +m[1], dir: m[2].toUpperCase() };
+      else if ((m = /^0(N)?(HT|BT|ET)([LR])\*$/i.exec(tok))) cs.cyc = { ng: !!m[1], rate: m[2].toUpperCase(), dir: m[3].toUpperCase() };
       else if ((m = /^(\d+)(N)?(EZ|TT|HT|BT|ET)([LR])(\*)?$/i.exec(tok))) cs.turn = { fps: +m[1], ng: !!m[2], rate: m[3].toUpperCase(), dir: m[4].toUpperCase(), second: !!m[5] };
       else if ((m = /^(\d+)(S)?R([LR])$/i.exec(tok))) cs.roll = { fps: +m[1], snap: !!m[2], dir: m[3].toUpperCase() };
       else if ((m = /^(\d+)(SS|SK|ST)([LR])$/i.exec(tok))) cs.slip = { fps: +m[1], kind: { SS: "slip", SK: "skid", ST: "skidturn" }[m[2].toUpperCase()], side: m[3].toUpperCase() };
@@ -402,6 +408,7 @@
     const out = [];
     if (cs.spin) out.push("SPIN" + cs.spin.n + cs.spin.dir);
     if (cs.turn) out.push(cs.turn.fps + (cs.turn.ng ? "N" : "") + cs.turn.rate + cs.turn.dir + (cs.turn.second ? "*" : ""));
+    else if (cs.cyc) out.push("0" + (cs.cyc.ng ? "N" : "") + cs.cyc.rate + cs.cyc.dir + "*");
     if (cs.roll) out.push(cs.roll.fps + (cs.roll.snap ? "S" : "") + "R" + cs.roll.dir);
     if (cs.slip) out.push(cs.slip.fps + SLIP_CODE[cs.slip.kind] + cs.slip.side);
     if (cs.idle) out.push("IDLE");
@@ -554,8 +561,8 @@
       if (first) { V -= first; lines.push({ h: 0, v: first, act: "fly" }); }
       const left = () => H + V, carr = !first;
       const nr = roll ? Math.max(1, bankNeed(p, R1.s, rdir) - (snap ? 1 : 0) - (carr && cs.roll && cs.roll.dir === rdir ? cs.roll.fps : 0)) : 0;
-      const E = rt && !pureV ? chartEntry(R1.chartS, rt) : null, same = carr && cs.turn && !cs.turn.ng && cs.turn.rate === rt && cs.turn.dir === side;
-      const nt = E ? Math.max(1, (E.deg ? 1 : E.req[same && cs.turn.second && E.req.length > 1 ? 1 : 0]) - (same ? cs.turn.fps : 0)) : 0;
+      const E = rt && !pureV ? chartEntry(R1.chartS, rt) : null, same = carr && cs.turn && !cs.turn.ng && cs.turn.rate === rt && cs.turn.dir === side, cyc = carr && cs.cyc && !cs.cyc.ng && cs.cyc.rate === rt && cs.cyc.dir === side;
+      const nt = E ? Math.max(1, (E.deg ? 1 : E.req[((same && cs.turn.second) || cyc) && E.req.length > 1 ? 1 : 0]) - (same ? cs.turn.fps : 0)) : 0;
       const act = (snap ? "snap" : "roll") + rdir;
       if (nr && nt && !snap) {                                      // 5.2 : roulis et virage sur les mêmes FPs
         if (nr >= nt) take(nr, { act, rate: rt, tfac: left() >= nt ? 1 : 0 });
@@ -888,6 +895,8 @@
     if ((auto) && (roll || turn || slip)) { R.notes.push((stall ? "Stalled" : "Compressibility") + ": carried roll / turn / slip lost (4.5.1)"); roll = turn = slip = null; }
     if (ng && turn && !turn.ng) { R.notes.push("NG transition: positive-G turn carry lost (6.5)"); turn = null; }
     if (pull && turn && turn.ng) { R.notes.push("pull transition: NG turn carry lost (6.1.4)"); turn = null; }
+    //  cycle du « split » repris du tour précédent (5.2) : rien n'est en cours ni payé ; perdu si autre chose qu'un virage vient d'abord
+    if (!turn && cs.cyc && !TS && !auto && !(cs.cyc.ng ? pull : ng)) turn = { rate: cs.cyc.rate, dir: cs.cyc.dir, ng: cs.cyc.ng, prog: 0, paid: false, second: true, cyc: true };
     // stall : bank D10 (≤ 6 : LV ou IV ; 7+ : un pas à gauche si impair, à droite si pair)
     if (stall) {
       const b0 = bank; bank = ooc.bankRoll <= 6 ? (isInv(bank) ? 3 : 0) : norm6(bank + (ooc.bankRoll % 2 ? -1 : 1));
@@ -923,7 +932,8 @@
       if ((r === "BT" || r === "ET") && dmgOf(p).noBT) return false;
       const m = rateMin(p, band, r, ngT); return m !== null && s >= m && !!chartEntry(chartS, r);
     };
-    if (turn && !R.tsNeed && !legalRate(turn.rate, turn.ng)) {                  // vitesse changée : rythme permis le plus proche au-dessous
+    if (turn && turn.cyc && !legalRate(turn.rate, turn.ng)) turn = null;        // cycle seul, aucun virage en cours : rien à continuer
+    if (turn && !R.tsNeed && !legalRate(turn.rate, turn.ng)) {                // vitesse changée : rythme permis le plus proche au-dessous
       const lower = RATES.slice(0, RATES.indexOf(turn.rate)).reverse().find(r => legalRate(r, turn.ng)) || "EZ";
       R.notes.push("Carried " + turn.rate + " turn: rate not allowed at the new speed, continued at " + lower); turn.rate = lower;
     }
@@ -1054,6 +1064,7 @@
         // 5.2 : roulis entre LB et IL (ou RB et IR) : ces FPs peuvent AUSSI déclencher un nouveau virage dans le sens du
         //  bank (pas seulement continuer un virage déjà en cours) ; rythme choisi sur la ligne elle-même (L.rate)
         if (turn && !turn.prog && !turn.paid && !turn.carried && sameSideRoll && !snap && L.rate && L.rate !== turn.rate) turn = null;   // virage fini : le suivant prend son propre rythme
+        if (turn && turn.cyc && !turn.prog && !turn.paid && !L.rate) turn = null;   // cycle repris seul : un roulis sans rythme choisi ne commence pas de virage
         if (!turn && sameSideRoll && !snap && L.rate) {
           if (pureV) lerr("pure vertical flight: no turning, only vertical rolls (5.3)");
           else if (ng) lerr("positive-G turns are not allowed with an NG transition (6.5)");
@@ -1119,7 +1130,7 @@
           // l'abandon ci-dessus que si turn.dir === bankDir() — vrai aussi bien en "entrant" (LB→IL) qu'en "sortant"
           // (IL→LB) d'un même côté, alors que le roulis LUI-MÊME change de lettre (RL puis RR) entre les deux (5.1) : ne
           // plus comparer à `dir` (lettre de CE roulis), sans rapport avec le sens du virage en cours (bankDir()).
-          const E = chartEntry(chartS, turn.rate), req = E ? (E.deg ? 1 : E.req[turn.second && E.req.length > 1 ? 1 : 0]) : null;
+          const E = chartEntry(chartS, turn.rate), req = E ? splitReq(E, turn) : null;
           // un virage ET un roulis écrits sur la même ligne d'un texte collé (« HT 3/3 L30 to SSW RR 3/3 to LB ») : pas de ligne
           //  « Turn » à part pour porter le facing (le roulis a déjà pris tous les FPs disponibles) — exécuté ici à la place,
           //  dès que le virage est terminé (L.tfac, posé par la fusion du texte collé, 05t-check-move.js, ou choisi dans l'onglet
@@ -1135,7 +1146,7 @@
               R.gUse.push({ rate: turn.rate, ng: false, n: tfac });
               if (turn.rate === "ET") R.etFac += tfac;
               txt += (txt ? ", " : "") + (tiffUsedThisLine ? "TIFF " : "") + chartPfx + turn.rate + td + " " + req + "/" + req + " " + td + (30 * tfac) + " to " + HEADINGS[head] + (tiffUsedThisLine ? " (6.6)" : "");
-              turn = { rate: turn.rate, dir: td, ng: false, prog: 0, paid: false, second: E.req && E.req.length > 1 };
+              turn = { rate: turn.rate, dir: td, ng: false, prog: 0, paid: false, second: splitNext(E, turn) };
               maneuvers++;
             }
           } else {
@@ -1186,7 +1197,7 @@
           const dtxt = (isNG ? "NG " : "") + rate + " turn" + (dr !== rate ? " (" + dr + " decel at speed " + fmt1(s) + ", 5.5.1)" : "") + (isNG ? "" : lowTxt(rate));
           if (!turn.paid) { turnTot[isNG ? "ng" : "pos"] += chargeTurn(dd, key, dtxt + ", 30° (4.2)"); turn.paid = true; }
           turn.prog += n;
-          const req = E.deg ? 1 : E.req[turn.second && E.req.length > 1 ? 1 : 0];
+          const req = splitReq(E, turn);
           txt = (isNG ? "NG " : "") + chartPfx + rate + dir + " " + Math.min(turn.prog, Math.max(req, turn.prog)) + "/" + req;
           if (fac) {
             const maxFac = E.deg ? E.deg / 30 : 1;
@@ -1200,7 +1211,7 @@
               R.gUse.push({ rate, ng: isNG, n: fac });
               if (rate === "ET") R.etFac += fac;
               txt = (tiffUsedThisLine ? "TIFF " : "") + (isNG ? "NG " : "") + chartPfx + rate + dir + " " + req + "/" + req + " " + dir + (30 * fac) + " to " + HEADINGS[head] + (tiffUsedThisLine ? " (6.6)" : "");
-              turn = { rate, dir, ng: isNG, prog: 0, paid: false, second: E.req && E.req.length > 1 };
+              turn = { rate, dir, ng: isNG, prog: 0, paid: false, second: splitNext(E, turn) };
               maneuvers++;
             }
           }
@@ -1374,9 +1385,14 @@
     // ---- K. reports pour le tour suivant ----
     const ncs = { turn: null, roll: null, slip: null, notes: cs.notes.slice(), idle: false, ng: 0, dd: 0, comp: comp, gloc: cs.gloc ? cs.gloc - 1 : 0 };
     if (turn && (turn.prog || turn.paid)) {
-      const E = chartEntry(chartS, turn.rate), req = E ? (E.deg ? 1 : E.req[turn.second && E.req.length > 1 ? 1 : 0]) : 99;
+      const E = chartEntry(chartS, turn.rate), req = E ? splitReq(E, turn) : 99;
       if (turn.carried && turn.prog >= req && !parts.some(([L]) => L.act === "turn" || L.act === "ngturn")) warn("carried turn met its FP requirement: it must face or be abandoned this move (5.2)");
       if (turn.prog) ncs.turn = { fps: turn.prog, ng: turn.ng, rate: turn.rate, dir: turn.dir, second: turn.second };
+    }
+    const sideNow = !bank || bank === 3 ? "" : bank < 0 ? "L" : "R";
+    if (turn && !turn.prog && !turn.paid && turn.second && sideNow && (turn.dir === sideNow) === !turn.ng) {   // facing fini avec le mouvement : le cycle continue au tour suivant (5.2)
+      ncs.cyc = { ng: !!turn.ng, rate: turn.rate, dir: turn.dir };
+      R.notes.push("Split FP turn cycle carried: the smaller number may be used for the first " + (turn.ng ? "NG " : "") + turn.rate + turn.dir + " facing of the next move (5.2)");
     }
     if (TS) { ncs.ts = TS.left; if (!TS.left && p.pq === "Recruit") { ncs.conf = true; R.notes.push("Recruit confused by the turn stall: random flight next turn (4.6.1)"); } }
     if (roll) ncs.roll = { fps: roll.fps, dir: roll.dir, snap: roll.snap };

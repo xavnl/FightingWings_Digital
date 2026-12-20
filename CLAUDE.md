@@ -1770,6 +1770,16 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
   décalage de carte, sauvegarde relue. Planeur : fiche de test seulement.
 - Pas fait : mouvements secrets (16.2, écartés par l'utilisateur), bataille navale, attaque au sol restante (lot 42), campagne.
 
+## Cycle des virages « 2-1 » / « 3-2 » (règle 5.2 ; 05d `splitReq` / `splitNext`, 05e, 20/12/2026)
+
+- Trouvé en contrôlant le tour 2 du Zero #1 (Vicious Bees) : après le premier facing, la page acceptait le petit nombre à chaque fois (2-1-1). La règle :
+  le grand nombre une ou plusieurs fois, puis UNE fois le petit, et le cycle recommence (2-1-2-1, 2-2-1). Corrigé aussi pour un virage fini dans un roulis,
+  et dans le tableau « Turns at start speed » (totaux 60° / 90°).
+- Cycle gardé au tour suivant quand le dernier facing finit exactement le mouvement : report « 0BTR* » (`cs.cyc`, à part de `cs.turn` : sinon decel compté comme payé,
+  turn stall forcé, malus « turn carry »). Perdu si autre chose qu'un virage vient d'abord, comme dans un même mouvement. Texte collé : jamais signalé comme un écart, et
+  ajouté tout seul quand la fin écrite est celle du mouvement rejoué. Vitesse différente au tour suivant : le petit nombre reste permis si la ligne du Turn Chart est un « split »
+  (lecture choisie, la règle n'en dit rien).
+
 ## Partage d'une partie (tools/share.py, 5/12/2026, comme Warbirds Digital)
 
 - `python tools/share.py "scenarios/Vicious Bees/Vicious Bees.json"` (depuis Application\, lance build.py) → `build/partage/<nom du JSON>/` :

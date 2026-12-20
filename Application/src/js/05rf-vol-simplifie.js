@@ -25,7 +25,7 @@
     if (pitch > 2 || pitch < -3) err("simplified flight: " + (pitch > 2 ? "no vertical climb" : "already in a vertical dive")); if (Math.abs(bank) > 1) err("simplified flight: no inverted bank");
     if ((da || db) && surprised(p)) err("surprised: no change of attitude or bank (14.6, 32.3)");
     R.endPitch = clamp(pitch, -3, 2); R.endAtt = attOf(R.endPitch, 0); R.endBank = clamp(bank, -1, 1);
-    const cs = parseCarry(R.carry); cs.roll = null; if (cs.turn && (cs.turn.ng || !["EZ", "TT"].includes(cs.turn.rate) || !R.endBank || (R.endBank < 0 ? "L" : "R") !== cs.turn.dir)) cs.turn = null; R.carry = carryText(cs);
+    const cs = parseCarry(R.carry); cs.roll = cs.cyc = null; if (cs.turn && (cs.turn.ng || !["EZ", "TT"].includes(cs.turn.rate) || !R.endBank || (R.endBank < 0 ? "L" : "R") !== cs.turn.dir)) cs.turn = null; R.carry = carryText(cs);
     if (R.track.length) R.track[R.track.length - 1].b = R.endBank;
     // vitesse : pas d'accel ni de decel
     const ch = R.endAlt - p.alt, k5 = Math.floor(Math.abs(ch) / 500) * 0.5, busy = L.some(x => act(x) !== "fly"), dive = p.pitch < 0 || R.endPitch < 0, T = [], s0 = p.speed, max = R.maxL; let v = s0;

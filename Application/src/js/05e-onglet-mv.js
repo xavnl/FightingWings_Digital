@@ -87,11 +87,11 @@
     if (a && !R.spin) {
       $("mvTurnsCap").textContent = "Turns at start speed " + fmt1(sp) + (R.chartS !== sp ? " (Turn Chart read at speed " + fmt1(R.chartS) + ": " + R.steepBonus + ")" : "") +
         " · a turn starts once the aircraft is banked toward it";
-      const fpsFor = (E, n) => E.deg ? Math.ceil(n * 30 / E.deg) : E.req[0] + (n - 1) * E.req[E.req.length - 1];
+      const fpsFor = (E, n) => E.deg ? Math.ceil(n * 30 / E.deg) : Math.ceil(n / 2) * E.req[0] + Math.floor(n / 2) * E.req[E.req.length - 1];   // « 2-1 » : 2, 1, 2, 1… (5.2)
       $("mvTurns").innerHTML = RATES.map(r => {
         const E = chartEntry(R.chartS, r), m = r === "EZ" ? 0 : rateMin(p, R.band, r, false);
         const ok = E && m !== null && sp >= m, dr = decelRate(r, sp), d = turnDecel(p, dr) + lowExtra(p, R.band, r, sp, false);
-        const per = !E ? "NA" : E.deg ? "1 FP = up to " + E.deg + "°" : E.req.length > 1 ? E.req[0] + ", then " + E.req[1] : String(E.req[0]);
+        const per = !E ? "NA" : E.deg ? "1 FP = up to " + E.deg + "°" : E.req.length > 1 ? E.req[0] + ", then " + E.req[1] + ", then " + E.req[0] + "…" : String(E.req[0]);
         const why = m === null ? "not listed" : !E ? "NA at this speed" : "below min speed";
         return '<tr' + (ok ? "" : ' class="dim"') + "><td>" + r + "</td><td>" + (m === null ? "–" : fmt1(m)) + "</td>" +
           (ok ? "<td>" + per + "</td><td>" + fpsFor(E, 2) + "</td><td>" + fpsFor(E, 3) + "</td><td>" + num(d) + (dr !== r ? " <small>(" + dr + ")</small>" : "") + "</td>"
@@ -99,7 +99,7 @@
       }).join("");
     }
     const cs = parseCarry(p.mcarry);
-    if (cs.turn || cs.roll || cs.slip) info.push("carried: " + carryText(Object.assign({}, cs, { notes: [], idle: false, ng: 0, dd: 0, comp: 0, gloc: 0, ts: 0, conf: false })));
+    if (cs.turn || cs.cyc || cs.roll || cs.slip) info.push("carried: " + carryText(Object.assign({}, cs, { notes: [], idle: false, ng: 0, dd: 0, comp: 0, gloc: 0, ts: 0, conf: false })));
     if (a && engText(p)) info.push(esc(engText(p)));
     if (cs.ts) info.push("turn stall: <b>" + cs.ts + " FP" + (cs.ts > 1 ? "s" : "") + "</b> left to play first");
     $("mvInfo").innerHTML = info.join("<br>");
