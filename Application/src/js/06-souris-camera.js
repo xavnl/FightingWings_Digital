@@ -224,6 +224,7 @@
       if (tween.k >= 1) tween = null;
     }
     levelUpdate();                                                // vue « Level »
+    fireTick(performance.now());                                  // avions en feu (04b)
     controls.update(); renderer.render(scene, camera); requestAnimationFrame(loop);
   }
   showTab(currentTab);

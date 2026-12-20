@@ -206,7 +206,7 @@
     const trackPivot = new THREE.Group(); trackPivot.add(track);
     const label = textSprite(p.name, { w: 400, scale: 3 });
     root.add(rod, stem, ring, barPivot, trackPivot, label);
-    p.obj = { root, body, rod, stem, ring, barPivot, trackPivot, outline, label, model };
+    p.obj = { root, body, rod, stem, ring, barPivot, trackPivot, outline, label, model, size: { ow, oh, ol } };
   }
   function destroyPlane(p) {
     world.remove(p.obj.root);
@@ -236,9 +236,10 @@
     if (p.hex2) barPivot.rotation.y = -rad(dirBetween(p, p.hex2));            // trait le long du côté d'hex
     trackPivot.visible = Math.abs(p.pitch) !== 3; trackPivot.rotation.y = rad(90 - s);
     label.position.y = y + 1.5;
-    drawLabel(label, p.name + "  ·  " + altName(p.alt) + "  ·  " + speedText(p), p === selected ? "#c98316" : null);
+    drawLabel(label, p.name + "  ·  " + altName(p.alt) + "  ·  " + speedText(p) + (firesOf(p).length ? "  ·  FIRE" : ""), p === selected ? "#c98316" : null);
     label.visible = labelMode !== "off"; label.material.opacity = labelMode === "dim" ? 0.35 : 1;
     outline.visible = p === selected;
+    updateFire(p);                                                             // flammes et fumée (04b)
   }
   // ---- trajet prévu du tour (onglet Maneuver) : dans l'air, un point par FP, trait vers le sol et flèche du cap à la fin ----
   const trackGroup = new THREE.Group(); world.add(trackGroup);
