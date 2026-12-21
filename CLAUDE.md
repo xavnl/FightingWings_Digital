@@ -895,6 +895,10 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
     les erreurs de la console (`read_console_messages`), pas un défaut du code livré — juste une fiche de test à compléter.
   `window.__twdErrors` vide dans tous les cas.
 
+- **Bonus « g » limité (21/12/2026, erreur signalée par l'utilisateur)** : tous les FPs de virage doivent commencer et finir sur le dos, facing compris, avant le FP qui finit le roulis vers
+  l'endroit (5.5). Sinon `simulate(p, true)` rejoue le tour SANS bonus pour tous ses virages (« all turning FPs », lecture choisie) et un avertissement le dit (onglet Maneuver, Check move).
+  Finir à l'endroit reste permis : virage fini en « RR 2/3 », puis « RR 3/3 to LB » sans rythme (ce dernier FP ne commence plus de virage). Collé sur une ligne (« 3H RR 3/3 to LB, gHT 2/2 L30 »), lu ainsi.
+
 ## Reprise de l'audit des règles (Flight Rules Summary) : sens du renversement (6.4.1) (lot 17 ; src/js/05d-manoeuvre.js,
 05e-onglet-mv.js, 05t-check-move.js, 13/12/2026)
 

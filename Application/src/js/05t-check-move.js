@@ -430,7 +430,8 @@
     if (X.unread.length) h += '<p class="note warn">' + X.unread.map(esc).join("<br>") + " (edit that line in the table below if it matters)</p>";
     if (R.errs.length) h += '<p class="neg"><b>Not legal:</b> ' + R.errs.map(esc).join(" · ") + "</p>";
     else {
-      h += '<p class="pos">No rule problem found.</p>';
+      const gw = R.warns.filter(t => /turn with gravity/.test(t));   // bonus 5.5 écrit (« gHT ») mais perdu
+      h += gw.length ? '<p class="neg">⚠ ' + gw.map(esc).join(" · ") + "</p>" : '<p class="pos">No rule problem found.</p>';
       if (R.touch) h += '<p class="note">Landing: the roll and the incident check, if any, are rolled with « Apply end of turn ». The end line you pasted is not compared.</p>';
       else if (X.declaredEnd) {
         const got = endLineOf(mergeNotes(p, X.declaredEnd), parseCarry(X.declaredEnd.mcarry).cyc ? R : Object.assign({}, R, { carry: noCyc(R.carry) })), want = lineOf(mergeLine(p, X.declaredEnd));

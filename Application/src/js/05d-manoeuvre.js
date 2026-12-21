@@ -589,7 +589,7 @@
     return R;
   }
 
-  function simulate(p) {
+  function simulate(p, noGrav) {                                 // noGrav : 2e passe, bonus « with gravity » perdu (5.5, plus bas)
     if (p.gnd && adcOf(p)) return groundSim(p);                  // au sol (16.3, 05re)
     if (adcOf(p) && flyRandom(p) && !planOf(p).rndPlan) return randomSim(p);
     if (sfrOn(p)) return sfrSim(p);                              // vol simplifié (16.5, 05rf)
@@ -915,10 +915,11 @@
       if (s < 2) return s;
       const path = []; if (trans) for (let k = 0; k <= trans.e.steps; k++) path.push(trans.dir === "pull" ? (sPos + k) % 12 : (sPos - k + 12) % 12); else path.push(sPos);
       if (path.every(i => Math.abs(ATT_PITCH[i]) >= 2)) { R.steepBonus = "steep / vertical attitudes all turn"; R.chartPfx = "s"; return s - 1; }
-      if (pull && trans.e.steps >= 2 && sInv && (invSide(trans.endPos) || ((trans.endPos === 3 || trans.endPos === 9) && !trans.e.rv))) { R.steepBonus = "inverted pull transition with gravity"; R.chartPfx = "g"; return s - 1; }
+      if (!noGrav && pull && trans.e.steps >= 2 && sInv && (invSide(trans.endPos) || ((trans.endPos === 3 || trans.endPos === 9) && !trans.e.rv))) { R.steepBonus = "inverted pull transition with gravity, all turn FPs with the wings inverted"; R.chartPfx = "g"; return s - 1; }
       return s;
     })();
     R.chartS = chartS;
+    const grav = R.chartPfx === "g"; let upTurn = false;           // 5.5 : un FP de virage ailes à l'endroit (ou un facing fait une fois le roulis fini à l'endroit) = plus de bonus
     // notation « s » / « g » (5.5, demande de l'utilisateur 13/12/2026, « notation utilisée pour que tout le monde comprenne ») :
     //  préfixe collé devant le code de rythme (« sBT », « gTT ») partout où ce rythme de VIRAGE est écrit — signale que son
     //  nombre de FPs requis vient de la lecture au TURN_CHART à vitesse −1.0 (chartS), pas de la vitesse réelle du tour.
@@ -1065,6 +1066,8 @@
         //  bank (pas seulement continuer un virage déjà en cours) ; rythme choisi sur la ligne elle-même (L.rate)
         if (turn && !turn.prog && !turn.paid && !turn.carried && sameSideRoll && !snap && L.rate && L.rate !== turn.rate) turn = null;   // virage fini : le suivant prend son propre rythme
         if (turn && turn.cyc && !turn.prog && !turn.paid && !L.rate) turn = null;   // cycle repris seul : un roulis sans rythme choisi ne commence pas de virage
+        if (grav && turn && !turn.prog && !turn.paid && !L.rate) turn = null;       // 5.5 : virage fini sur le dos, puis roulis vers l'endroit sans nouveau virage
+        const upBefore = !isInv(bank);
         if (!turn && sameSideRoll && !snap && L.rate) {
           if (pureV) lerr("pure vertical flight: no turning, only vertical rolls (5.3)");
           else if (ng) lerr("positive-G turns are not allowed with an NG transition (6.5)");
@@ -1126,6 +1129,7 @@
             roll = null;
           }
         }
+        if (grav && turn && (upBefore || !isInv(bank))) upTurn = true;
         if (turn && sameSideRoll && !snap) {    // virage déclenché ou continué par ce roulis (5.2) ; turn n'a survécu à
           // l'abandon ci-dessus que si turn.dir === bankDir() — vrai aussi bien en "entrant" (LB→IL) qu'en "sortant"
           // (IL→LB) d'un même côté, alors que le roulis LUI-MÊME change de lettre (RL puis RR) entre les deux (5.1) : ne
@@ -1196,7 +1200,7 @@
           const E = chartEntry(chartS, rate), dr = decelRate(rate, s), dd = (turnDecel(p, dr) + (isNG ? 0 : lowX(rate))) * k2, key = (isNG ? "n" : "") + rate.toLowerCase();
           const dtxt = (isNG ? "NG " : "") + rate + " turn" + (dr !== rate ? " (" + dr + " decel at speed " + fmt1(s) + ", 5.5.1)" : "") + (isNG ? "" : lowTxt(rate));
           if (!turn.paid) { turnTot[isNG ? "ng" : "pos"] += chargeTurn(dd, key, dtxt + ", 30° (4.2)"); turn.paid = true; }
-          turn.prog += n;
+          turn.prog += n; if (grav && !isInv(bank)) upTurn = true;
           const req = splitReq(E, turn);
           txt = (isNG ? "NG " : "") + chartPfx + rate + dir + " " + Math.min(turn.prog, Math.max(req, turn.prog)) + "/" + req;
           if (fac) {
@@ -1471,6 +1475,11 @@
     landLimits(p, R, mv, err);                                   // poser (16.3, 05re)
     towLimits(p, R, mv, err);                                    // remorquage (17.6, 05rh)
     surpLimits(p, R, mv, err);                                   // avion surpris (14.6, 32.3.2)
+    if (upTurn) {                                                // 5.5 : « must start and end all turning FPs with the wings in an inverted bank »
+      const R2 = simulate(p, true);
+      R2.warns.unshift("no « turn with gravity » bonus: a turn FP or its facing is made with the wings upright. Finish the turn inverted, before the FP that completes the roll (5.5)");
+      return R2;
+    }
     return R;
   }
 
