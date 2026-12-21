@@ -43,6 +43,11 @@
     $("cbPreview").textContent = S.tg && S.defl ? shotText(S) : "";
     $("cbErrs").innerHTML = S.errs.map(e => '<p class="warnline">' + esc(e) + "</p>").join("") + S.warns.map(e => '<p class="note warn">' + esc(e) + "</p>").join("") +
       (fired ? '<p class="note">' + esc(callsign(p)) + " has already fired its fixed guns this turn.</p>" : "");
+    //  tir écrit par le joueur (texte collé, 05t) : ses chiffres comparés à ceux de la page
+    if (o.wr && o.wr.turn === state.turn && o.wr.tgt === o.tgt && S.odds && S.defl && mvt && !fired) {
+      const W = o.wr, D = [["range", W.range, S.range], ["final deflection", W.fin, S.defl.fin], ["odds", W.odds, ODDS_COLS[S.odds.col]], ["final odds", W.fo, S.col === undefined ? undefined : ODDS_COLS[S.col]], ["modifiers", W.mod, S.mod]].filter(x => x[1] !== undefined), B = D.filter(x => x[1] !== x[2]);
+      if (D.length) $("cbErrs").innerHTML += B.length ? '<p class="note warn">Differs from the shot written by the player: ' + esc(B.map(x => x[0] + " " + x[1] + " (page " + x[2] + ")").join(", ")) + "</p>" : '<p class="note">✓ Same as the shot written by the player (' + esc(D.map(x => x[0] + " " + x[1]).join(", ")) + ")</p>";
+    }
     $("cbMidResp").hidden = !(o.mid && !S.errs.length && !fired && isRef()); $("cbMidResp").innerHTML = $("cbMidResp").hidden ? "" : midHtml(p, o);
     $("cbFire").disabled = !!S.errs.length || fired;
     $("cbFire").dataset.bad = S.errs.length || fired ? "1" : "";

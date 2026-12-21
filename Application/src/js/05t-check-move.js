@@ -144,14 +144,40 @@
   //  « 3H 2133 E 3/3 RL to LB », « 3H 2136 E 3/6 TTL / 1t (…) », « 2H 2/2 HTL-30L to W in 3542 », « BR2/2 to IR » (BR = bank right),
   //  « 2H HTL (2/2) to 3540. HTL30 to W », « 1V 2627/2527. Option down to 100 feet. »
   const CM_HDG = "(?:NNE|NNW|SSE|SSW|NE|NW|SE|SW|N|E|S|W)";
+  const CM_INTO = "(?:(?:falls?|falling|moves?)\\s+)?(?:into|in|onto|on|to|at)";
+  //  FPs écrits sans chiffre, un par ligne : « H, BTL (1/1) … », « V, RL (1/1) … » = « 1H … », « 1V … » (« HH, … » = 2H)
+  const cmCount = t => t.replace(/^([HV]{1,8})(?=\s*(?:,|$)|\s+(?:S?R[LR]|(?:NG\s*)?(?:EZ|TT|HT|BT|ET|SS|Sk)[LR]?)\b)/, x => { const h = x.replace(/V/g, "").length, v = x.length - h; return (h ? h + "H" : "") + (h && v ? "/" : "") + (v ? v + "V" : ""); });
+  //  bloc de tir écrit après le mouvement : « Firing at C2 », « Tracking, Long Burst … », « In Range 3 », « Combat Odds 1 : 4 », « Final Odds 1 : 1 », « Mod 0 »
+  function cmShot(text) {
+    const t = String(text || ""), at = /^\s*Firing at\s+(.+?)\s*$/im.exec(t); if (!at) return null;
+    const s = t.slice(at.index), g = re => (re.exec(s) || [])[1], n = re => { const x = g(re); return x === undefined ? undefined : +x.replace(/[−–]/, "-"); }, od = re => (x => x && x.replace(/\s*[:-]\s*/, "-"))(g(re));
+    return { at: at[1].replace(/[.,:]+$/, ""), ts: /^\s*Tracking\b(?!\s*:?\s*no\b)|,\s*tracking\b/im.test(s), burst: /\blong burst\b/i.test(s) ? "long" : /\bhalf[ -]burst\b/i.test(s) ? "half" : "normal", tail: /^\s*Tailing\b/im.test(t),
+      range: n(/\bRange\s*:?\s*(\d+)/i), fin: n(/\bFinal deflection\s*:?\s*(\d+)/i), odds: od(/\b(?:Combat|Initial) odds\s*:?\s*(\d+\s*[:-]\s*\d+)/i), fo: od(/\bFinal odds\s*:?\s*(\d+\s*[:-]\s*\d+)/i), mod: n(/^\s*(?:Final\s+)?Mod\s*[:=]?\s*([+−–-]?\d+)/im) };
+  }
+  //  cible écrite en abrégé (« C2 » = le seul ennemi n° 2 dont le type, le constructeur ou le surnom commence par C)
+  function cmTarget(p, name) {
+    const E = state.planes.filter(q => q.side !== p.side && canFire(q)), L = E.filter(q => sameAircraft(name, q)); if (L.length === 1) return L[0];
+    const m = /^([A-Za-z]+)[\s#-]*0*(\d{1,2})$/.exec(name); if (!m) return null;
+    const N = E.filter(q => { const nb = (/#\s*0*(\d+)/.exec(q.name) || /0*(\d{1,2})\s*$/.exec(q.name) || [])[1];
+      return nb === m[2] && (q.name + " " + (adcOf(q) || { name: "" }).name).split(/[^A-Za-z0-9]+/).some(w => w.toLowerCase().startsWith(m[1].toLowerCase())); });
+    return N.length === 1 ? N[0] : null;
+  }
+  //  tir lu → réglages de l'onglet Combat (rien n'est tiré) ; les chiffres écrits y sont comparés à ceux de la page (o.wr)
+  function cmSetShot(p, W) {
+    const q = cmTarget(p, W.at); if (!q) return "";
+    Object.assign(optOf(p), { tgt: q.id, ts: W.ts, burst: W.burst, tail: W.tail, wr: Object.assign({ turn: state.turn, tgt: q.id }, W) });
+    return "at " + callsign(q) + (W.ts ? ", tracking" : "") + (W.burst !== "normal" ? ", " + W.burst + " burst" : "");
+  }
   function cmLoose(raw) {
     const RT = "(?:NG\\s*)?(?:EZ|TT|HT|BT|ET)[LR]?", ROLL = "S?R[LR]", re = (s, f) => new RegExp(s, f || "gi");
-    let m, pre = "", s = raw.replace(/\bOption(al)?\b.*$/i, "").replace(/\s\/\s*\d*\.?\d*\s*t\b.*$/i, "").replace(/\bBR?([LR])(?=\s*\(?\s*\d+\/)/g, "R$1");
+    let m, pre = "", s = raw.replace(/\bOption(al)?\b.*$/i, "").replace(/[\s,;]*\bTrack(?:s|ing)?\b.*$/i, "").replace(/\s\/\s*\d*\.?\d*\s*t\b.*$/i, "").replace(/\bBR?([LR])(?=\s*\(?\s*\d+\/)/g, "R$1");
     if ((m = /^\s*(\d+)\s*H(?:\s*[,\/+&]?\s*(\d+)\s*V)?(?![A-Za-z])/i.exec(s))) pre = m[1] + "H" + (m[2] ? "/" + m[2] + "V" : "");
     else if ((m = /^\s*(\d+)\s*V(?:\s*[,\/+&]?\s*(\d+)\s*H)?(?![A-Za-z])/i.exec(s))) pre = (m[2] ? m[2] + "H/" : "") + m[1] + "V";
     if (m) s = s.slice(m[0].length);
+    //  « 30L fall into 3725 NNW », « 30L onto 3825 NW » (Ki.27, 21/12/2026) : l'hex d'arrivée est écrit avant le cap
+    s = s.replace(re("\\b((?:30|60|90)\\s*[LR])\\s*,?\\s*" + CM_INTO + "\\s*\\d{4}(?:\\s*[\\/|]\\s*\\d{4})?\\s*,?\\s*(" + CM_HDG + ")\\b"), "$1 to $2");
     s = " " + s.replace(/[().;,|]|-+>/g, x => /^-+>$/.test(x) ? " to " : " ") + " ";
-    s = s.replace(re("(?:\\b(?:in|to|at)\\s+)?\\b\\d{4}(?:\\s*\\/\\s*\\d{4})?\\b(?:\\s+" + CM_HDG + "(?=\\s+\\d+\\s*\\/|\\s*$))?"), " ");   // hexes, et le cap écrit après
+    s = s.replace(re("(?:\\b" + CM_INTO + "\\s+)?\\b\\d{4}(?:\\s*\\/\\s*\\d{4})?\\b(?:\\s+" + CM_HDG + "(?=\\s+\\d+\\s*\\/|\\s*$))?"), " ");   // hexes, et le cap écrit après
     s = s.replace(/\bfrom\s+[A-Z]{2}(?=\s+to\b)/gi, " ");
     s = s.replace(re("\\b(" + RT + "|" + ROLL + ")\\s*(\\d+)\\s*\\/\\s*(\\d+)"), " $1 $2/$3 ");                     // « HT(3/3) » → « HT 3/3 »
     s = s.replace(re("(?<!\\b(?:" + RT + "|" + ROLL + ")\\s+)\\b(\\d+)\\s*\\/\\s*(\\d+)\\s*(" + RT + "|" + ROLL + ")(?![A-Za-z])"), " $3 $1/$2 ");   // « 2/2 HTL » → « HTL 2/2 »
@@ -196,7 +222,7 @@
     if (m) return m[1].toLowerCase() + ":" + (m[2] ? "NG" : "") + cmRateTok(m[3]) + ":" + (m[4] || 1);
     m = new RegExp("\\b(NG\\s*)?" + CM_RATE_RX + "\\s*x?\\s*(\\d)?\\s+(pull|push)\\b", "i").exec(s);
     if (m) return m[4].toLowerCase() + ":" + (m[1] ? "NG" : "") + cmRateTok(m[2]) + ":" + (m[3] || 1);
-    return /\bno(ne)?\b/i.test(s) ? "keep" : undefined;
+    return /\b(?:no(?:ne)?|remains?|stays?)\b/i.test(s) ? "keep" : undefined;   // « Remain in CL »
   }
   // puissance : « Throttle = Cruise (0.0) », « P=EMG (4) », « E(6) », « M(5) », « Emerg-6 » ; undefined si ce n'est pas une ligne de puissance
   function cmPowerLoose(line) {
@@ -204,7 +230,8 @@
     if (!m || (m[2] === undefined && !/^(?:P|Pwr|Power|Throttle)\s*[=:]/i.test(line))) return undefined;
     return cmPower({ e: "emer", m: "mil", c: "cruise", i: "idle" }[m[1].toLowerCase()] || m[1], m[2]);
   }
-  const cmHV = line => { const m = /(\d+)\s*H\s*[,\/+]?\s*(\d+)\s*V/i.exec(line); return m ? { h: +m[1], v: +m[2] } : null; };
+  const cmHV = line => { const m = /(\d+)\s*H\s*[,\/+]?\s*(\d+)\s*V/i.exec(line); if (m) return { h: +m[1], v: +m[2] };
+    const w = /(\d+)\s*V\s*[,\/+]?\s*(\d+)\s*H(?![A-Za-z])/i.exec(line); return w ? { h: +w[2], v: +w[1] } : null; };
   // un roulis fini avant la fin des FPs de la ligne (« 3H 1V BR2/2 to IR ») : le reste des FPs est du vol droit
   function cmSplitRoll(r, needs) {
     const L = r.Ls[0], need = needs[0];
@@ -298,7 +325,8 @@
   //  numéro du FP du poser, cherché sur le trajet rejoué : écrit, sinon l'hex, sinon la place de la phrase dans le texte
   function cmLand(p, mv, X) {
     //  « Mil. (0) », « MIL(4) » : réglage militaire au maximum, pas la croisière, si c'est bien la puissance maxi de ce tour
-    if (X.mil && !p.gnd) { const r = simulate(Object.assign({}, p, { mv: Object.assign({}, mv, { power: "max", land: "" }) })), w = /^MIL\((-?[\d.]+)\)/.exec(r.powerTxt || ""); if (w && +w[1] === +X.power) mv.power = "max"; }
+    if (X.mil && !p.gnd) { const r = simulate(Object.assign({}, p, { mv: Object.assign({}, mv, { power: "max", land: "" }) })), w = /^MIL\((-?[\d.]+)\)/.exec(r.powerTxt || ""); if (w && +w[1] === +X.power) mv.power = "max";
+      else if (w && +X.power > +w[1]) { const e = /\((-?[\d.]+)\)/.exec(simulate(Object.assign({}, p, { mv: Object.assign({}, mv, { power: "emer", land: "" }) })).powerTxt || ""); if (e && +e[1] === +X.power) mv.power = "emer"; } }
     const t = X.land; if (!t || p.gnd) return;
     const q = Object.assign({}, p, { mv: Object.assign({}, mv, { land: "" }) }), R = simulate(q), F = (R.track || []).filter(x => x.fp), at = x => posName(x).split("/").sort().join("/") === t.hex;
     const k = landPts(q, R).find(x => at(x.q)), i = F.findIndex(at);
@@ -310,7 +338,7 @@
     const out = { lines: [], notes: [], unread: [], declaredEnd: null, oc: 0 };
     const cs = parseCarry(carry || "");
     let hv = null, ctx = { roll: cs.roll && !cs.roll.snap ? { dir: cs.roll.dir, n: cs.roll.fps } : null, turn: cs.turn && !cs.turn.ng ? { rate: cs.turn.rate, n: cs.turn.fps } : null };
-    String(text || "").split(/\r?\n/).map(l => l.trim()).forEach((line, i) => {
+    String(text || "").split(/\r?\n/).map(l => cmCount(l.trim())).forEach((line, i) => {
       if (!line || /^TURN\s*\d+$/i.test(line)) return;
       const man = CM_MAN.test(line), flown = () => out.lines.reduce((t, L) => t + (L.h || 0) + (L.v || 0), 0);
       let tdl = "";
@@ -330,7 +358,7 @@
       }
       // altitude : « MC=+0.2, VC=+0.3, OC=-0.1 », « MC: 0.0 V: -0.3 OC: -0.2 », « M : 0.0  V : -0.3 O : -0.1 = -0.4 », « (MC=-0.2,
       //  V=0.0, OC=0.0) = -0.2 » (parenthèse ouvrante, Training Game de l'utilisateur, 12/12/2026) ; seul l'OC est un choix
-      if (/^\(?\s*MC?\s*[=:]/i.test(line)) {
+      if (/^\(?\s*(?:MC?|VC?|OC)\s*[=:]/i.test(line)) {               // aussi sans MC : « V = 0.3, OC = +0.0 »
         const m = /\bOC?\s*[=:]\s*([+-]?\d*\.?\d+)/i.exec(line);
         if (m) out.oc = Math.round((Math.abs(+m[1]) >= 50 ? +m[1] : +m[1] * 1000) / 100) * 100;
         return;
@@ -342,6 +370,7 @@
       if (!man) {
         let pw = cmPowerFrom(line), tr = cmTransFrom(line); if (typeof pw === "number" && /^Power\s*=\s*mil/i.test(line)) out.mil = true;
         if (pw === undefined) pw = cmPowerLoose(line);
+        if (pw === undefined) { const m = /^(?:P|Pwr|Power|Throttle)\s*[=:]\s*(\d+(?:[.,]\d+)?)(?![\d.])/i.exec(line); if (m) { pw = cmPower("mil", m[1]); out.mil = true; } }   // « Power = 7 » sans le réglage : cmLand le retrouve
     if (pw === "emer" && /\b(MW-?50|GM-?1|C-3|boost)\b/i.test(line)) pw = "boost";       // surpuissance (17.5)
         if (pw !== undefined || /^Power\s*=/i.test(line)) {
           if (tr === undefined) tr = cmTransLoose(line);
@@ -410,6 +439,8 @@
       }
     }
     // munitions, hits, charge écrits dans la ligne de fin : comptés sur demande (l'avion n'est pas encore bougé)
+    const W = cmShot($("cmText").value);
+    if (W) { const t = cmSetShot(p, W); h += t ? '<p class="note">Shot read: <b>' + esc(t) + "</b>. It is set in the Combat tab; once this move is applied, the page's calculation there is compared with yours.</p>" : '<p class="note warn">Shot read, but the target « ' + esc(W.at) + " » was not recognized: choose it in the Combat tab.</p>"; renderLog(); renderCombat(); }
     NOTES = X.declaredEnd && noteChange(p, X.declaredEnd) ? { p, d: X.declaredEnd } : null;
     if (NOTES) h += '<p class="note">Written in the brackets of your end line: <b>' + esc(noteChange(p, X.declaredEnd)) + '</b>. <button type="button" class="mini" id="cmNotes">Count it on this page</button></p>';
     $("cmMsg").innerHTML = h;
@@ -434,7 +465,7 @@
   function readReport(text) {
     const recs = [], unknown = []; let cur = null, full = null, turn = null;
     const recOf = p => { let r = recs.find(x => x.p === p); if (!r) recs.push(r = { p, pos: [], raw: [], body: [], tail: [], remarks: [] }); return r; };
-    String(text || "").split(/\r?\n/).map(l => l.trim()).forEach(line => {
+    String(text || "").split(/\r?\n/).map(l => cmCount(l.trim())).forEach(line => {
       if (!line) return;
       let m;
       if ((m = /^T(?:URN)?\s*0*(\d+)\b/i.exec(line))) { turn = +m[1]; cur = null; return; }
@@ -463,6 +494,7 @@
     });
     recs.forEach(rc => {
       const X = parseCheckMove(rc.body.join("\n"), rc.p.bank, rc.p.mcarry);
+      rc.shot = cmShot(rc.body.concat(rc.tail).join("\n"));
       rc.moves = X.lines.length || (rc.p.gnd && X.ga) ? X : null;
       const td = rc.moves && !X.land && rc.tail.find(t => CM_LAND.test(t) && !/incident/i.test(t)); if (td) X.land = cmLandFrom(td, X.lines.reduce((t, L) => t + (L.h || 0) + (L.v || 0), 0));   // poser écrit après la position finale
       //  jets déjà faits par le joueur ou l'arbitre, écrits dans le texte : pas refaits ici
@@ -575,6 +607,7 @@
       else if (R.touch && p.alt <= groundAt(p) + 100) { p.alt = groundAt(p); p.gnd = cleanGnd({ left: rc.left, t: state.turn, off: rc.slide, inc: rc.diced.land }); }   // posé, dés jetés ailleurs
       afterMove(p, bm); if (ck.text || low || cl || on("oil") || on("land")) rolled.push(callsign(p)); n++;
     });
+    const noT = L.filter(x => x.rc.shot && !cmSetShot(x.rc.p, x.rc.shot)).map(x => callsign(x.rc.p) + ": target of its shot (« " + x.rc.shot.at + " ») not recognized, choose it in the Combat tab"); bad.push(...noT);
     REPORT = null; refresh(); centerOn(selected);
     $("cmMsg").innerHTML = '<p class="pos">' + n + " aircraft moved.</p>" + (rolled.length ? '<p class="note">Dice rolled for ' + esc(rolled.join(", ")) + ": results in their Log.</p>" : "") + (bad.length ? '<p class="neg">' + bad.map(esc).join("<br>") + "</p>" : "");
   }

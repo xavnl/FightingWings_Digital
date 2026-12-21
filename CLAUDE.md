@@ -1786,6 +1786,16 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
   l'étiquette. Rien à sauvegarder : `firesOf` déduit tout ; `updateFire` (updatePlane) refait les images si les feux changent, `fireTick` (loop) les anime (fixe si mouvements réduits).
 - Feu seulement ÉCRIT entre crochets (« Minor engine fire », p.mcarry) : dessiné, mais ses effets ne sont pas appliqués.
 
+## Notation « un FP par ligne » et bloc de tir collés (05t `cmCount`, `CM_INTO`, `cmShot`, 05q, 21/12/2026)
+
+- Exemple donné par l'utilisateur (Ki.27 Nate #3, John M.) : « H, BTL (1/1) 30L fall into 3725 NNW, Track C2 », « V = 0.3, OC = +0.0 », « Remain in CL », « 1V + 3H »,
+  « Power = 7 » (réglage retrouvé : maximum militaire, urgence, sinon la valeur). Avant : aucune de ces lignes de manœuvre n'était lue, et l'OC sans MC était perdu.
+- Bloc de tir après le mouvement (« Firing at C2 », « Tracking, Long Burst », « In Range 3 », « Combat Odds 1 : 4 », « Final Odds 1 : 1 », « Mod 0 ») : `cmSetShot` remplit l'onglet Combat (rien n'est tiré) ;
+  les chiffres écrits (`o.wr`, non gardé) y sont comparés à ceux de la page une fois le mouvement appliqué. « C2 » = seul ennemi n° 2 dont le type, constructeur ou surnom commence par C. Aussi dans un tour entier collé.
+- L'exemple est joué aux règles TIGER WINGS (CL, montée 1 par 100 ft, pas de MC, « 3ca » = decel de montée de la fiche) : hex, caps et tir identiques à la page, mais fin 10.1 / 4.5+ / −3.0 contre
+  10.3 / 4.0+ / −2.5 en FW (MC +0.2, montée 1.5 par 100 ft). Écart normal, à ne pas « corriger ». Les pas de nez TW (« P+2 to LVL ») ne sont pas lus.
+- Vérifié (port 8825) : 357 blocs des journaux relus avant / après, seuls l'OC et la puissance de 10 blocs de ce joueur changent ; tir de l'exemple identique (portée 3, 30°, 1-4 → 1-1, mod 0).
+
 ## Partage d'une partie (tools/share.py, 5/12/2026, comme Warbirds Digital)
 
 - `python tools/share.py "scenarios/Vicious Bees/Vicious Bees.json"` (depuis Application\, lance build.py) → `build/partage/<nom du JSON>/` :
