@@ -969,13 +969,18 @@
       //  30° du virage (celle qui le déclenche), pas forcément celle qui termine le facing ; rn>0 : c'est la partie
       //  « turn » (A, en tête) ; rn<0 : c'est la partie « roll » (A aussi, en tête, puisqu'elle porte L.rate et déclenche
       //  le virage dans la branche « rolling », 05d, avant même que la partie « turn » (B) ne s'exécute)
-      if (L.rn > 0) parts.push([Object.assign(A, T1, { fac: 0, tiff: L.tiff }), i, ""], [Object.assign(B, R1, { tfac: L.tfac || 0 }), i, "end"]);
-      else parts.push([Object.assign(A, R1, { tiff: L.tiff }), i, ""], [Object.assign(B, T1, { fac: L.tfac || 0 }), i, "start"]);
+      if (L.rn > 0) parts.push([Object.assign(A, T1, { fac: 0, tiff: L.tiff, mid: 1 }), i, ""], [Object.assign(B, R1, { tfac: L.tfac || 0 }), i, "end"]);
+      else parts.push([Object.assign(A, R1, { tiff: L.tiff, mid: 1 }), i, ""], [Object.assign(B, T1, { fac: L.tfac || 0 }), i, "start"]);
     });
+    // virage arrivé au bout de ses FPs sans facing choisi (5.2) : écrit « HT 3/3 — no facing taken » (et non « 5/3 ») ; averti
+    //  à la fin seulement si aucun facing ne suit (une ligne fusionnée fait son facing dans sa 2e partie, L.mid)
+    let noFac = null;
     parts.forEach(([L, i, join]) => {
       const h = Math.max(0, Math.round(+L.h || 0)), v = Math.max(0, Math.round(+L.v || 0)), n = h + v, act = L.act || "fly";
       const out = { h, v, act, txt: "", errs: [] };
       const lerr = t => { out.errs.push(t); err("line " + (i + 1) + ": " + t); };
+      const noFacTxt = x => L.mid ? "" : " — no facing taken" + (x ? " (" + x + " FP" + (x > 1 ? "s" : "") + " beyond)" : "") + ": choose the facing (5.2)";
+      const noFacWarn = (j, r) => { if (!noFac) noFac = { i: j, rate: r }; };
       const zero = act === "rv" || act === "free";
       lastFace = false;
       if (!n && !zero) lerr("no FP on this line");
@@ -1146,15 +1151,18 @@
             else {
               for (let k = 1; k < tfac; k++) turnTot.pos += chargeTurn(dd2, key2, turn.rate + " turn, extra 30°" + lowTxt(turn.rate) + " (4.2)");
               if (isInv(bank)) invPosFac += tfac;
-              face(tfac, td);
+              face(tfac, td); noFac = null;
               R.gUse.push({ rate: turn.rate, ng: false, n: tfac });
               if (turn.rate === "ET") R.etFac += tfac;
               txt += (txt ? ", " : "") + (tiffUsedThisLine ? "TIFF " : "") + chartPfx + turn.rate + td + " " + req + "/" + req + " " + td + (30 * tfac) + " to " + HEADINGS[head] + (tiffUsedThisLine ? " (6.6)" : "");
               turn = { rate: turn.rate, dir: td, ng: false, prog: 0, paid: false, second: splitNext(E, turn) };
               maneuvers++;
             }
+          } else if (req !== null && turn.prog >= req) {
+            txt += (txt ? ", " : "") + chartPfx + turn.rate + td + " turn " + req + "/" + req + noFacTxt(turn.prog - req);
+            noFacWarn(i, turn.rate);
           } else {
-            txt += (txt ? ", " : "") + chartPfx + turn.rate + td + " turn " + Math.min(turn.prog, Math.max(req || 0, turn.prog)) + "/" + (req === null ? "?" : req) +
+            txt += (txt ? ", " : "") + chartPfx + turn.rate + td + " turn " + turn.prog + "/" + (req === null ? "?" : req) +
               (tfac ? " — turn in progress, facing after " + (req === null ? "?" : req) + " FP" + (req > 1 ? "s" : "") + " (carried if the move ends, 5.2)" : "");
           }
         }
@@ -1202,7 +1210,8 @@
           if (!turn.paid) { turnTot[isNG ? "ng" : "pos"] += chargeTurn(dd, key, dtxt + ", 30° (4.2)"); turn.paid = true; }
           turn.prog += n; if (grav && !isInv(bank)) upTurn = true;
           const req = splitReq(E, turn);
-          txt = (isNG ? "NG " : "") + chartPfx + rate + dir + " " + Math.min(turn.prog, Math.max(req, turn.prog)) + "/" + req;
+          txt = (isNG ? "NG " : "") + chartPfx + rate + dir + " " + Math.min(turn.prog, req) + "/" + req;
+          if (!fac && turn.prog >= req) { txt += noFacTxt(turn.prog - req); noFacWarn(i, (isNG ? "NG " : "") + rate); }
           if (fac) {
             const maxFac = E.deg ? E.deg / 30 : 1;
             if (turn.prog < req) txt += " — turn in progress, facing after " + req + " FP" + (req > 1 ? "s" : "") + " (carried if the move ends, 5.2)";
@@ -1211,7 +1220,7 @@
               for (let k = 1; k < fac; k++) turnTot[isNG ? "ng" : "pos"] += chargeTurn(dd, key, dtxt + ", extra 30° (4.2)");
               if (!isNG && isInv(bank)) invPosFac += fac;
               if (isNG && !isInv(bank)) ngUprightFac += fac;
-              face(fac, dir);
+              face(fac, dir); noFac = null;
               R.gUse.push({ rate, ng: isNG, n: fac });
               if (rate === "ET") R.etFac += fac;
               txt = (tiffUsedThisLine ? "TIFF " : "") + (isNG ? "NG " : "") + chartPfx + rate + dir + " " + req + "/" + req + " " + dir + (30 * fac) + " to " + HEADINGS[head] + (tiffUsedThisLine ? " (6.6)" : "");
@@ -1306,6 +1315,7 @@
       out.note = (zero ? "" : (out.h && out.v ? out.h + "H/" + out.v + "V" : out.h ? out.h + "H" : out.v + "V") + (txt ? " " : "")) + txt + " (" + pName(pos) + ")";
       R.lines.push(out);
     });
+    if (noFac) warn("line " + (noFac.i + 1) + ": the " + noFac.rate + " turn has its FPs but no facing was taken: choose the facing on that line, otherwise the aircraft does not change heading (5.2)");
     if (mcLeft) mcStep(99);                                          // FPs encore à placer : le reste du MC
     // ---- H. contrôles de fin : FPs, VFPs du code, ordre en deux parties, reversal ----
     if (used !== fps) err("the lines use " + used + " FP" + (used > 1 ? "s" : "") + ", " + fps + " to play: all full FPs must be expended (3.5)");
