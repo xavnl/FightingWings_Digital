@@ -1297,7 +1297,7 @@
         //  rn>0 (join="end", 1re = virage fac:0, 2e = roulis + tfac, texte de la 2e gardé en entier) et rn<0
         //  (join="start", 1re = roulis + rate, 2e = virage + fac, texte de la 1re nettoyé puis celui de la 2e ajouté)
         if (o.tiff && !tiffUsedThisLine) txt = "TIFF " + txt.replace(/ \(6\.6\)$/, "") + " (6.6)";
-        out.txt = txt = join === "end" ? txt : o.txt.replace(/, (?:EZ|TT|HT|BT|ET)[LR] turn .*$/, "") + (txt ? ", " + txt : "");
+        out.txt = txt = join === "end" ? txt : o.txt.replace(/, [sg]?(?:EZ|TT|HT|BT|ET)[LR] turn .*$/, "") + (txt ? ", " + txt : "");
       }
       out.note = (zero ? "" : (out.h && out.v ? out.h + "H/" + out.v + "V" : out.h ? out.h + "H" : out.v + "V") + (txt ? " " : "")) + txt + " (" + pName(pos) + ")";
       R.lines.push(out);
@@ -1389,6 +1389,13 @@
       if (turn.carried && turn.prog >= req && !parts.some(([L]) => L.act === "turn" || L.act === "ngturn")) warn("carried turn met its FP requirement: it must face or be abandoned this move (5.2)");
       if (turn.prog) ncs.turn = { fps: turn.prog, ng: turn.ng, rate: turn.rate, dir: turn.dir, second: turn.second };
     }
+    //  écriture (convention des joueurs, 21/12/2026) : « HT 2/2 L30 to W » ; la lettre du côté (« HTL 1/2 ») seulement pour le virage reporté au tour suivant
+    let side1 = !!ncs.turn;
+    R.lines.slice().reverse().forEach(L => {
+      const t0 = L.txt || "", M = [...t0.matchAll(/(^|[ ,])([sg]?(?:EZ|TT|HT|BT|ET))[LR](?= (?:turn )?\d+\/[\d?])/g)]; let t = t0;
+      M.reverse().forEach(m => { if (side1) { side1 = false; return; } const i = m.index + m[0].length - 1; t = t.slice(0, i) + t.slice(i + 1); });
+      if (t !== t0) { L.txt = t; if (L.note) L.note = L.note.split(t0).join(t); }
+    });
     const sideNow = !bank || bank === 3 ? "" : bank < 0 ? "L" : "R";
     if (turn && !turn.prog && !turn.paid && turn.second && sideNow && (turn.dir === sideNow) === !turn.ng) {   // facing fini avec le mouvement : le cycle continue au tour suivant (5.2)
       ncs.cyc = { ng: !!turn.ng, rate: turn.rate, dir: turn.dir };

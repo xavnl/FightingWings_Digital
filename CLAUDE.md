@@ -759,6 +759,8 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
 
 ## Roulis étalé sur plusieurs lignes, texte collé (lot 13 ; src/js/05t-check-move.js, 05d, 05e, 12/12/2026)
 
+- **Lettre du côté (21/12/2026)** : virage terminé = « HT 2/2 L30 to W » ; « HTL 1/2 » seulement pour le virage reporté au tour suivant (et « 1HTL » dans les crochets).
+  Le moteur écrit toujours la lettre, puis l'enlève en fin de `simulate()` (`side1`). Les exemples « BTL 2/2 L30 » de ce fichier sont l'ancienne écriture, toujours lue.
 - Convention d'écriture de l'utilisateur : une manœuvre de plusieurs FPs tient sur UNE ligne, FPs groupés (« 1H/1V BTL 2/2 L30 to
   N », pas « 1H BTL 1/2 » puis « 1V BTL 2/2 … »). À suivre pour tout mouvement écrit pour lui ou pour un autre joueur.
 - « x/y » compte depuis le DÉBUT de la manœuvre : `cmActions(rest, lineFPs, ctx)` retire ce qui est déjà joué (ctx = roulis et
