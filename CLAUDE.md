@@ -1802,6 +1802,12 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
   10.3 / 4.0+ / −2.5 en FW (MC +0.2, montée 1.5 par 100 ft). Écart normal, à ne pas « corriger ». Les pas de nez TW (« P+2 to LVL ») ne sont pas lus.
 - Vérifié (port 8825) : 357 blocs des journaux relus avant / après, seuls l'OC et la puissance de 10 blocs de ce joueur changent ; tir de l'exemple identique (portée 3, 30°, 1-4 → 1-1, mod 0).
 
+## Mode debug (05n-debug.js, 22/12/2026, repris de Warbirds Digital)
+
+- Onglet Game, sous Multiplayer : case « Debug mode » = clics, valeurs saisies (mouvements collés compris), touches, erreurs, avec onglet, avion et tour ; copie de la partie au début et à chaque
+  nouveau tour (6 au plus). « Export debug log » = « FW debug - … .json », « Clear » en deux clics. Gardé par dossier (localStorage « fwd-debug: »), jamais dans la partie ; limité à 1,5 million
+  de caractères (DBG_CHARS) pour laisser la place à la partie. Le fichier contient la partie et ses fiches ADC : jamais dans le dépôt.
+
 ## Partage d'une partie (tools/share.py, 5/12/2026, comme Warbirds Digital)
 
 - `python tools/share.py "scenarios/Vicious Bees/Vicious Bees.json"` (depuis Application\, lance build.py) → `build/partage/<nom du JSON>/` :

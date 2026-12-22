@@ -30,6 +30,13 @@
       "autoPort": false
     },
     {
+      "name": "partage-jr14",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "8830", "--directory", "Application/build/partage/Jolly Rogers - turn 14"],
+      "port": 8830,
+      "autoPort": false
+    },
+    {
       "name": "partage-malta",
       "runtimeExecutable": "python",
       "runtimeArgs": ["-m", "http.server", "8829", "--directory", "Application/build/partage/Scrap over Malta"],

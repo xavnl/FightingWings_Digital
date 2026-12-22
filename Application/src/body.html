@@ -592,6 +592,18 @@
           and back to the referee, who may ask for combat orders, resolves the attacks and the end of turn checks, and starts the next turn.
           Save (export) the game file at the end of each phase and keep every file received and sent.</p>
       </section>
+      <section aria-labelledby="dbgTitle">
+        <h2 id="dbgTitle">Debug mode</h2>
+        <div class="actions" style="margin-top:0">
+          <label><input type="checkbox" id="dbgOn"> Debug mode</label>
+          <button type="button" id="dbgExport">Export debug log</button>
+          <button type="button" id="dbgClear">Clear debug log</button>
+          <span class="msg" id="dbgMsg" role="status"></span>
+        </div>
+        <p class="note" style="margin-top:8px">While ticked, the page notes every click, every value entered, the keys pressed and any error, with the tab, the selected
+          aircraft and the turn, plus a copy of the game at the start and at each new turn. If something goes wrong, click “Export debug log” and send the file.
+          Kept in this browser for this folder only, never in the game file.</p>
+      </section>
       <section aria-labelledby="dcTitle">
         <h2 id="dcTitle">Dice rolls <small>(every roll of the game, kept in the game file)</small></h2>
         <div class="actions" style="margin-top:0"><select id="dcSel" aria-label="Turn shown"></select><button type="button" id="dcCopy">Copy</button></div>
