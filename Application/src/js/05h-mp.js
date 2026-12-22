@@ -29,7 +29,7 @@
   const curMover = () => { const M = mpOf(); return M.step === "MPH" ? state.planes.find(p => p.id === M.order[M.idx]) : null; };
   function download(obj, name) {
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(obj, null, 1)], { type: "application/json" }));
+    a.href = URL.createObjectURL(new Blob([typeof obj === "string" ? obj : JSON.stringify(obj, null, 1)], { type: typeof obj === "string" ? "text/plain;charset=utf-8" : "application/json" }));
     a.download = name.replace(/[\\\/:*?"<>|]+/g, " "); document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
   const scenName = () => state.scen.name || "FW game";
@@ -155,6 +155,7 @@
         }
       }
     }
+    if (ref && ["MPH", "END", "CPO"].includes(step)) { h += oomTable(); acts.push(btn("oom", "OOM file for all players")); }
     if (step === "END") {
       const nd = declaredAttacks().length + declaredDef().length + declaredJett().length;
       h += '<div class="mpline">' + (ref ? "Combat Phase: request the players' combat orders if needed, resolve the declared attacks" + (nd ? " (" + nd + " to resolve)" : "") + ", roll the end of turn checks (Combat tab), then start the next game turn." : "Waiting for the referee (Combat Phase, end of turn).") + "</div>";
@@ -168,11 +169,12 @@
     const k = e.target.dataset.mp; if (!k) return;
     const M = mpOf();
     if (k === "send") sendGame("players");
+    if (k === "oom") sendOom();
     if (k === "orders") $("mpOrdersFile").click();
     if (k === "myorders") sendOrders();
     if (k === "init") {
       rollInitiative(); const O = orderOf(); M.order = O ? O.list.map(p => p.id) : []; M.idx = 0; mpAdvance("MPH");
-      const first = curMover(); sendGame(first ? first.owner || M.referee : "players"); if (first) select(first);
+      const first = curMover(); sendGame(first ? first.owner || M.referee : "players"); sendOom(); if (first) select(first);   // OOM (05i) : pour tous les joueurs
     }
     if (k === "pass") passMover();
     if (k === "midres") resolveMid();

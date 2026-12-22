@@ -36,11 +36,13 @@
   <li>When the players' declarations files arrive, click <b class="btn">Import orders…</b> and choose them (several at once if you like). The page checks that each file belongs to this game, this turn and this step, and takes only the orders of each player's own aircraft.</li>
   <li>Check the <b>Initiative</b> tab: tailing (✓ = allowed now, else the missing condition is written in red), formations in their parameters, out-of-control and unsighted aircraft.</li>
   <li>Click <b class="btn">Roll initiative and start the moves</b>. The page rolls each aircraft's D10 with its modifiers, breaks the ties, rolls the side rolls (fixed formations, H, M, out-of-control aircraft) and makes the order of movement (8.1).
-    The state at the roll (out of control, unsighted, fixed formation) is kept for the whole turn. It then saves the game file for the player of the first aircraft.</li>
+    The state at the roll (out of control, unsighted, fixed formation) is kept for the whole turn. It then saves two files: the game file for the player of the first aircraft, and the <b>order of movement (OOM)</b>, a text file to send to all the players (<code>… - GT3 - OOM - to all players.txt</code>). If the browser asks to allow several downloads, accept.</li>
+  <li>The OOM lists the tailing and the formations, then the aircraft already moved and those still to move, in order: initiative, position, pilot, player, ammunition left, hits. « TR » = tails that aircraft, « with » = moves with its leader, « U » = out of control, « SF » = simplified flight. Attacks declared by the players are never shown.</li>
 </ol>
 
 <h2 id="mph">2. Movement Phase</h2>
 <p>The game file goes from player to player in the order of movement; when two aircraft in a row are flown by the same player, there is no new file. You may move an aircraft yourself (a player who cannot answer, an aircraft flown by the referee): select it when it is its turn, plot and apply its move, then <b class="btn">Done: pass to next aircraft</b>.
+Your bar shows a summary table of the order of movement: click a line to select the aircraft. <b class="btn">OOM file for all players</b> makes the text file again, up to date with the game file you have. It is also in the Initiative tab, with <b class="btn">Copy the OOM</b> to paste it in an email.
 When the last aircraft has moved, the file comes back to you and the bar shows <b>Combat Phase — referee</b>.</p>
 
 <h2 id="cph">3. Combat Phase and end of turn</h2>

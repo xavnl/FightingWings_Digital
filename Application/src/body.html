@@ -101,6 +101,10 @@
         <div class="actions" style="margin-top:0"><button type="button" id="inRoll">Roll initiative</button></div>
         <div class="table-wrap" style="margin-top:8px"><table><thead><tr><th>#</th><th>Aircraft</th><th>Class</th><th>D10 + pilot = initiative</th><th>Note</th><th></th></tr></thead><tbody id="inOrder"></tbody></table></div>
         <p class="note" id="inSides" style="margin-top:6px"></p>
+        <div id="inOomBox" hidden>
+          <div class="actions"><button type="button" id="inOomSave">Save the OOM (.txt)</button><button type="button" id="inOomCopy">Copy the OOM</button></div>
+          <details class="paper"><summary>Order of movement (OOM) to send to all the players</summary><pre class="lines pbem" id="inOom"></pre></details>
+        </div>
         <p class="note" style="margin-top:6px">Lowest initiative moves first; ties are rolled again without modifiers (8.1). Order (8.1): X (fixed formations, side by side), H, M
           (side by side, lower side roll first), then F and L by load: overloaded F and L, loaded L, then normal L and normal or loaded F; unsighted aircraft last (8.1.2).
           U (out of control) aircraft move first in their class. A tailing aircraft or a wingman moves just after the aircraft it follows, in rank order.

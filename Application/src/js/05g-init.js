@@ -280,6 +280,7 @@
     return why;
   }
   function renderInit() {
+    renderOom();                                                       // ordre de mouvement à publier (05i)
     const I = initOf(), O = orderOf(), A = alive();
     $("inTurn").textContent = "Game turn " + state.turn + (state.scen.len ? " / " + state.scen.len : "");
     ["blue", "red"].forEach(sd => { const el = $("inBoost-" + sd); if (document.activeElement !== el) el.value = (state.boost || {})[sd] || ""; });

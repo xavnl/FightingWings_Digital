@@ -65,7 +65,7 @@
           I.push({ t: "Wait for the players' " + ORD_NAME[step] + " files" + (wait.length ? ': <span class="warn">waiting for ' + wait.map(esc).join(", ") + "</span>" : ': <span class="ok">all received</span>') + ". Open them with « <b>Import orders…</b> ».", go: "mp:orders", done: !wait.length });
         }
         I.push(...my.map(own));
-        I.push(dec ? { t: "« <b>Roll initiative and start the moves</b> »: it also downloads the game file for the player who moves first.", go: "mp:init", done: false } :
+        I.push(dec ? { t: "« <b>Roll initiative and start the moves</b> »: it also downloads the game file for the player who moves first, and the order of movement (<b>OOM</b>, a text file) for all the players.", go: "mp:init", done: false } :
           { t: "« <b>Resolve declared attacks</b> ».", go: "mp:cbres", done: false });
         R.act = true;
       } else if (!my.length) R.wait = "Nothing to do: you have no aircraft in play. Wait for the referee's next file.";
@@ -78,6 +78,7 @@
     }
     if (step === "MPH") {
       const p = curMover(), later = M.order.slice(M.idx + 1).map(id => state.planes.find(x => x.id === id)).filter(q => q && !q.status), nx = later[0];
+      if (ref && p) I.push({ t: "Send the order of movement to all the players: the button downloads <i>" + esc(scenName() + " - GT" + state.turn + " - OOM - to all players.txt") + "</i>. Send it again later to show who has moved.", go: "mp:oom", done: null });
       if (!p) R.wait = "Movement Phase: no aircraft to move.";
       else if (ref && (midPend() || mpOf().hold)) {
         const md = !midPend();
@@ -125,7 +126,7 @@
     R.items.push(WTD_SAVE);
     return R;
   }
-  const WTD_LBL = { send: "Send", orders: "Import…", myorders: "Send", init: "Roll", pass: "Pass on", cbres: "Resolve", cpo: "Request", next: "Next turn", midres: "Resolve" };
+  const WTD_LBL = { send: "Send", orders: "Import…", myorders: "Send", init: "Roll", oom: "Send", pass: "Pass on", cbres: "Resolve", cpo: "Request", next: "Next turn", midres: "Resolve" };
   const wtdLabel = g => { const [k, a] = g.split(":"); return k === "mp" ? WTD_LBL[a] : k === "send" ? "Send" : k === "ph" ? "Next" : k === "sel" ? "Select" : "Open"; };
   const wtdKey = () => { const M = mpOf(); return (mpOn() ? [M.gid, state.turn, M.step, M.idx, M.hold || "", meName()] : ["solo", state.turn, phStep()]).join("|"); };
   function renderWtd() {
