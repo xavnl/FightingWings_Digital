@@ -1,6 +1,6 @@
   // ================= Ordre de mouvement publié par l'arbitre (« OOM », 22/12/2026, demande de l'utilisateur) =================
   //  Texte à envoyer à tous les joueurs (format habituel des arbitres PBEM) : notes, avions déjà bougés, avions à bouger, dans l'ordre :
-  //   « 4.0 = Zero #4 = 3932 N, 9.8, 4.5, LB, -2.0, LVL / Regular - Xavier, wingman (ammo left N1 3.5; W2 jam) (2H/0C) <<< Up Next »
+  //   « 4.0 = Zero #4 = 3932 N, 9.8, 4.5, LB, -2.0, LVL / Regular - Xavier, wingman (ammo used N1 3/6, W2 jam) (2H/0C) <<< Up Next »
   //  et tableau récapitulatif dans la barre multijoueur de l'arbitre. Tout est déduit de la partie : rien à sauvegarder. Les tirs déclarés
   //  (secrets) n'y figurent jamais.
   const OOM_CLS = { X: "X", H: "H", M: "M", unsighted: "unsighted" };
@@ -20,15 +20,17 @@
   }
   const oomRole = p => wingmenOf(p).length ? "leader" : leaderOf(p) ? "wingman" : "";
   const oomPos = p => posName(p) + " " + HEADINGS[p.head] + ", " + altName(p.alt) + ", " + speedText(p) + ", " + BANKS[p.bank] + ", " + signed(p.acc) + ", " + pitchName(p.pitch, p.bank);
-  //  munitions RESTANTES (les crochets de la ligne de position donnent, eux, les munitions tirées) ; ailes gauche et droite réunies si égales
+  //  munitions CONSOMMÉES sur le total de départ, comme les crochets de la ligne de position (« 3MG » des arbitres = 3 tirées) ; arme pleine et
+  //  en état : rien d'écrit ; ailes gauche et droite réunies si égales
   function oomGuns(p) {
     const a = adcOf(p), S = {};
     ((a && a.guns) || []).forEach(g => {
       const out = (p.gunsOut || []).includes(g.id), left = p.ammo && p.ammo[g.id] !== undefined ? p.ammo[g.id] : g.ammo, s = g.id.split("-")[0];
-      (S[s] = S[s] || []).push([g.id, out ? ((p.jamDef || {})[g.id] > 0 ? "jam" : "out") : fmt1(left).replace(/\.0$/, "")]);
+      const u = Math.round((g.ammo - left) * 10) / 10;
+      (S[s] = S[s] || []).push([g.id, [u > 0 ? u + "/" + (g.mags ? g.mags[0] + "x" + g.mags[1] : g.ammo) : "", out ? ((p.jamDef || {})[g.id] > 0 ? "jam" : "out") : ""].filter(Boolean).join(" ")]);
     });
-    const L = Object.keys(S).flatMap(s => S[s].every(x => x[1] === S[s][0][1]) ? [[s, S[s][0][1]]] : S[s]).map(x => x.join(" "));
-    return L.length ? "ammo left " + L.join(", ") : "";
+    const L = Object.keys(S).flatMap(s => S[s].every(x => x[1] === S[s][0][1]) ? [[s, S[s][0][1]]] : S[s]).filter(x => x[1]).map(x => x.join(" "));
+    return L.length ? "ammo used " + L.join(", ") : "";
   }
   function oomState(p) {
     const s = [p.load, p.mcarry.trim(), firesOf(p).length ? "on fire" : "", isSevere(p) ? "severely damaged" : "", p.wia ? "pilot wounded" : ""];

@@ -1813,7 +1813,7 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
 - Demande de l'utilisateur, d'après le message habituel des arbitres (`Bureau\T14 OOM.txt`). « Roll initiative and start the moves » enregistre maintenant deux fichiers : la partie (premier joueur) et
   « … - GT14 - OOM - to all players.txt » (tous). Refait à tout moment : barre de l'arbitre, « What to do now? », onglet Initiative (aussi en solo : enregistrer, copier, aperçu).
 - `oomText` / `oomTable` (tableau récapitulatif dans la barre de l'arbitre) déduisent tout de la partie ; jamais les tirs déclarés (secrets). Ordre = `mp.order` en multijoueur, sinon `orderOf()`.
-- Munitions RESTANTES (« ammo left », comme le modèle), alors que les crochets d'une ligne de position donnent les munitions tirées. « <<< Up Next » : un seul avion (le fichier de partie passe un par un).
+- Munitions CONSOMMÉES (utilisateur : « 3MG » = 3 munitions tirées sur le total de départ) : « ammo used W1 1/9 », comme les crochets d'une ligne de position ; rien d'écrit pour une arme pleine. « <<< Up Next » : un seul avion (le fichier de partie passe un par un).
 
 ## Partage d'une partie (tools/share.py, 5/12/2026, comme Warbirds Digital)
 
