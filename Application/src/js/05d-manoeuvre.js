@@ -211,7 +211,7 @@
   //  manœuvre exclu si « only have up or landing setting » (Gladiator Mk.II) ou « no maneuver setting » ; train fixe détecté
   //  par « fixed landing gear » (D3A2 Val, Gladiator Mk.II, I-15bis) ou « floats ».
   const hasFlaps = p => { const n = (adcOf(p) || {}).notes || ""; return /flap/i.test(n) && !/\bno\s+flaps?\b/i.test(n); };
-  const hasMvrFlaps = p => hasFlaps(p) && !/only\s+have\s+up\s+or\s+landing|no\s+maneuver\s+setting/i.test((adcOf(p) || {}).notes || "");
+  const hasMvrFlaps = p => hasFlaps(p) && !/(?:only\s+have|have\s+only)\s+up\s+or\s+landing|no\s+maneuver\s+setting/i.test((adcOf(p) || {}).notes || "");
   const hasGear = p => !/fixed\s+(landing\s+)?gear|\bfloats?\b/i.test((adcOf(p) || {}).notes || "");
   const flapLv = f => f === "land" ? 2 : f === "mvr" ? 1 : 0;
   const flapTarget = p => hasFlaps(p) ? (p.mv && p.mv.flaps) || "" : "";

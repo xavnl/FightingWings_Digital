@@ -125,7 +125,10 @@ PAINT_ID = {
             # Dark Green / Dark Earth de la RAF (la fiche dit « Finland (U.K.) ») ; MC.200 = sable tacheté de vert sombre.
             "hurricane-mk-ia-trop": ((123, 95, 66), (174, 143, 99), (150, 184, 196), (174, 143, 99)),
             "gladiator-mk-ii": ((85, 92, 62), (125, 92, 58), (160, 170, 181)),
-            "mc-200-saetta": ((214, 188, 122), (120, 108, 62), (178, 184, 188), (214, 188, 122))}
+            "mc-200-saetta": ((214, 188, 122), (120, 108, 62), (178, 184, 188), (214, 188, 122)),
+            # A6M5 et Spitfire Mk.VC (Trop., RAAF) (23/12/2026) : tons choisis d'après leurs pions (vert sombre ; vert et gris)
+            "a6m5-zero": ((92, 110, 78), (78, 94, 66), (196, 196, 176)),
+            "spitfire-mk-vc-trop-raaf": ((86, 94, 78), (112, 116, 114), (160, 170, 181))}
 # dessus (face « dessus » seulement) : pion Vassal à utiliser, quand counter_for() choisirait mal tout seul.
 # A6M3, D3A2 : build/data/counters.js n'a que des variantes datées « A6M3 1943 », « D3A2 1942 »…, jamais une entrée
 # « A6M3 » / « D3A2 » toute seule comme pour A6M2 ou F4U-1D (counter_for() ne trouve rien) — mêmes pions déjà utilisés
@@ -134,7 +137,8 @@ PAINT_ID = {
 # (hurriit) est le camouflage EUROPÉEN, faux pour cette variante désertique — hurriiegyptt (même groupe de pions,
 # théâtre Égypte/désert) choisi à la place.
 COUNTER_ID = {"a6m3": "a6m3bvillet", "d3a2-val": "d3a2coral1942top", "hurricane-mk-iib-trop": "hurriiegyptt",
-              "hurricane-mk-ia-trop": "hurricanemki2t", "gladiator-mk-ii": "gladiatormkiit", "mc-200-saetta": "mc200africat"}
+              "hurricane-mk-ia-trop": "hurricanemki2t", "gladiator-mk-ii": "gladiatormkiit", "mc-200-saetta": "mc200africat",
+              "a6m5-zero": "a6m5top", "spitfire-mk-vc-trop-raaf": "spitmkvctop"}
 # fiches en image (PNG) ou scannées, dont la zone des 3 vues n'est pas celle de ZONE (20/12/2026) : zone en fractions de la
 # page (gauche, haut, droite, bas), choisie pour ne contenir ni texte ni cadre ; image ramenée à 8,5 pouces de large à DPI
 ZONE_ID = {"mc-200-saetta": (0.428, 0.035, 0.97, 0.302), "hurricane-mk-ia-trop": (0.430, 0.046, 0.965, 0.312),

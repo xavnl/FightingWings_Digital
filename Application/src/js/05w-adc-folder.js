@@ -11,14 +11,16 @@
     const pdfs = Array.from(files).filter(f => /\.pdf$/i.test(f.name));
     $("scAdcMsg").textContent = "Reading…";
     adcFolderCards = [];
-    let fail = 0, rc = 0;
+    const bad = []; let rc = 0;
     for (const f of pdfs) {
       try {
         const rows = await window.FWD_ADC_READER.rowsOfFile(new Uint8Array(await f.arrayBuffer()));
         const card = window.FWD_ADC_READER.parseCard(rows);
+        // fiche scannée dont le texte est absent ou troué (23/12/2026) : écartée, un avion volerait avec des valeurs manquantes
+        if (!card.name || Object.keys(card.perf || {}).length < 4) throw new Error("incomplete");
         card.file = f.webkitRelativePath || f.name; adcPdfKeep(f);
         adcFolderCards.push(card); rc += rcFill(card);
-      } catch (e) { fail++; }
+      } catch (e) { bad.push(f.name); }
     }
     // avions déjà en jeu sans fiche (partie reçue ou créée sans les PDF) : la fiche de leur type, par nom
     const got = state.planes.filter(p => !adcOf(p)).filter(p => {
@@ -28,7 +30,7 @@
     });
     if (got.length) refreshAdcOptions(); refresh();   // liens vers les PDF (onglet ADC)
     $("scAdcMsg").textContent = adcFolderCards.length + " data card(s) read" +
-      (fail ? " (" + fail + " file(s) could not be read, skipped)" : "") + " from " + pdfs.length + " PDF(s) in the folder. " +
+      (bad.length ? " (" + bad.length + " file(s) skipped, scanned image or incomplete text: " + bad.slice(0, 5).join(", ") + (bad.length > 5 ? "…" : "") + ")" : "") + " from " + pdfs.length + " PDF(s) in the folder. " +
       (got.length ? got.length + " aircraft in play got their data card (matched by name: check them in the Aircraft tab). " : "") + (rc ? "Rechargeable guns added to the cards already in this game. " : "") + "Create aircraft below: a matching type gets its data card automatically.";
   }
   // avion → fiche, par nom (même principe que counterFor : la désignation de la fiche, sans son constructeur ni son
@@ -36,10 +38,10 @@
   // pour le camp — 05u scPdfNation). Une abréviation de scénario trop différente du nom de la fiche (« PAF Temp. II »
   // contre une fiche « Tempest Mk.II ») n'est pas reconnue : cas rare laissé de côté, fiche à assigner à la main.
   function adcBestMatch(name, list) {
-    const n = normName(String(name || "").replace(/^[A-Z]{2,4}\s+(?=[A-Za-z])/, ""));
+    const noOp = s => String(s || "").replace(/^[A-Z]{2,4}\s+(?=[A-Za-z])/, ""), n = normName(noOp(name));
     let best = null, bestLen = -1;
     list.forEach(card => {
-      const m = normName(shortName(card));
+      const m = normName(noOp(shortName(card)));   // « RAAF Spitfire Mk.VC / Trop. » : code d'opérateur ignoré aussi sur la fiche
       if (m && n.startsWith(m) && m.length > bestLen) { best = card; bestLen = m.length; }
     });
     return best;

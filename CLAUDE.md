@@ -1823,6 +1823,8 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
   "ADC/" pour le lien de l'onglet ADC), ADC/<pays>/ = fiches des avions, Manuals/, README.txt (anglais, liste des avions et joueurs),
   et `build/partage/<nom>.zip` à envoyer (Vicious Bees ≈ 3,6 Mo). Prévisualisation : config « partage-vb » (port 8823).
 - Après une correction de la page, relancer share.py pour les dossiers déjà envoyés.
+  Vicious Bees : partir d'une copie, nommée « Vicious Bees.json », du fichier de partie du tour voulu (tour 3 « corrected » le 23/12/2026).
+  Prévisualisation de tous les dossiers : config « partage-tous » (port 8832).
 - Fiches absentes du JSON (Jolly Rogers, plus ancien que le lot 8) : share.py les prend dans build/data/adc.js et les met dans l'adcLib de la
   page partagée ; le JSON n'est pas modifié. Prévisualisation : config « partage-jr » (port 8828).
 
@@ -1849,6 +1851,19 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
   en texte. Hurricane : fiche Mk.IA (Trop.), hélice Rotol. Partage : share.py, prévisualisation « partage-malta » (port 8829).
 - Minibox des trois fiches de `adc_manual` : extract_boxes.py lit maintenant les fiches PNG ou scannées (`ZONE_ID`, zone des 3 vues en fractions
   de la page) ; `no_text` retire le nom imprimé sur le pion (les Minibox d'avant ne sont pas refaites) ; `GAP_ID` a un `min_h`.
+
+## Scénario TestFW A6M5 / Spitfire Mk.VC, partage sans fiches, fiches scannées (23/12/2026)
+
+- `scenarios/TestFW - A6M5 vs Spitfire/` : départ neutre de TestFW ; 2 Spitfire bleus (John), 2 A6M5 rouges (Xavier). Partage :
+  `python tools/share.py "<JSON>" --sans-fiches` (demande de l'utilisateur : page vide, ni valeurs ni dossier ADC ; chaque joueur montre son
+  dossier avec « Select ADC folder »). Prévisualisation « partage-zero-spit » (port 8831).
+- Fiches SCANNÉES illisibles par la page : `tools/readable_pdf.py` refait le PDF, même image et même nom, avec un texte invisible recopié à la main
+  dans `adc_manual/pdf/<nom>.txt` (hors dépôt) → `build/ADC lisibles/`. Faits : A6M5 Zero, Spitfire Mk.VC (Trop., RAAF). Autres scans sans
+  texte dans `Documents\Wargames\Air War\Fighting Wings\ADCs` : Bf 109F-2-R3, G-6-R3, F1M2, I-16 Type 18 et 24, Gladiator Mk.II, P-40E, C.202.
+- `Select ADC folder` écarte et nomme une fiche sans texte ou à moins de 4 bandes d'altitude ; code d'opérateur (« RAAF ») ignoré aussi sur la fiche.
+- « Speeds in ( ) allowed only if emergency power used » (`emParen`, 05rb) et « Flaps have only up or landing » (`hasMvrFlaps`) lus.
+- Minibox des deux avions faites par `box()` sur les scans (absents de `build/data/adc.js` : extract_boxes.py seul ne les refait pas).
+- Manuels : à relire à chaque fonction ajoutée ou RETIRÉE (« Game › Scenarios », retiré le 12/12, y était encore).
 
 ## Repris tel quel de Tiger Wings
 

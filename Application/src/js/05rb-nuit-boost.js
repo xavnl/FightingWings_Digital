@@ -27,10 +27,12 @@
       2 * E.filter(e => e.out || e.loss > 1).length > E.length ? "most engines cannot use emergency power" : (p.bst || {}).dead ? "lost for the rest of the flight" : c.sup && boostMin(p) >= c.sup ? "supply exhausted" : "";
     return { kind: c.kind, ok: !why, why, v: why ? 0 : powerMax(p, band, speed, "boost") };
   }
+  //  « Speeds in ( ) allowed only if emergency power used » sur une fiche sans surpuissance (Spitfire Mk.VC, 23/12/2026)
+  const emParen = a => /speeds?\s+in\s+\(\s*\)\s+(?:allowed|available)\s+only\s+(?:if|in|with)\s+emergency/i.test((a && a.notes) || "");
   //  vitesse maxi listée selon le réglage : ( ) ou [ ] avec la surpuissance, ( ) en urgence si la fiche le dit
   function maxRaw(p, band, setting, boost) {
-    const a = adcOf(p), c = boostCard(a), x = c && a.perf[band] && a.perf[band].max;
-    return x && x.alt !== undefined && (boost || (setting === "emer" && c.emMax && !x.sq)) ? x.alt : perfRaw(p, band, "max");
+    const a = adcOf(p), c = boostCard(a), x = (c || emParen(a)) && a.perf[band] && a.perf[band].max;
+    return x && x.alt !== undefined && (boost || (setting === "emer" && (c ? c.emMax : true) && !x.sq)) ? x.alt : perfRaw(p, band, "max");
   }
   //  fin du mouvement : produit consommé, risque pour le moteur (conditions propres à chaque fiche)
   function boostEnd(p, R) {

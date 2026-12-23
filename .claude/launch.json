@@ -44,6 +44,20 @@
       "autoPort": false
     },
     {
+      "name": "partage-zero-spit",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "8831", "--directory", "Application/build/partage/TestFW - A6M5 vs Spitfire"],
+      "port": 8831,
+      "autoPort": false
+    },
+    {
+      "name": "partage-tous",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "8832", "--directory", "Application/build/partage"],
+      "port": 8832,
+      "autoPort": false
+    },
+    {
       "name": "test",
       "runtimeExecutable": "python",
       "runtimeArgs": ["-m", "http.server", "8825", "--directory", "Application/build/dist"],

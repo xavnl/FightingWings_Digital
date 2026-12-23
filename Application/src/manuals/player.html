@@ -20,8 +20,11 @@ The game rules are those of the Fighting Wings rule book (third edition) and its
 
 <h2 id="start">Before the first turn</h2>
 <ol>
-  <li>Open <code>flight-table.html</code> in Chrome, Edge or Firefox (double-click). Keep the folders <code>maps</code>, <code>counters</code> and <code>boxes</code> next to it.</li>
+  <li>Open <code>flight-table.html</code> in Chrome, Edge or Firefox (double-click). If you received a zip, extract it first. Keep the <code>Manuals</code> folder next to the page. No internet connection is needed.</li>
   <li>The page keeps the game in your browser, one game per folder: always open the page from the same folder.</li>
+  <li><b>Load your data cards.</b> Unless they were sent with the game, the page contains none: <b>Scenario</b> tab, <b class="btn">Select ADC folder…</b>, then the folder where you keep your data cards in PDF (its subfolders are read too). Nothing is sent anywhere. Each aircraft without a card gets the one of its type, by its name: check it in the <b>ADC</b> tab. Without cards, moves and attacks cannot be checked.
+    <br>A card that is only a scanned image, or whose text is incomplete, is skipped and named in the message. If an aircraft stays without a card, select it and use <b>ADC › Read a data card (PDF)</b>.</li>
+  <li>The cards you have read are kept in your game and in the game files you export. <b>New game…</b> forgets them.</li>
   <li>When the referee's first game file arrives, click <b class="btn">Import game file…</b> (bar under the tabs, or <b>Game</b> tab) and choose it.</li>
   <li>In <b>Game › Multiplayer (PBEM)</b>, set <b>This copy is played by</b> to your name. Everything else (players, referee, who flies which aircraft) is set by the referee and comes with the game file.</li>
 </ol>
@@ -82,6 +85,8 @@ Initiative modifiers: Recruit −4, Green −2, Veteran, Ace, Hero +1 each, hero
     <li><b>Variant armament</b>: some data cards give other guns in ( ) or attack factors after a slash. Tick <b>Aircraft › Variant armament</b> to use them; the page also applies the power, speed and banking changes written in the notes of the card.</li>
 <li><b>Simplified flight</b> (16.5): for aircraft that only cruise, such as bombers. Tick it in the Initiative tab before the roll, or choose it next to the power. There is no accel or decel to count: only EZ and TT turns, slips and skids without facing change, and the nose and the bank change by one step at the end of the move. These aircraft do not roll for initiative and move first in their class. You can go back to normal flight on any turn.</li>
     <li><b>Flaps down</b> (5.8.1): + 1 decel for each 30° turned and each pitch step, on top of their decel of the turn; not for a gifted pilot.</li>
+    <li><b>Flaps and landing gear</b> (5.8.1, 16.3.1): maneuver flaps lower the minimum turn speeds by 0.5, landing flaps also lower the minimum speed, from the turn after they are lowered. Only the settings of your data card are offered. Flaps and gear cannot both move in the same turn, and too much speed damages them.</li>
+    <li><b>Hammerhead</b> (7.0): a move that ends in a vertical climb within 0.5 of the minimum speed offers <b>Declare Hammerhead at end of this move</b>. The page rolls it at the start of your next move: 60 or less reverses the aircraft into a vertical dive, more is a stall. No fixed gun attack and no jettison on the turn you declare it.</li>
     <li><b>Hills and balloons</b> (16.1, 16.4): the page checks every hex of your move. Touching the ground is a crash; crossing a balloon's hex at its altitude or lower is a D10 roll for the cables when you apply the move.</li>
     <li><b>Ground targets</b> (18 to 21): once your aircraft has moved, <b>Combat › Attacks on ground targets</b> offers strafing, rockets and bombs. The page counts your aiming from your last moves, checks the release point and the field of fire, and shows the modifiers. Strafing may also be placed during your move (« When »). In a game by e-mail, press <b class="btn">Declare attack</b>: the referee rolls. One ground attack per turn, and no air-to-air attack the same turn.</li>
     <li><b>Bombs</b>: they may explode one or more turns after the release; keep clear of their <b>blast zone</b> (20.8), drawn in orange. Write the number first in the Aircraft tab (« 2 x 250 kg ») to drop some of them only.</li>
@@ -100,6 +105,7 @@ Initiative modifiers: Recruit −4, Green −2, Veteran, Ace, Hero +1 each, hero
     <tr><td>Reversal (when the FATT code says « RV », no FP) ; Free facing after a transition through steep or vertical attitudes (no FP, « TIF » in the Log)</td><td>6.4, 6.6</td></tr>
   </tbody>
 </table>
+<p>A roll between LB and IL, or between RB and IR, may count for a turn at the same time (5.2): choose the turn rate next to the roll. After a transition of two steps or more through steep or vertical attitudes, <b>TIFF: 30° free (6.6)</b>, next to a turn, makes 30° of it free of decel. An « s » or « g » before the rate (« sBT », « gHT ») means that the page used the Turn Chart at your speed − 1.0 (5.5: steep or vertical flight, or turn with gravity).</p>
 <p>Each line shows its notation and the hex reached. On the map, the planned path is drawn in dots. Problems are written in red: fix them before going on.
 At the bottom, the page adds up the accel and decel points and shows the <b>End Line</b>: position, speed and carries at the end of the move.</p>
 <h3>Turn stall (4.6)</h3>
@@ -154,7 +160,7 @@ At the bottom, the page adds up the accel and decel points and shows the <b>End 
   <li><b>Save at the end of each phase</b>: keep every game file you receive and send. If something goes wrong, the game can be taken up again from the last file.</li>
   <li>The <b>Log</b> tab shows your moves and shots in the PBEM format, ready to copy into an email.</li>
   <li>The <b>ADC</b> tab shows your aircraft's data card, with the line of its altitude band and the column of its speed highlighted.</li>
-  <li>The camera bar on the map: <b>Overview</b>, <b>3D view</b>, <b>Top</b>, <b>Center</b>, and the aircraft models (Minibox or counters). An aircraft on fire shows flames and smoke until the fire goes out (small and grey for a minor fire, large and black for a major or fuel fire), and its label reads FIRE. A fire only written in the brackets of the position line (&ldquo;Minor engine fire&rdquo;) is shown too, but the page does not apply its effects. North is up. Wheel: zoom; drag: turn the view; right-drag: move it.</li>
+  <li>The camera bar on the map: <b>Overview</b>, <b>3D view</b>, <b>Top</b>, <b>Center</b>, the <b>Trails</b> of the last turns, the <b>Stems</b> down to the map, the aircraft models (Minibox or counters) and their <b>Labels</b>. <b>Level</b> puts the selected aircraft level in the middle and turns the map around it; <b>Compass</b> then draws its horizontal and vertical arcs, to judge a field of fire. An aircraft on fire shows flames and smoke until the fire goes out (small and grey for a minor fire, large and black for a major or fuel fire), and its label reads FIRE. A fire only written in the brackets of the position line (&ldquo;Minor engine fire&rdquo;) is shown too, but the page does not apply its effects. North is up. Wheel: zoom; drag: turn the view; right-drag: move it.</li>
   <li><b>Readable text</b> (top of the panel) makes the figures larger and easier to tell apart.</li>
   <li>Something looks wrong? Tick <b>Game › Debug mode</b>, do it again, then <b class="btn">Export debug log</b> and send the file.</li>
 </ul>

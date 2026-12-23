@@ -19,13 +19,15 @@
 
 <h2 id="setup">Setting up the game</h2>
 <ol>
-  <li><b>Game › Scenarios</b>: start the scenario (click <b class="btn">Start scenario</b> twice), or set up the aircraft in the <b>Aircraft</b> tab: data card, counter, pilot quality, ace, hero, crack shot,
+  <li>Start from one of these: a game folder already prepared (the page opens on its scenario); a game file (<b>Game › Import game file…</b>); or the PDF of a scenario you own (<b>Scenario › Open scenario (PDF)</b>: choose the scenario, check the aircraft and their sides, then <b class="btn">Create these aircraft</b>; pilots, loads, formations and special rules stay to be set by hand).</li>
+  <li><b>Data cards</b>: the page contains none. <b>Scenario › Select ADC folder…</b> reads the PDFs of your folder and gives each aircraft the card of its type, by its name; do it before creating aircraft from a scenario PDF, or after. The cards read are kept in the game file, so a player who imports your file has them too. Scanned cards without text are skipped and named.</li>
+  <li>Complete the aircraft in the <b>Aircraft</b> tab: data card, counter, pilot quality, ace, hero, crack shot,
     formation leader and, on each leader, the formation type (fixed or flexible) and « no radio »; then the position line of each aircraft (for example
     <code>D3A2 #1 (Tapper), 2735, SE, 14.0, 5.0+, LV, 0.0, LVL, [loaded]</code>), or <b>Paste position lines</b>. The page counts what is written in the brackets: load, ammunition used (<code>W1 1/9</code>, <code>LG 1/5x5</code>), hits and critical hits (<code>1H/0C</code>). A whole turn of moves goes in Maneuver › « Moved on paper instead? »: for each aircraft the page lists the overstress, black-out and landing dice still to be thrown; untick « roll here » if they were already thrown.
     Nothing written = nothing changes; write <code>[unloaded]</code> when the bombs are gone.</li>
   <li><b>Scenario</b> tab: name, game length, special rules, map and its base altitude; <b>clouds</b> (typed, or rolled on the weather table, 16.2) and the <b>territory below</b>, used for the fate of crews who bail out; the <b>year</b> (it limits ramming attacks) and the <b>surprised side</b> (14.6); the <b>ground level</b>, <b>hills</b> (hex:height) and <b>barrage balloons</b> (16.1, 16.4).</li>
   <li><b>Game › Multiplayer (PBEM)</b>: tick <b>Multiplayer game</b>; write the <b>Players</b> (your name included), choose the <b>Referee</b> (you), set <b>This copy is played by</b> to your name, and choose who flies each aircraft (<b>Flown by</b>).</li>
-  <li>Send the game folder (the page with its <code>maps</code>, <code>counters</code> and <code>boxes</code> folders) to the players, then the first game file: <b class="btn">Send game file to players</b> in the bar.</li>
+  <li>Send the game folder (<code>flight-table.html</code> and its <code>Manuals</code> folder, usually as a zip) to the players, then the first game file: <b class="btn">Send game file to players</b> in the bar.</li>
 </ol>
 
 <p><b class="btn">What to do now?</b> (top of the page) lists your actions for the current step, in order, with a button for each one.</p>
@@ -83,6 +85,7 @@ and a pilot killed, missing or taken prisoner his crew VP (13.2); a crewman resc
   <li>A move applied by mistake: select the aircraft, <b>Maneuver › Undo apply</b>.</li>
   <li>A position to correct: <b>Aircraft</b> tab, edit the position line and press Enter.</li>
   <li>An aircraft removed from play by mistake: <b>Aircraft</b> tab, <b class="btn">Back in play</b>.</li>
+  <li>Aircraft too close to the edge of the map: <b>Map › Shift all aircraft</b> moves them all, with their trails, the same number of hexes.</li>
   <li>Going back to an earlier phase: <b class="btn">Import game file…</b> with the file saved at the end of that phase.</li>
 </ul>
 

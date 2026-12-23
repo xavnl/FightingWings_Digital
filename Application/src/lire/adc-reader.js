@@ -65,6 +65,7 @@
     if (!pdfjs) throw new Error("PDF reader not loaded");
     const doc = await pdfjs.getDocument({ data: bytes, disableFontFace: true, isEvalSupported: false }).promise;
     const page = await doc.getPage(1), rows = await rowsOfPage(page);
+    if (!rows.length) throw new Error("this PDF is a scanned image without any text");
     try { rows.under = await underlinesOfPage(page); } catch (e) { rows.under = null; }   // illisible : case à cocher dans l'onglet ADC
     return rows;   // tout est sur la page 1 (comme tools/extract_adc.py, -f 1 -l 1)
   }
@@ -158,7 +159,7 @@
     card.country = field(t, "Country:\\s*(.+?)(?:\\s{2,}|$)", s => s.trim(), "");
     card.entry = field(t, "Service Entry Date:[ ]*(.+?)[ ]*$", s => s.trim(), "");
     [["type", "A/C Type"], ["engine", "Engine\\(s\\)"], ["enginePower", "Eng\\. Pwr"], ["crew", "A/C Crew"],
-      ["maxSpeed", "Max Speed"], ["ceiling", "Max Ceiling"]].forEach(([k, lab]) => {
+      ["maxSpeed", "Max(?:imum)? Speed"], ["ceiling", "Max(?:imum)? Ceiling"]].forEach(([k, lab]) => {
       card[k] = field(t, lab + ":\\s*(.+?)(?:\\s{3,}|\\n)", s => s.trim(), "");
     });
     // équipage sur deux lignes (G3M : « Two pilots, bombardier-nav. (FG), » puis « radioman (TT), 3 x gunners. »)
