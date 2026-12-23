@@ -249,8 +249,9 @@ table.adct.oomtab th, table.adct.oomtab td { text-align: left; }
 .wtdhead button { margin-left: auto; }
 .wtdwait { margin: 6px 0; }
 .wtdlist { margin: 6px 0 0; padding: 0; list-style: none; }
-.wtdlist li { display: flex; align-items: baseline; gap: 6px; padding: 3px 0; }
-.wtdlist li > span:nth-child(2) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.wtdlist li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; padding: 3px 0; }   /* panneau étroit : un bouton large passe sous le texte */
+.wtdlist li > button { margin-left: auto; }
+.wtdlist li > span:nth-child(2) { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; }
 .wtdlist li.done { color: var(--muted); }
 .wtdlist li.next { font-weight: 600; }
 .wtdlist li.next .wtdmark { color: var(--amber); }
