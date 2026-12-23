@@ -345,12 +345,21 @@
     [left, rightE].forEach(E => trailGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(E),
       new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: op }))));
   }
+  // Trou dans une trace (position saisie à la main, tour sans mouvement enregistré) : trait pointillé droit, trajet réel inconnu
+  function trailGap(a, b, col) {
+    if (a.distanceTo(b) < 0.05) return;
+    const L = new THREE.Line(new THREE.BufferGeometry().setFromPoints([a, b]), new THREE.LineDashedMaterial({ color: col, dashSize: 0.35, gapSize: 0.25, transparent: true, opacity: 0.7 }));
+    L.computeLineDistances(); L.name = "gap"; trailGroup.add(L);
+  }
   function drawTrails() {
     clearGroup(trailGroup);
     const n = trailMode === "s3" ? 3 : +trailMode; if (!n) return;
+    const at = q => { const P = posPoint(q); return new THREE.Vector3(P.x, altY(q.alt), P.z); };
     state.planes.filter(p => trailMode !== "s3" || p === selected).forEach(p => {
       const col = new THREE.Color(SIDES[p.side].color);
-      (p.trail || []).filter(e => e.turn > state.turn - n - 1).slice(-n).forEach(e => {
+      const T = (p.trail || []).filter(e => e.turn > state.turn - n - 1 && e.pts.length).slice(-n);
+      T.forEach((e, i) => trailGap(at(e.pts[e.pts.length - 1]), at(T[i + 1] ? T[i + 1].pts[0] : p), col));
+      T.forEach(e => {
         const age = state.turn - e.turn, op = [0.95, 0.65, 0.4][age] || 0.4, G = trailGeo(e);
         if (!G.curve) return;
         ribbon(G, col, op);
