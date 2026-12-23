@@ -82,7 +82,7 @@
     if (document.activeElement !== $("scNotes")) $("scNotes").value = S.notes || "";
     $("scNorth").value = String(S.north); renderClouds();
     $("scBoard").value = S.board;
-    $("scBoardNote").textContent = mapState[S.board] === "missing" ? "image not found: grid only (python tools/extract_vassal.py, then tools/build.py)" : "41 × 54 hexes, 1001 to 5054";
+    $("scBoardNote").textContent = mapState[S.board] === "missing" ? "image not found: grid only (python tools/extract_vassal.py, then tools/build.py)" : (COL_MAX - COL_MIN + 1) + " × " + ROWS + " hexes, " + BOARD_RANGE;
   }
   $("scNorth").innerHTML = NORTH_OPTIONS.map(o => '<option value="' + o.a + '">' + o.label + "</option>").join("");
   $("scBoard").innerHTML = Object.keys(BOARDS).map(k => '<option value="' + k + '">' + BOARDS[k].label + "</option>").join("");
@@ -162,7 +162,7 @@
     const prefix = a ? prefixOf(a) : "Acft";
     const taken = new Set(state.planes.map(q => callsign(q).toLowerCase()));
     let n = 1; while (taken.has((prefix + " #" + n).toLowerCase())) n++;
-    const near = hexAt(controls.target.x, controls.target.z) || { c: Math.floor(COLS / 2), r: Math.floor(ROWS / 2) };
+    const near = hexAt(controls.target.x, controls.target.z) || MID_HEX;
     const p = cleanGame({ planes: [{ id: "p" + Date.now(), name: prefix + " #" + n, adc: a ? a.id : null, side, c: near.c, r: near.r, head: 0,
       alt: selected ? selected.alt : 6000, speed: 4.0 }] }).planes[0];
     $("sLine").blur();

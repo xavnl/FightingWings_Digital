@@ -43,7 +43,7 @@
     // tableau « Set Up: » (Jolly Rogers.pdf, 11/12/2026) : chaque avion a déjà son propre nom et sa qualité de
     // pilote (row.name/row.pilot, scenario-reader.js setupRow) — pas besoin de numéroter, et l'accel (row.accel,
     // colonne « Accel » du tableau) rejoint le format FW normal (hex, cap, alt, vitesse, bank, accel, attitude).
-    const name = row.name || (row.type + " #" + num), hex = row.sr ? hexName(Math.floor(COLS / 2), Math.floor(ROWS / 2)) : row.hex.replace(/\s+/g, "");
+    const name = row.name || (row.type + " #" + num), hex = row.sr ? hexName(MID_HEX.c, MID_HEX.r) : row.hex.replace(/\s+/g, "");
     const fields = [name, hex, row.facing, row.alt, row.speed, row.bank];
     if (row.accel !== undefined) fields.push(row.accel);
     fields.push(row.pitch);

@@ -2,16 +2,19 @@
   //  Le module n'a pas d'image pour cette carte (couleur unie + grille dessinée par Vassal) : tools/extract_vassal.py la dessine
   //  (build/maps/blue.jpg), dans l'orientation des cartes Tiger Wings (Nord vers la DROITE de l'image) ; la caméra la montre
   //  Nord en haut (06-souris-camera.js). Même grille que la carte Blue Sky de Tiger Wings : hex à côté plat en haut (dans
-  //  l'image), colonnes 10 à 50 (41) × lignes 01 à 54, hex numérotés CCLL (1001 à 5054), colonnes impaires décalées d'un
-  //  demi-hex vers le bas de l'image (= vers l'Est). dx, dy, x0, y0 en pixels de l'image d'ORIGINE (x0, y0 = centre de l'hex 1001).
-  //  Coordonnées internes : c (colonne, 0 = colonne 10) et r (ligne, 0 = ligne 01).
+  //  l'image), hex numérotés CCLL. Le module va de 1001 à 5054 ; ici 0501 à 6080 (agrandie le 23/12/2026, demande de l'utilisateur), colonnes impaires décalées d'un
+  //  demi-hex vers le bas de l'image (= vers l'Est). dx, dy, x0, y0 en pixels de l'image d'ORIGINE (x0, y0 = centre de l'hex 1001, pas du coin).
+  //  Coordonnées internes : c (colonne, 0 = colonne 10, NÉGATIF pour les colonnes 05 à 09) et r (ligne, 0 = ligne 01). Ne jamais
+  //  changer col0 : les parties enregistrées gardent c, tous leurs avions seraient décalés. Agrandir = COL_MIN / COL_MAX / ROWS.
   //  Monde 3D : rayon d'hex = 1 (hex = √3 d'un côté à l'autre = 300 ft ; FW 1.5 : 1 hex = 100 yards).
   const SQ3 = Math.sqrt(3);
   const BOARDS = {
-    blue: { label: "Blue (North is up)", w: 7170, h: 10907, dx: 173.20508075688772, dy: 200, x0: 120, y0: 104, bg: "#99cdff", line: "#28466e", text: "#142846" },
+    blue: { label: "Blue (North is up)", w: 9768, h: 16107, dx: 173.20508075688772, dy: 200, x0: 986.0254037844386, y0: 104, bg: "#99cdff", line: "#28466e", text: "#142846" },
   };
-  const GRID = { cols: 41, rows: 54, col0: 10 };
-  const COLS = GRID.cols, ROWS = GRID.rows;
+  const GRID = { col0: 10, colA: 5, colZ: 60, rows: 80 };
+  const COL_MIN = GRID.colA - GRID.col0, COL_MAX = GRID.colZ - GRID.col0, ROWS = GRID.rows;
+  const onBoard = h => h.c >= COL_MIN && h.c <= COL_MAX && h.r >= 0 && h.r < ROWS;
+  const MID_HEX = { c: Math.round((COL_MIN + COL_MAX) / 2), r: Math.floor(ROWS / 2) };
   const HEX_FT = 300, TURN_S = 4;                             // échelle (2.1) : 1 hex = 300 ft, 1 tour = 4 s
   const ftUnit = SQ3 / HEX_FT;                                // unités monde par pied
   let B, PPU, MAP_W, MAP_H;
@@ -28,7 +31,7 @@
     const px = (x + MAP_W / 2) * PPU, py = (z + MAP_H / 2) * PPU;
     const c0 = Math.round((px - B.x0) / B.dx); let best = null, bd = Infinity;
     for (let c = c0 - 1; c <= c0 + 1; c++) {
-      if (c < 0 || c >= COLS) continue;
+      if (c < COL_MIN || c > COL_MAX) continue;
       const r0 = Math.round((py - B.y0 - ((c & 1) ? B.dy / 2 : 0)) / B.dy);
       for (let r = r0 - 1; r <= r0 + 1; r++) {
         if (r < 0 || r >= ROWS) continue;
@@ -39,12 +42,13 @@
     return best && bd < 1.2 ? best : null;
   }
   const hexName = (c, r) => pad2(GRID.col0 + c) + pad2(1 + r);
+  const BOARD_RANGE = hexName(COL_MIN, 0) + " to " + hexName(COL_MAX, ROWS - 1);
   // Lit « 2921 » ; renvoie { c, r } ou { err }
   function parseHex(t) {
     const m = /^(\d{2})(\d{2})$/.exec(String(t).trim());
     if (!m) return { err: "invalid hex (expected 4 digits, e.g. 2921)" };
     const c = +m[1] - GRID.col0, r = +m[2] - 1;
-    if (c < 0 || c >= COLS || r < 0 || r >= ROWS) return { err: "hex " + m[0] + " is not on the map (1001 to 5054)" };
+    if (!onBoard({ c, r })) return { err: "hex " + m[0] + " is not on the map (" + BOARD_RANGE + ")" };
     return { c, r };
   }
   // Distance en hex (grille « odd-q » : colonnes c impaires décalées vers le bas)

@@ -7,6 +7,7 @@ Carte et pions du module Vassal « Fighting Wings » (Vassal\fw V60b.vmod, fichi
 
 Utilisation :  python tools/extract_vassal.py            (carte et pions)
                python tools/extract_vassal.py counters   (pions seulement : pas besoin de Pillow)
+               python tools/extract_vassal.py map        (carte seulement)
 Il faut Pillow (pip install pillow) pour la carte.
 Pions en plus : extensions Vassal (Vassal\*.vmdx ou *.vdmx, ex. « airpower40.vdmx » : G3M2, Hurricane II…, ex. « MC200Glad.vmdx » : Mc.200, Gladiator), images de dessus « …t.png ». Tout build/ reste hors dépôt (images protégées par le droit d'auteur).
 
@@ -16,6 +17,7 @@ de Tiger Wings : colonnes 10 à 50 (41) × lignes 01 à 54, colonnes impaires d�
 l'orientation Tiger Wings (Nord vers la DROITE de l'image). L'image est donc dessinée dans cette orientation (7170 × 10907,
 hex à côté plat en haut), et la page tourne la caméra pour mettre le Nord en haut. Vérifié avec les positions du scénario
 Jolly Rogers (côtés d'hex 3130/3231, 4012/3911 : colonnes impaires décalées vers le bas ; les Val volent SE de 3425 à 2735).
+Agrandie le 23/12/2026 (demande de l'utilisateur) : colonnes 05 à 60 au lieu de 10 à 50, lignes 01 à 80 au lieu de 54, même grille et mêmes numéros.
 Valeurs recopiées dans src/js/02-carte.js (BOARDS.blue), en pixels de l'image d'ORIGINE (avant réduction).
 """
 import glob
@@ -31,7 +33,8 @@ DOCS = os.path.join(os.path.dirname(ROOT), "Documents originaux")   # documents 
 VMOD = os.path.join(DOCS, "Vassal", "fw V60b.vmod")
 BUILD = os.path.join(ROOT, "build")
 SCALE = 0.5
-BLUE = {"w": 7170, "h": 10907, "dx": 173.20508075688772, "dy": 200.0, "x0": 120.0, "y0": 104.0, "cols": 41, "rows": 54}
+# x0, y0 = centre de l'hex 1001 ; cols = première et dernière colonnes
+BLUE = {"w": 9768, "h": 16107, "dx": 173.20508075688772, "dy": 200.0, "x0": 986.0254037844386, "y0": 104.0, "cols": (5, 60), "rows": 80}
 COLOR = (153, 205, 255)
 
 # Pions de l'extension « airpower40.vdmx », perdue (constaté le 16/12/2026) : les images restent dans build/counters/, les noms sont ceux
@@ -143,7 +146,7 @@ def blue_map():
     except OSError:
         font = ImageFont.load_default()
     line = (40, 70, 110)
-    for c in range(g["cols"]):
+    for c in range(g["cols"][0] - 10, g["cols"][1] - 9):
         for r in range(g["rows"]):
             cx = (g["x0"] + g["dx"] * c) * s
             cy = (g["y0"] + g["dy"] * r + (g["dy"] / 2 if c & 1 else 0)) * s
@@ -224,4 +227,5 @@ def pieces(z, out, lst, top_re, flags):
 if __name__ == "__main__":
     if sys.argv[1:] != ["counters"]:
         blue_map()
-    counters()
+    if sys.argv[1:] != ["map"]:
+        counters()

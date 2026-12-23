@@ -168,7 +168,7 @@
   const leaveLevel = f => () => { if (levelOn) setLevel(false); f(); };
   $("camAll").onclick = leaveLevel(() => {
     const ns = state.scen.north % 180 === 0, wScr = ns ? MAP_W : MAP_H, hScr = ns ? MAP_H : MAP_W;   // largeur / hauteur de la carte à l'écran
-    const d = Math.max(wScr / Math.max(camera.aspect, 0.6), hScr) * 1.2; goTo(camOff({ x: 0, z: 0 }, d * 0.6, 0, d), new THREE.Vector3(0, 0, 0));
+    const d = Math.max(wScr / Math.max(camera.aspect, 0.6), hScr) * 1.4; goTo(camOff({ x: 0, z: 0 }, d * 0.6, 0, d), new THREE.Vector3(0, 0, 0));
   });
   $("cam3d").onclick = leaveLevel(() => goTo(...view3d()));
   $("camTop").onclick = leaveLevel(() => { const c = groupCenter(); goTo(camOff(c, 0.01, 0, 90), new THREE.Vector3(c.x, 0, c.z)); });

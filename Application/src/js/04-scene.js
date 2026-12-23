@@ -37,12 +37,12 @@
     ctx.fillStyle = Bd.bg; ctx.fillRect(0, 0, cv.width, cv.height);
     ctx.strokeStyle = Bd.line; ctx.lineWidth = 1; ctx.fillStyle = Bd.text;
     ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = "500 " + (0.3 * R).toFixed(1) + "px Arial, Helvetica, sans-serif";
-    for (let c = -1; c <= COLS; c++) for (let r = -1; r <= ROWS; r++) {
+    for (let c = COL_MIN - 1; c <= COL_MAX + 1; c++) for (let r = -1; r <= ROWS; r++) {
       const cx = (Bd.x0 + Bd.dx * c) * k, cy = (Bd.y0 + Bd.dy * r + ((c & 1) ? Bd.dy / 2 : 0)) * k;
       ctx.beginPath();
       for (let i = 0; i < 6; i++) { const a = Math.PI / 3 * i; i ? ctx.lineTo(cx + R * Math.cos(a), cy + R * Math.sin(a)) : ctx.moveTo(cx + R, cy); }
       ctx.closePath(); ctx.stroke();
-      if (c >= 0 && c < COLS && r >= 0 && r < ROWS) ctx.fillText(hexName(c, r), cx, cy - 0.68 * R);
+      if (onBoard({ c, r })) ctx.fillText(hexName(c, r), cx, cy - 0.68 * R);
     }
     ctx.font = "700 " + (1.2 * R).toFixed(0) + "px Arial, sans-serif"; ctx.textAlign = "left"; ctx.globalAlpha = 0.35;
     ctx.fillText(Bd.label + " (grid only)", 0.6 * R, cv.height - 1.2 * R); ctx.globalAlpha = 1;
@@ -78,7 +78,7 @@
     mapMat = new THREE.MeshBasicMaterial({ map: boardTexture(state.scen.board) });
     mapMesh = new THREE.Mesh(new THREE.PlaneGeometry(MAP_W, MAP_H), mapMat);
     mapMesh.rotation.x = -Math.PI / 2; world.add(mapMesh);
-    slab.scale.set(MAP_W + 0.4, 1, MAP_H + 0.4); slab.position.y = -0.155;
+    slab.scale.set(MAP_W + 0.4, 1, MAP_H + 0.4); slab.position.y = -0.4;   // assez bas : de loin, il passait devant la carte (23/12/2026)
     buildCompass();
   }
   // Rose des caps autour de la carte, orientée par la partie (Nord = state.scen.north)

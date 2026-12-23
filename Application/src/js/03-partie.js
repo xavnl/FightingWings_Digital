@@ -107,7 +107,7 @@
         // nuages (16.2, en ft), territoire sous le combat et modificateur propres à la table du sort des équipages (13.6)
         clouds: (Array.isArray(s.clouds) ? s.clouds : []).map(c => ({ b: Math.max(0, +(c || {}).b || 0), t: Math.max(0, +(c || {}).t || 0) })).filter(c => c.t > c.b),
         // année (0 : inconnue, éperonnage ch. 23), fusées éclairantes et projecteurs (32.3, 05rc)
-        year: Math.max(0, Math.round(+s.year || 0)), ground: Math.max(0, Math.round(+s.ground || 0)), hills: (Array.isArray(s.hills) ? s.hills : []).filter(h => h && +h.a > 0), bal: (Array.isArray(s.bal) ? s.bal : []).filter(b => b && b.id), cv: (Array.isArray(s.cv) ? s.cv : []).filter(x => x && x.id && x.c >= 0 && x.n >= 2), tg: (Array.isArray(s.tg) ? s.tg : []).filter(t => t && t.id && +t.def > 0 && +t.cap > 0), pall: (Array.isArray(s.pall) ? s.pall : []).filter(h => h && h.c >= 0),   // relief et ballons (16.1, 16.4, 05rd)
+        year: Math.max(0, Math.round(+s.year || 0)), ground: Math.max(0, Math.round(+s.ground || 0)), hills: (Array.isArray(s.hills) ? s.hills : []).filter(h => h && +h.a > 0), bal: (Array.isArray(s.bal) ? s.bal : []).filter(b => b && b.id), cv: (Array.isArray(s.cv) ? s.cv : []).filter(x => x && x.id && x.c >= COL_MIN && x.n >= 2), tg: (Array.isArray(s.tg) ? s.tg : []).filter(t => t && t.id && +t.def > 0 && +t.cap > 0), pall: (Array.isArray(s.pall) ? s.pall : []).filter(h => h && h.c >= COL_MIN),   // relief et ballons (16.1, 16.4, 05rd)
         flares: Array.isArray(s.flares) ? s.flares.filter(f => f && +f.t) : [], sl: Array.isArray(s.sl) ? s.sl.filter(x => x && x.id) : [],
         night: ["full", "partial", "none"].includes(s.night) ? s.night : "", nv: s.nv && typeof s.nv === "object" ? { s: Math.round(+s.nv.s || 0), t: Math.round(+s.nv.t || 0) } : null,   // nuit (32.3, 05rb)
         terr: ["blue", "red", "neutral", "sea"].includes(s.terr) ? s.terr : "", fateMod: Math.round(+s.fateMod || 0),
@@ -117,7 +117,7 @@
       if (!p || typeof p !== "object") return;
       const q = { id: String(p.id || "p" + Date.now() + i), name: String(p.name || "Aircraft" + (i + 1)),
         adc: adcLookup(p.adc) ? p.adc : null, side: SIDES[p.side] ? p.side : "blue",
-        c: clamp(Math.round(+p.c || 0), 0, COLS - 1), r: clamp(Math.round(+p.r || 0), 0, ROWS - 1), hex2: null,
+        c: clamp(Math.round(+p.c || 0), COL_MIN, COL_MAX), r: clamp(Math.round(+p.r || 0), 0, ROWS - 1), hex2: null,
         head: ((Math.round(+p.head || 0) % 12) + 12) % 12, alt: Math.max(0, Math.round((+p.alt || 0) / 100) * 100),
         speed: Math.max(0, Math.round((+p.speed || 0) * 2) / 2), half: !!p.half, acc: Math.round((+p.acc || 0) * 2) / 2,
         pitch: clamp(Math.round(+p.pitch || 0), -3, 3), bank: norm6(p.bank), mcarry: String(p.mcarry || ""), load: LOADS.includes(p.load) ? p.load : "",
@@ -173,7 +173,7 @@
       q.ctr = p.ctr === "" ? "" : (CTR_BY_ID[p.ctr] ? p.ctr : counterFor(adcLookup(q.adc)) || "");
       absorbNotes(q, adcLookup(q.adc), false, out.turn - 1);           // parties d'avant le 12/12/2026 : notes restées en texte
       const h2 = p.hex2 && { c: Math.round(+p.hex2.c), r: Math.round(+p.hex2.r) };
-      if (h2 && h2.c >= 0 && h2.c < COLS && h2.r >= 0 && h2.r < ROWS && hexDist(q, h2) === 1) q.hex2 = h2;
+      if (h2 && onBoard(h2) && hexDist(q, h2) === 1) q.hex2 = h2;
       out.planes.push(q);
     });
     out.dice = Array.isArray(g.dice) ? g.dice.filter(x => x && Array.isArray(x.v)) : [];

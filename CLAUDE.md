@@ -153,6 +153,11 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
   dans le scénario à la main.
 - `Vassal\fw V60b.vmod` (zip, 194 Mo, lu sans décompresser).
 
+## Carte agrandie (23/12/2026, demande de l'utilisateur)
+
+- Colonnes 05 à 60 (au lieu de 10 à 50), rangées 01 à 80 (au lieu de 54) : 56 × 80 hexes, 0501 à 6080. Image 4884 × 8054 : au-delà de 8192 pixels, floue sur certaines cartes graphiques. Mêmes hex et mêmes numéros que le module Vassal, dont la carte s'arrête à 1001-5054.
+- PIÈGE : les parties enregistrées gardent c compté depuis la colonne 10. `GRID.col0` reste donc 10 et c est NÉGATIF pour les colonnes 05 à 09 : utiliser `onBoard`, `COL_MIN`, `COL_MAX`, `MID_HEX`, jamais « c >= 0 ».
+- Agrandir encore : `GRID` et `BOARDS.blue` (02-carte.js), `BLUE` (extract_vassal.py), puis `python tools/extract_vassal.py map`, build.py, share.py. Une page d'avant ramène au bord (10, 50 ou rangée 54) un avion situé au-delà : tous les joueurs doivent avoir la nouvelle page.
 ## Différences relevées FW / TW (lot 1)
 
 - Carte (1.5, 3.1) : 1 hex = 100 yards (= 300 ft) ; « Blue N is UP » du module = couleur unie 10907 × 7170 + grille Vassal
