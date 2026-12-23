@@ -1857,6 +1857,9 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
 - `scenarios/TestFW - A6M5 vs Spitfire/` : départ neutre de TestFW ; 2 Spitfire bleus (John), 2 A6M5 rouges (Xavier). Partage :
   `python tools/share.py "<JSON>" --sans-fiches` (demande de l'utilisateur : page vide, ni valeurs ni dossier ADC ; chaque joueur montre son
   dossier avec « Select ADC folder »). Prévisualisation « partage-zero-spit » (port 8831).
+- Demande du même jour : `--avec-pdf` en plus = dossier `ADC/` avec les deux PDF lisibles (page toujours sans valeurs ; le joueur montre ce dossier).
+  L'utilisateur préfère TOUJOURS les box 3D aux pions plats : sans fiche, la Minibox vient du pion (`window.TWD_BOX_OF`, share.py ; `boxIds`, 04-scene.js).
+  Refaire : `python tools/share.py "scenarios/TestFW - A6M5 vs Spitfire/TestFW - A6M5 vs Spitfire.json" --sans-fiches --avec-pdf`.
 - Fiches SCANNÉES illisibles par la page : `tools/readable_pdf.py` refait le PDF, même image et même nom, avec un texte invisible recopié à la main
   dans `adc_manual/pdf/<nom>.txt` (hors dépôt) → `build/ADC lisibles/`. Faits : A6M5 Zero, Spitfire Mk.VC (Trop., RAAF). Autres scans sans
   texte dans `Documents\Wargames\Air War\Fighting Wings\ADCs` : Bf 109F-2-R3, G-6-R3, F1M2, I-16 Type 18 et 24, Gladiator Mk.II, P-40E, C.202.

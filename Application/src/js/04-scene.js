@@ -159,8 +159,10 @@
   // étiquette (nom · altitude · vitesse) au-dessus de chaque avion : en zoomant dessus elle peut gêner la Minibox
   //  (demande de l'utilisateur, 11/12/2026) ; « dim » = translucide, « off » = cachée (gardé dans ce navigateur)
   let labelMode = "on"; try { const v = localStorage.getItem("fwd-label"); if (v === "dim" || v === "off") labelMode = v; } catch (e) {}
+  //  Avion sans fiche (dossier partagé vide de fiches) : Minibox donnée par son pion (window.TWD_BOX_OF, tools/share.py)
+  const BOX_OF = window.TWD_BOX_OF || {}, boxIds = p => [p.adc, BOX_OF[p.ctr]].filter(Boolean);
   function modelOf(p) {
-    const bx = p.adc && boxData[p.adc] ? "box:" + p.adc : null, ct = p.ctr && ctrTex[p.ctr] ? "ctr:" + p.ctr : null;
+    const bi = boxIds(p).find(id => boxData[id]), bx = bi ? "box:" + bi : null, ct = p.ctr && ctrTex[p.ctr] ? "ctr:" + p.ctr : null;
     return modelMode === "counter" ? (ct || bx) : (bx || ct);
   }
 
@@ -169,7 +171,7 @@
   function buildPlane(p) {
     const col = new THREE.Color(SIDES[p.side].color), mat = new THREE.MeshLambertMaterial({ color: col });
     const root = new THREE.Group(), body = new THREE.Group(); root.add(body); world.add(root);
-    const model = modelOf(p), tex = model && model.startsWith("ctr:") ? ctrTex[p.ctr] : null, bx = model && model.startsWith("box:") ? p.adc : null;
+    const model = modelOf(p), tex = model && model.startsWith("ctr:") ? ctrTex[p.ctr] : null, bx = model && model.startsWith("box:") ? model.slice(4) : null;
     let ow = 1.75, oh = 0.45, ol = 1.6;
     if (bx) {
       const [L, S, H] = boxData[bx].dims, k = BOX_LEN / L;
@@ -222,7 +224,7 @@
   let stemMode = "thin"; try { const v = localStorage.getItem(STEMS_KEY); if (["on", "thin", "off"].includes(v)) stemMode = v; } catch (e) {}
   function setStemMode(v) { stemMode = v; try { localStorage.setItem(STEMS_KEY, v); } catch (e) {} state.planes.forEach(updatePlane); drawTrails(); }
   function updatePlane(p) {
-    requestCounter(p.ctr); requestBox(p.adc);
+    requestCounter(p.ctr); boxIds(p).forEach(requestBox);
     if (p.obj.model !== modelOf(p)) { destroyPlane(p); buildPlane(p); }   // fiche, pion ou modèle changé, ou image arrivée
     const { root, body, rod, stem, ring, barPivot, trackPivot, outline, label } = p.obj;
     root.visible = !p.status;                                                  // détruit / écrasé : retiré de la carte

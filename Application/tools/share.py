@@ -10,7 +10,9 @@ Prépare un dossier de partie à partager avec les joueurs (comme Warbirds Digit
   build/partage/<scénario>.zip                 le tout, prêt à envoyer
 
 Avec --sans-fiches (23/12/2026) : ni valeurs de fiche dans la page, ni dossier ADC ; chaque joueur montre à la page le dossier de ses
-propres PDF (Scenario > Select ADC folder), et les avions reçoivent leur fiche par leur nom.
+propres PDF (Scenario > Select ADC folder), et les avions reçoivent leur fiche par leur nom. Les Minibox s'affichent quand même.
+Avec --avec-pdf en plus : dossier ADC/ avec les PDF des avions, à montrer à la page (versions lisibles de build/ADC lisibles/ d'abord,
+tools/readable_pdf.py, sinon Documents originaux/ADC) ; la page reste sans valeurs.
 
 Utilisation (depuis Application\\) :  python tools/share.py "scenarios/Vicious Bees/Vicious Bees.json"
 Le JSON est un fichier de partie (comme Game › Export) ; lance d'abord tools/build.py. build/ n'est pas dans le dépôt Git.
@@ -48,7 +50,7 @@ Manuals/Player manual.html and Manuals/Referee manual.html explain each step of 
 
 CARDS = """
 The page contains no aircraft data card. Before the first move, open the Scenario tab, click "Select ADC folder..." and
-choose the folder where you keep your data cards (PDF); its subfolders are read too. Each aircraft gets its card by its
+choose {folder}; its subfolders are read too. Each aircraft gets its card by its
 name. Nothing is sent anywhere. A data card that is only a scanned image cannot be read: the page names the files it skips.
 """
 
@@ -60,6 +62,17 @@ def js_const(path, name):
     return json.loads(m.group(1))
 
 
+def pdf_by_id():
+    """identifiant de fiche (nom du fichier, comme adc-reader.js) → chemin du PDF ; les versions lisibles l'emportent."""
+    out = {}
+    for top in (os.path.join(DOCS, "ADC"), os.path.join(ROOT, "build", "ADC lisibles")):
+        for base, _, files in os.walk(top):
+            for fn in files:
+                if fn.lower().endswith(".pdf"):
+                    out[re.sub(r"[^a-z0-9]+", "-", fn[:-4].lower()).strip("-")] = os.path.join(base, fn)
+    return out
+
+
 def data_url(path, mime):
     with open(path, "rb") as f:
         return "data:" + mime + ";base64," + base64.b64encode(f.read()).decode("ascii")
@@ -69,8 +82,13 @@ def main():
     empty = "--sans-fiches" in sys.argv
     if empty:
         sys.argv.remove("--sans-fiches")
+    with_pdf = "--avec-pdf" in sys.argv
+    if with_pdf:
+        sys.argv.remove("--avec-pdf")
+        if not empty:
+            sys.exit("--avec-pdf va avec --sans-fiches (sinon les PDF sont toujours joints)")
     if len(sys.argv) != 2:
-        sys.exit('utilisation : python tools/share.py "scenarios/Vicious Bees/Vicious Bees.json" [--sans-fiches]')
+        sys.exit('utilisation : python tools/share.py "scenarios/Vicious Bees/Vicious Bees.json" [--sans-fiches [--avec-pdf]]')
     src = os.path.join(ROOT, sys.argv[1])
     with open(src, encoding="utf-8") as f:
         G = json.load(f)
@@ -82,6 +100,14 @@ def main():
     for a in G.get("adcLib") or []:                   # fiches gardées dans la partie : pour celles absentes de build/data/adc.js
         lib.setdefault(a["id"], a)
     adcs = sorted({p["adc"] for p in G["planes"]})
+    box_of = {p["ctr"]: p["adc"] for p in G["planes"] if empty and p.get("ctr")}      # pion → Minibox, avant d'avoir la fiche
+    pdfs = {}
+    if with_pdf:
+        known = pdf_by_id()
+        for a in adcs:
+            if a not in known:
+                sys.exit("PDF introuvable pour la fiche : " + a)
+            pdfs[a] = known[a]
     if empty:
         G["adcLib"] = []
         for p in G["planes"]:
@@ -129,7 +155,8 @@ def main():
                 inline["boxes"][a] = json.load(f)
 
     head = ("<script>window.TWD_START = " + json.dumps(G, ensure_ascii=False) + ';\nwindow.TWD_ADC_ROOT = "ADC/";\n'
-            "window.TWD_ADC_FILES = " + json.dumps([lib[a]["file"] for a in adcs if not empty and os.path.exists(os.path.join(DOCS, "ADC", lib[a]["file"]))]) + ";\n"
+            "window.TWD_ADC_FILES = " + json.dumps([os.path.basename(f) for f in pdfs.values()] if empty else [lib[a]["file"] for a in adcs if os.path.exists(os.path.join(DOCS, "ADC", lib[a]["file"]))]) + ";\n"
+            "window.TWD_BOX_OF = " + json.dumps(box_of) + ";\n"
             "window.TWD_INLINE = " + json.dumps(inline) + ";</script>\n")
     with open(os.path.join(DIST, "flight-table.html"), encoding="utf-8") as f:
         page = f.read()
@@ -138,6 +165,9 @@ def main():
     with open(os.path.join(out, "flight-table.html"), "w", encoding="utf-8") as f:
         f.write(page.replace("<body>\n", "<body>\n" + head, 1))
 
+    for f in pdfs.values():                           # --avec-pdf : tous dans ADC/, sans sous-dossier
+        os.makedirs(os.path.join(out, "ADC"), exist_ok=True)
+        shutil.copy(f, os.path.join(out, "ADC", os.path.basename(f)))
     for a in [] if empty else adcs:                   # fiches PDF (ou images) des avions, même chemin que sous ADC/
         dst = os.path.join(out, "ADC", lib[a]["file"])
         pdf = os.path.join(DOCS, "ADC", lib[a]["file"])
@@ -151,7 +181,8 @@ def main():
 
     lines = "\n".join("  " + p["name"] + (" (" + p["owner"] + ")" if p.get("owner") else "") for p in G["planes"])
     with open(os.path.join(out, "README.txt"), "w", encoding="utf-8") as f:
-        f.write((README.replace("\nMultiplayer:", CARDS + "\nMultiplayer:") if empty else README).format(name=name, n=len(G["planes"]), lines=lines, keep=(
+        f.write((README.replace("\nMultiplayer:", CARDS + "\nMultiplayer:") if empty else README).format(name=name, n=len(G["planes"]), lines=lines, folder=(
+            "the ADC folder of this game (next to the page)" if pdfs else "the folder where you keep your data cards (PDF)"), keep=(
             "Keep the ADC folder (data cards in PDF) and the Manuals\nfolder next to the page." if os.path.isdir(os.path.join(out, "ADC"))
             else "Keep the Manuals folder next to the page.")))
 
@@ -162,7 +193,7 @@ def main():
                 full = os.path.join(base, fn)
                 z.write(full, os.path.join(folder, os.path.relpath(full, out)))
     print("écrit : build/partage/" + folder + "/ (" + str(len(G["planes"])) + " avions, " + str(len(inline["counters"])) + " pions, "
-          + str(len(inline["boxes"])) + " Minibox, " + ("aucune fiche)" if empty else str(len(adcs)) + " fiches)"))
+          + str(len(inline["boxes"])) + " Minibox, " + (("aucune fiche dans la page, " + str(len(pdfs)) + " PDF)") if empty else str(len(adcs)) + " fiches)"))
     print("zip : build/partage/" + folder + ".zip (" + str(os.path.getsize(zpath) // 1024) + " Ko)")
 
 
