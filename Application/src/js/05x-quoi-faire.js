@@ -119,15 +119,15 @@
     const R = mpOn() ? wtdMulti() : wtdSolo();
     if (cardsMissing()) {
       const L = alive().filter(p => !adcOf(p));
-      R.items.unshift({ t: "<b>Load the data cards first</b>: Scenario tab › « <b>Select ADC folder…</b> ». Without them the page cannot check moves or attacks (no card: " +
-        L.slice(0, 4).map(p => esc(callsign(p))).join(", ") + (L.length > 4 ? "… " + L.length + " aircraft" : "") + "). A card not found by its name: ADC tab, one PDF at a time.", go: "tab:scen", done: false });
+      R.items.unshift({ t: "<b>Load the data cards first</b>: « <b>Choose folder…</b> », then the folder where you keep your data cards in PDF (same as Scenario tab › « Select ADC folder… »). Without them the page cannot check moves or attacks (no card: " +
+        L.slice(0, 4).map(p => esc(callsign(p))).join(", ") + (L.length > 4 ? "… " + L.length + " aircraft" : "") + "). A card not found by its name: ADC tab, one PDF at a time.", go: "adc:folder", done: false });
       R.act = true;
     }
     R.items.push(WTD_SAVE);
     return R;
   }
   const WTD_LBL = { send: "Send", orders: "Import…", myorders: "Send", init: "Roll", oom: "Send", pass: "Pass on", cbres: "Resolve", cpo: "Request", next: "Next turn", midres: "Resolve" };
-  const wtdLabel = g => { const [k, a] = g.split(":"); return k === "mp" ? WTD_LBL[a] : k === "send" ? "Send" : k === "ph" ? "Next" : k === "sel" ? "Select" : "Open"; };
+  const wtdLabel = g => { const [k, a] = g.split(":"); return k === "mp" ? WTD_LBL[a] : k === "send" ? "Send" : k === "ph" ? "Next" : k === "sel" ? "Select" : k === "adc" ? "Choose folder…" : "Open"; };
   const wtdKey = () => { const M = mpOf(); return (mpOn() ? [M.gid, state.turn, M.step, M.idx, M.hold || "", meName()] : ["solo", state.turn, phStep()]).join("|"); };
   function renderWtd() {
     const R = wtdModel(), b = $("wtdBtn"), box = $("wtdPanel");
@@ -136,13 +136,14 @@
     box.hidden = !wtdOpen; if (!wtdOpen) return;
     const n = R.items.findIndex(x => x.done === false);          // prochaine action obligatoire : en gras
     box.innerHTML = '<div class="wtdhead"><b>What to do now</b>' + (R.who ? "<span>" + R.who + "</span>" : "") + " <small>" + esc(R.head) + '</small><button type="button" class="mini" data-wtd="close" title="Close" aria-label="Close">✕</button></div>' +
+      (adcFolderNote ? '<p class="wtdwait" role="status">' + esc(adcFolderNote) + "</p>" : "") +
       (R.wait ? '<p class="wtdwait">' + R.wait + "</p>" : "") +
       '<ol class="wtdlist">' + R.items.map((x, i) => '<li class="' + (x.done === true ? "done" : "") + (i === n ? " next" : "") + (x.save ? " save" : "") + '">' +
         '<span class="wtdmark">' + (x.done === true ? "✓" : x.done === false ? "○" : "·") + "</span><span>" + x.t + "</span>" +
         (x.go ? '<button type="button" class="mini" data-wtd="' + esc(x.go) + '">' + wtdLabel(x.go) + "</button>" : "") + "</li>").join("") + "</ol>";
   }
   function wtdShow(on) {
-    wtdOpen = on;
+    wtdOpen = on; if (!on) adcFolderNote = "";
     if (!on) try { localStorage.setItem(WTD_SEEN, wtdKey()); } catch (e) {}
     renderWtd();
   }
@@ -152,6 +153,7 @@
     const g = b.dataset.wtd, [kind, a, t] = g.split(":");
     if (kind === "close") wtdShow(false);
     else if (kind === "tab") showTab(a);
+    else if (kind === "adc") $("scAdcBtn").click();   // ouvre tout de suite le choix du dossier, sans changer d'onglet
     else if (kind === "sel" || kind === "selt") { if (t) showTab(t); const p = state.planes.find(q => q.id === a); if (p) select(p); }
     else if (kind === "send") { sendGame(g.slice(5)); refresh(); }
     // boutons des barres : le même clic, donc la même action (sauvegarde et rafraîchissement compris)

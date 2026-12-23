@@ -7,12 +7,16 @@
   //  correspond (counterFor, 02b-adc.js) — aucune Minibox n'est fabriquée à la volée : seul tools/extract_boxes.py (hors
   //  du navigateur, avec poppler) sait le faire depuis les 3 vues d'une fiche.
   let adcFolderCards = [];
+  // message de lecture : onglet Scenario et panneau « What to do now » (dont le bouton ouvre aussi le choix du dossier, 23/12/2026)
+  let adcFolderNote = "";
+  const adcFolderSay = (txt, more) => { adcFolderNote = txt; $("scAdcMsg").textContent = txt + (more || ""); renderWtd(); };
   async function adcFolderReadFiles(files) {
     const pdfs = Array.from(files).filter(f => /\.pdf$/i.test(f.name));
-    $("scAdcMsg").textContent = "Reading…";
+    adcFolderSay("Reading the folder…");
     adcFolderCards = [];
     const bad = []; let rc = 0;
-    for (const f of pdfs) {
+    for (const [i, f] of pdfs.entries()) {
+      adcFolderSay("Reading the folder… " + (i + 1) + " / " + pdfs.length);
       try {
         const rows = await window.FWD_ADC_READER.rowsOfFile(new Uint8Array(await f.arrayBuffer()));
         const card = window.FWD_ADC_READER.parseCard(rows);
@@ -29,9 +33,9 @@
       return true;
     });
     if (got.length) refreshAdcOptions(); refresh();   // liens vers les PDF (onglet ADC)
-    $("scAdcMsg").textContent = adcFolderCards.length + " data card(s) read" +
+    adcFolderSay(adcFolderCards.length + " data card(s) read" +
       (bad.length ? " (" + bad.length + " file(s) skipped, scanned image or incomplete text: " + bad.slice(0, 5).join(", ") + (bad.length > 5 ? "…" : "") + ")" : "") + " from " + pdfs.length + " PDF(s) in the folder. " +
-      (got.length ? got.length + " aircraft in play got their data card (matched by name: check them in the Aircraft tab). " : "") + (rc ? "Rechargeable guns added to the cards already in this game. " : "") + "Create aircraft below: a matching type gets its data card automatically.";
+      (got.length ? got.length + " aircraft in play got their data card (matched by name: check them in the Aircraft tab). " : "") + (rc ? "Rechargeable guns added to the cards already in this game. " : ""), "Create aircraft below: a matching type gets its data card automatically.");
   }
   // avion → fiche, par nom (même principe que counterFor : la désignation de la fiche, sans son constructeur ni son
   // surnom — shortName, 02b-adc.js — doit être le DÉBUT du nom/type de l'avion, code d'opérateur en tête ignoré comme

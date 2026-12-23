@@ -1506,7 +1506,8 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
   (`wtdSolo` / `wtdMulti` : done true / false / null = facultatif) ; ses boutons cliquent ceux des barres (une seule logique). Ouvert d'office
   au chargement s'il y a à faire et qu'il n'a pas été fermé pour cette étape (localStorage « fwd-wtd-seen: »). `mp.fileSent` = fichier envoyé.
 - Fiches manquantes : 1re ligne du panneau ; « Select ADC folder » (05w) donne maintenant aussi leur fiche, par nom, aux avions DÉJÀ en jeu
-  qui n'en ont pas (avant : seulement aux avions créés ensuite).
+  qui n'en ont pas (avant : seulement aux avions créés ensuite). Son bouton « Choose folder… » (23/12/2026) ouvre
+  directement le choix du dossier, sans changer d'onglet ; avancement et résultat affichés dans le panneau (`adcFolderSay`).
 - Vérifié (port 8825) : tour PBEM complet (joueur, arbitre, copie sans nom), solo avec un mouvement réel, rechargement, fiches A6M3 / F4U-1D.
 
 ## Six points de règles air-air restants (lot 28 ; 05d, 05e, 05g, 05p, 05q, 05r, 03, 05h, 05s, 05t, 15/12/2026)
