@@ -888,7 +888,7 @@
     if (mc && !mcRate) { alt += mc * 100; R.track.push({ c: pos.c, r: pos.r, hex2: pos.hex2, alt, head, b: bank }); }
 
     // ---- G. les lignes du mouvement ----
-    let roll = cs.roll ? Object.assign({}, cs.roll, { carried: true, h: 0, v: 0 }) : null;
+    let roll = cs.roll ? Object.assign({}, cs.roll, { carried: true, cf: cs.roll.fps, h: 0, v: 0 }) : null;
     let turn = cs.turn ? Object.assign({}, cs.turn, { prog: cs.turn.fps, paid: true, carried: true }) : null;
     let slip = cs.slip ? Object.assign({}, cs.slip, { prog: cs.slip.fps, paid: true, carried: true, ready: cs.slip.fps >= slipNeed(p, s) }) : null;
     if (TS && !TS.deliberate && (turn || slip || (roll && TS.fresh))) { R.notes.push("Turn stall: carried turn" + (slip ? ", slip" : "") + (roll && TS.fresh ? " and roll" : "") + " lost (4.6.1)"); turn = slip = null; if (TS.fresh) roll = null; }
@@ -1112,7 +1112,8 @@
           } else if (snap !== roll.snap) lerr("a roll started may not be changed into a snap roll (7.0)");
           const need = Math.max(1, bankNeed(p, s, roll.dir) - (roll.snap ? 1 : 0));
           roll.fps += nr; roll.h += Math.min(h, nr); roll.v += Math.max(0, nr - h);
-          if (roll.fps > need) lerr("the roll needs " + need + " FP" + (need > 1 ? "s" : "") + " (Banking FPs" + (roll.snap ? " − 1, snap roll" : "") + "): put the other FPs on another line");
+          //  roulis reporté qui a déjà assez de FPs (vitesse plus basse ce tour) : encore un FP à jouer, comme un virage (5.2)
+          if (roll.fps > Math.max(need, (roll.cf || 0) + 1)) lerr("the roll needs " + need + " FP" + (need > 1 ? "s" : "") + " (Banking FPs" + (roll.snap ? " − 1, snap roll" : "") + "): put the other FPs on another line");
           const done = roll.fps >= need;
           txt = (undoTxt ? undoTxt + ", " : "") + (roll.snap ? "S" : "") + "R" + roll.dir + " " + Math.min(roll.fps, need) + "/" + need;
           if (done) {

@@ -1808,6 +1808,9 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
   10.3 / 4.0+ / −2.5 en FW (MC +0.2, montée 1.5 par 100 ft). Écart normal, à ne pas « corriger ». Les pas de nez TW (« P+2 to LVL ») ne sont pas lus.
 - Vérifié (port 8825) : 357 blocs des journaux relus avant / après, seuls l'OC et la puissance de 10 blocs de ce joueur changent ; tir de l'exemple identique (portée 3, 30°, 1-4 → 1-1, mod 0).
 
+- **24/12/2026** (Zero #1, tour 3 de Vicious Bees) : « Idle to 4.5, Free pull to ISTD 1V3H », « … and 2/2 RR to LB », préfixes « S-3 » / « E-3 » (départ / fin) lus. Roulis reporté qui a déjà
+  assez de FPs parce que la vitesse a baissé (« 1SRR », puis « 2/1 ») : fini au 1er FP du tour, comme un virage (5.2) ; avant, refusé à tort (`roll.cf`, 05d).
+
 ## Mode debug (05n-debug.js, 22/12/2026, repris de Warbirds Digital)
 
 - Onglet Game, sous Multiplayer : case « Debug mode » = clics, valeurs saisies (mouvements collés compris), touches, erreurs, avec onglet, avion et tour ; copie de la partie au début et à chaque

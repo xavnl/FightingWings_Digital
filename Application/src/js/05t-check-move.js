@@ -146,7 +146,7 @@
   const CM_HDG = "(?:NNE|NNW|SSE|SSW|NE|NW|SE|SW|N|E|S|W)";
   const CM_INTO = "(?:(?:falls?|falling|moves?)\\s+)?(?:into|in|onto|on|to|at)";
   //  FPs écrits sans chiffre, un par ligne : « H, BTL (1/1) … », « V, RL (1/1) … » = « 1H … », « 1V … » (« HH, … » = 2H)
-  const cmCount = t => t.replace(/^([HV]{1,8})(?=\s*(?:,|$)|\s+(?:S?R[LR]|(?:NG\s*)?(?:EZ|TT|HT|BT|ET|SS|Sk)[LR]?)\b)/, x => { const h = x.replace(/V/g, "").length, v = x.length - h; return (h ? h + "H" : "") + (h && v ? "/" : "") + (v ? v + "V" : ""); });
+  const cmCount = t => t.replace(/^[SE]-\d{1,2}\s+(?=[A-Za-z].*\b\d{4}\b)/, "").replace(/^([HV]{1,8})(?=\s*(?:,|$)|\s+(?:S?R[LR]|(?:NG\s*)?(?:EZ|TT|HT|BT|ET|SS|Sk)[LR]?)\b)/, x => { const h = x.replace(/V/g, "").length, v = x.length - h; return (h ? h + "H" : "") + (h && v ? "/" : "") + (v ? v + "V" : ""); });
   //  bloc de tir écrit après le mouvement : « Firing at C2 », « Tracking, Long Burst … », « In Range 3 », « Combat Odds 1 : 4 », « Final Odds 1 : 1 », « Mod 0 »
   function cmShot(text) {
     const t = String(text || ""), at = /^\s*Firing at\s+(.+?)\s*$/im.exec(t); if (!at) return null;
@@ -170,7 +170,7 @@
   }
   function cmLoose(raw) {
     const RT = "(?:NG\\s*)?(?:EZ|TT|HT|BT|ET)[LR]?", ROLL = "S?R[LR]", re = (s, f) => new RegExp(s, f || "gi");
-    let m, pre = "", s = raw.replace(/\bOption(al)?\b.*$/i, "").replace(/[\s,;]*\bTrack(?:s|ing)?\b.*$/i, "").replace(/\s\/\s*\d*\.?\d*\s*t\b.*$/i, "").replace(/\bBR?([LR])(?=\s*\(?\s*\d+\/)/g, "R$1");
+    let m, pre = "", s = raw.replace(/\bOption(al)?\b.*$/i, "").replace(/\s(?:and|then|&)\s/gi, " ").replace(/[\s,;]*\bTrack(?:s|ing)?\b.*$/i, "").replace(/\s\/\s*\d*\.?\d*\s*t\b.*$/i, "").replace(/\bBR?([LR])(?=\s*\(?\s*\d+\/)/g, "R$1");
     if ((m = /^\s*(\d+)\s*H(?:\s*[,\/+&]?\s*(\d+)\s*V)?(?![A-Za-z])/i.exec(s))) pre = m[1] + "H" + (m[2] ? "/" + m[2] + "V" : "");
     else if ((m = /^\s*(\d+)\s*V(?:\s*[,\/+&]?\s*(\d+)\s*H)?(?![A-Za-z])/i.exec(s))) pre = (m[2] ? m[2] + "H/" : "") + m[1] + "V";
     if (m) s = s.slice(m[0].length);
@@ -227,7 +227,7 @@
   // puissance : « Throttle = Cruise (0.0) », « P=EMG (4) », « E(6) », « M(5) », « Emerg-6 » ; undefined si ce n'est pas une ligne de puissance
   function cmPowerLoose(line) {
     const m = /^(?:(?:P|Pwr|Power|Throttle)\s*[=:]\s*)?(Military|Mil|M|Emergency|Emerg|Emer|EMG|E|Cruise|CRS|C|Idle|IDL|I)\b\.?\s*[-(:]?\s*(\d+(?:[.,]\d+)?)?\s*\)?/i.exec(line);
-    if (!m || (m[2] === undefined && !/^(?:P|Pwr|Power|Throttle)\s*[=:]/i.test(line))) return undefined;
+    if (!m || (m[2] === undefined && !/^(?:(?:P|Pwr|Power|Throttle)\s*[=:]|Idle\b|IDL\b)/i.test(line))) return undefined;   // « Idle to 4.5, Free pull to ISTD »
     return cmPower({ e: "emer", m: "mil", c: "cruise", i: "idle" }[m[1].toLowerCase()] || m[1], m[2]);
   }
   const cmHV = line => { const m = /(\d+)\s*H\s*[,\/+]?\s*(\d+)\s*V/i.exec(line); if (m) return { h: +m[1], v: +m[2] };
