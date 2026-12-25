@@ -107,7 +107,7 @@
     ctx.font = o.font || "700 30px 'Barlow Condensed', 'Arial Narrow', sans-serif";
     const tw = Math.min(ctx.measureText(text).width, cv.width - 36), bw = tw + 28, bh = cv.height - 16, x0 = (cv.width - bw) / 2, y0 = 8;
     if (!o.plain) {
-      ctx.fillStyle = "rgba(246,246,242,0.94)"; ctx.strokeStyle = accent || "rgba(28,38,49,0.45)"; ctx.lineWidth = accent ? 5 : 2;
+      ctx.fillStyle = o.bg || "rgba(246,246,242,0.94)"; ctx.strokeStyle = accent || "rgba(28,38,49,0.45)"; ctx.lineWidth = accent ? 5 : 2;
       ctx.beginPath(); ctx.moveTo(x0 + 8, y0); ctx.arcTo(x0 + bw, y0, x0 + bw, y0 + bh, 8); ctx.arcTo(x0 + bw, y0 + bh, x0, y0 + bh, 8);
       ctx.arcTo(x0, y0 + bh, x0, y0, 8); ctx.arcTo(x0, y0, x0 + bw, y0, 8); ctx.fill(); ctx.stroke();
     }

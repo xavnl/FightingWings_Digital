@@ -4,7 +4,9 @@
   //  Avion montré : le sélectionné ; s'il n'a pas d'arme défensive, le dernier montré reste (pour voir le champ de tir d'un
   //  bombardier depuis le chasseur qui l'attaque). Gardé dans ce navigateur (« fwd-defarc ») ; armes cachées à la main : non gardées.
   const arcGroup = new THREE.Group(); world.add(arcGroup);
-  const ARC_COL = [0x2d5fae, 0xd07a10, 0x2e8b57, 0x8e44ad, 0xb8402e, 0x0e8c9c, 0x6b5b2a];
+  //  Bleu, ambre, noir, blanc, rouge sombre, rose, bleu nuit : choisies par calcul pour rester distinctes entre elles et du bleu de la carte,
+  //  aussi en vision daltonienne (protan, deutan, tritan) ; elles diffèrent par la clarté autant que par la teinte.
+  const ARC_COL = [0x1f4fd8, 0xffb000, 0x000000, 0xffffff, 0x8b0000, 0xff4fa0, 0x10206e];
   const arcHide = new Set();
   let arcOn = false, arcId = null; try { arcOn = localStorage.getItem("fwd-defarc") === "1"; } catch (e) {}
   const arcGuns = p => ((adcOf(p) || {}).guns || []).filter(g => isDefGun(g) && !isStinger(g));
@@ -63,9 +65,9 @@
     });
     if (!pos.length) return null;
     const G = new THREE.Group(), geo = a => { const b = new THREE.BufferGeometry(); b.setAttribute("position", new THREE.Float32BufferAttribute(a, 3)); return b; };
-    G.add(new THREE.Mesh(geo(pos), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.13, side: THREE.DoubleSide, depthWrite: false })),
-      new THREE.LineSegments(geo(ln), new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.8 })));
-    const sp = textSprite(g.id, { w: 128, h: 64, scale: 1.5, color: "#" + color.toString(16).padStart(6, "0"), font: "700 38px 'Barlow Condensed', sans-serif" });
+    G.add(new THREE.Mesh(geo(pos), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.2, side: THREE.DoubleSide, depthWrite: false })),
+      new THREE.LineSegments(geo(ln), new THREE.LineBasicMaterial({ color, transparent: true, opacity: 1 })));
+    const sp = textSprite(g.id, { w: 128, h: 64, scale: 1.5, bg: "#" + color.toString(16).padStart(6, "0"), color: color === 0xffb000 || color === 0xffffff || color === 0xff4fa0 ? "#000" : "#fff", font: "700 38px 'Barlow Condensed', sans-serif" });
     sp.position.set(...tag.at); G.add(sp);
     const P = planeXZ(p); G.position.set(P.x, y0, P.z);
     return G;

@@ -37,7 +37,7 @@ body { background: var(--panel); color: var(--ink); font-family: var(--body); fo
 .camera-bar #defArcLeg { flex-basis: auto; max-width: 100%; }
 #defArcLeg button { padding: 5px 8px; }
 #defArcLeg button[aria-pressed="false"] { opacity: .5; }
-#defArcLeg i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+#defArcLeg i { display: inline-block; width: 14px; height: 14px; border: 1px solid #7a8590; border-radius: 2px; margin-right: 5px; vertical-align: -3px; }
 #camLevel3d[aria-expanded="true"] { border-color: var(--amber); }
 button { font: 600 12px/1 var(--mono); color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; cursor: pointer; }
 button:hover { border-color: var(--amber); }

@@ -1817,6 +1817,7 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
   un chasseur sélectionné ensuite laisse en place les arcs du dernier bombardier. Mêmes données que le combat (`defArcOf`, `vLim`, `vShift`) : toute fiche sans champ de tir lisible n'est pas dessinée.
 - Autour du CAP, pas du bank (règle en clock lines). Contour hexagonal ; une exception d'une seule ligne (6:00 du Val) = tranche fine de 5°. `arcSlices` comparé à `defGunOn` sur 1,6 million de positions :
   identique, sauf sur les bords exacts (ligne ou limite d'un angle mort) ; avion sur un côté d'hex : approché.
+- Couleurs (`ARC_COL`) choisies par calcul pour les daltoniens et le fond bleu : écart mini entre deux des 5 premières 24 (2,6 avant) ; en changer une = refaire ce calcul. Étiquettes au fond de la couleur (`o.bg`).
 
 ## Mode debug (05n-debug.js, 22/12/2026, repris de Warbirds Digital)
 
