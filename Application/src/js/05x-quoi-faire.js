@@ -108,6 +108,7 @@
         I.push({ t: "Optional: « <b>Request combat orders</b> » if the players may change their attacks after seeing the final positions.", go: "mp:cpo", done: null });
         if (fratList().length) I.push({ t: "Combat tab › <b>Mistaken identity</b> (10.5): roll it before resolving the attacks.", go: "tab:cb", done: fratList().every(x => fratRec(x.f)) });
         if (gunsAA().length || groundDue()) I.push({ t: "Combat tab: bombs of an earlier turn and blast zones, then the <b>Anti-aircraft guns</b> (8.3), before resolving the attacks.", go: "tab:cb", done: null });
+        if (sugBombers("blue").concat(sugBombers("red")).some(q => refFlies(q) && !liveDecl(q))) I.push({ t: "Bombers you fly: select one, Combat tab › Defensive fire › <b>Suggested targets</b>, then declare the attacks you want (optional).", go: "tab:cb", done: null });
         I.push({ t: "« <b>Resolve declared attacks</b> »" + (nd ? " (" + nd + " to resolve)." : ": no declared attack left."), go: "mp:cbres", done: !nd });
         I.push(wtdChecks(), { t: "« <b>Next game turn</b> »: it also downloads the game file for the players.", go: "mp:next", done: false });
         R.act = true;

@@ -1819,6 +1819,14 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
   identique, sauf sur les bords exacts (ligne ou limite d'un angle mort) ; avion sur un côté d'hex : approché.
 - Couleurs (`ARC_COL`) choisies par calcul pour les daltoniens et le fond bleu : écart mini entre deux des 5 premières 24 (2,6 avant) ; en changer une = refaire ce calcul. Étiquettes au fond de la couleur (`o.bg`).
 
+## Cibles suggérées pour les bombardiers (05qa-cibles.js, 25/12/2026)
+
+- Demande de l'utilisateur (l'arbitre joue les bombardiers). Combat › Defensive fire › « Suggested targets » : `sugFor(p)` = cibles classées de l'avion choisi, `sugPlan(camp)` = plan de tous les bombardiers du camp
+  (chaque arme une fois, une attaque annoncée par avion, moins de 5 % écarté). « Use » remplit cible et mitrailleurs ; « Declare the attacks… » (arbitre, seulement ses avions ou ceux sans joueur) ; rien n'est tiré.
+- Règles : uniquement celles de `defOf` / `defGunOn` / `defFireWhy`. Valeur = part moyenne des dégâts manquants avant « severe » (ou destruction) × jet frontal 10.3 × (1 + chance de la cible de toucher un bombardier).
+  Choix voulu : le danger vient des positions, jamais des tirs déclarés par les joueurs (secrets). Critiques et zone de danger du head-on non comptées dans la valeur (le head-on est signalé).
+- Recherche approchée (pas toutes les combinaisons). Vérifié sur des positions au hasard (9 Nells) : aucune attaque interdite ni arme en double ; valeur moyenne 99,8 % de la meilleure trouvée par tirage au hasard.
+
 ## Mode debug (05n-debug.js, 22/12/2026, repris de Warbirds Digital)
 
 - Onglet Game, sous Multiplayer : case « Debug mode » = clics, valeurs saisies (mouvements collés compris), touches, erreurs, avec onglet, avion et tour ; copie de la partie au début et à chaque

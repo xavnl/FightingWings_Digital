@@ -12,6 +12,7 @@
     app.classList.toggle("split", t === "init" || t === "cb");                                // Initiative : carte 40 % (positions pour le tailing)
     app.classList.toggle("mv30", t === "mv");                                    // Maneuver : carte 30 %, panneau 70 % (comme Warbirds)
     document.querySelector(".acbar").hidden = t === "game" || t === "acft" || t === "scen";
+    if (t === "cb") setTimeout(renderSug);                                      // cibles suggérées : calculées seulement quand l'onglet est ouvert (05qa)
     $("endBar").hidden = t !== "mv";
     requestAnimationFrame(resize);
     $("mapHint").textContent = "Click: select" + (t === "map" ? " · double-click a hex: place the selected aircraft" : "") + " · drag: orbit · right-drag: pan · wheel: zoom (Shift + wheel: fine zoom)";

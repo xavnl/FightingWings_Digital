@@ -60,7 +60,7 @@
       const c = hitChance(S.mod, S.col);
       $("cbChance").textContent = (c ? "Chance to hit: " + num(c) + " % (" + ODDS_COLS[S.col] + ", LH mods " + (S.mod > 0 ? "+" : "") + S.mod + ")" : "No chance to hit at these odds.") + (S.second ? " 37mm or larger guns: " + num(hitChance(S.second.mod, S.second.col)) + " % or more." : "");
     } else $("cbChance").textContent = "";
-    renderFrat(); renderDefFire(); renderSting(); renderRockets(); renderStores(); renderLoads(); renderGround(); renderBail(); renderLights();
+    renderFrat(); renderDefFire(); renderSug(); renderSting(); renderRockets(); renderStores(); renderLoads(); renderGround(); renderBail(); renderLights();
     // tirs du tour, contrôles de fin de tour
     const shots = (state.shots || []).filter(s => s.turn === state.turn);
     $("cbShots").textContent = shots.length ? shots.map(s => s.text).join("\n\n") : "No shot this turn.";
