@@ -33,6 +33,8 @@
       <select id="camLabel" aria-label="Aircraft labels" title="Name/altitude/speed label above each aircraft: shown, translucent, or hidden (useful when zoomed in close)">
         <option value="on">Labels: on</option><option value="dim">Labels: translucent</option><option value="off">Labels: off</option>
       </select>
+      <button id="camDefArc" type="button" aria-pressed="false" title="Fields of fire of the selected aircraft's defensive guns (10.5): clock lines, vertical limits and range, one colour per gun. They stay on the last bomber shown while you select a fighter">Def Arc: OFF</button>
+      <div id="defArcLeg" class="lv3d" role="group" aria-label="Defensive guns shown" hidden></div>
     </div>
     <div class="hint" id="mapHint">Click: select · drag: orbit · right-drag: pan · wheel: zoom</div>
   </div>

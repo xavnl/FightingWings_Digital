@@ -1811,6 +1811,13 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
 - **24/12/2026** (Zero #1, tour 3 de Vicious Bees) : « Idle to 4.5, Free pull to ISTD 1V3H », « … and 2/2 RR to LB », préfixes « S-3 » / « E-3 » (départ / fin) lus. Roulis reporté qui a déjà
   assez de FPs parce que la vitesse a baissé (« 1SRR », puis « 2/1 ») : fini au 1er FP du tour, comme un virage (5.2) ; avant, refusé à tort (`roll.cf`, 05d).
 
+## Champs de tir défensifs en 3D, « Def Arc » (04c-arcs-def.js, 25/12/2026)
+
+- Demande de l'utilisateur. Bouton de la barre caméra (localStorage « fwd-defarc »), dessin refait par `refresh()` : armes défensives de l'avion sélectionné, une couleur par arme, légende cliquable ;
+  un chasseur sélectionné ensuite laisse en place les arcs du dernier bombardier. Mêmes données que le combat (`defArcOf`, `vLim`, `vShift`) : toute fiche sans champ de tir lisible n'est pas dessinée.
+- Autour du CAP, pas du bank (règle en clock lines). Contour hexagonal ; une exception d'une seule ligne (6:00 du Val) = tranche fine de 5°. `arcSlices` comparé à `defGunOn` sur 1,6 million de positions :
+  identique, sauf sur les bords exacts (ligne ou limite d'un angle mort) ; avion sur un côté d'hex : approché.
+
 ## Mode debug (05n-debug.js, 22/12/2026, repris de Warbirds Digital)
 
 - Onglet Game, sous Multiplayer : case « Debug mode » = clics, valeurs saisies (mouvements collés compris), touches, erreurs, avec onglet, avion et tour ; copie de la partie au début et à chaque

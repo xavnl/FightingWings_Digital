@@ -96,7 +96,7 @@
   function refresh() {
     state.planes.forEach(updatePlane); renderPanel(); renderInit(); renderMv(); renderCombat(); renderLog(); renderAdc(); adcPdfRender(); renderDice(); renderWho();
     drawTrack(currentTab === "mv" && lastR && (planOf(selected).lines.length || (lastR.random && !lastR.rndNeed)) ? lastR.track : null, SIDES[selected.side].color);
-    drawTrails(); renderMP(); renderMPSetup(); applyLocks(); renderWtd(); save();
+    drawTrails(); drawDefArcs(); renderMP(); renderMPSetup(); applyLocks(); renderWtd(); save();
   }
   function select(p) { selected = p; refresh(); centerOn(p); }
 
