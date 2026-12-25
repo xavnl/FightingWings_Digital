@@ -93,12 +93,12 @@
   const declaredAttacks = () => state.planes.filter(p => p.decl && p.decl.turn === state.turn && canFire(p) && !(state.shots || []).some(s => s.turn === state.turn && s.sh === p.id && isFixedShot(s)));
   const declaredDef = () => state.planes.filter(p => p.defDecl && p.defDecl.turn === state.turn && canFire(p));
   const declaredJett = () => state.planes.filter(p => p.jettDecl === state.turn && !p.status && loadTxt(p));
+  const defRank = p => (initOf().fixed || {})[p.id] ? 0 : /^H/.test(cardCls(p)) ? 1 : heavy(p) ? 2 : 3;
   function resolveDeclared() {
     const O = orderOf(), ord = O ? O.list : state.planes, msgs = [];
     const fr = fratList().filter(x => !fratRec(x.f) || fratRec(x.f).frat); if (fr.length) return ["Mistaken identity checks first (Combat tab, 10.5): " + fr.map(x => callsign(x.f)).join(", ") + "."];
     // 8.3 : tir défensif d'abord (formations fixes, puis classe H, M, puis les autres), puis tirs air-air, puis largages
-    const rank = p => (initOf().fixed || {})[p.id] ? 0 : /^H/.test(cardCls(p)) ? 1 : heavy(p) ? 2 : 3;
-    declaredDef().sort((a, b) => rank(a) - rank(b) || ord.indexOf(a) - ord.indexOf(b)).forEach(p => {
+    declaredDef().sort((a, b) => defRank(a) - defRank(b) || ord.indexOf(a) - ord.indexOf(b)).forEach(p => {
       const d = p.defDecl, tg = state.planes.find(q => q.id === d.tgt);
       if (tg) drawLine(tg);                                             // même ligne aveugle à portée égale : tirage au sort (10.5)
       const G = tg ? defGunners(p).filter(x => (d.sel || {})[x.p.id + ":" + x.g.id] && defGunOn(x.p, x.g, tg).ok && !defFireWhy(x.p, x.g).length) : [];
@@ -156,10 +156,11 @@
       }
     }
     if (ref && ["MPH", "END", "CPO"].includes(step)) { h += oomTable(); acts.push(btn("oom", "OOM file for all players")); }
+    if (ref && ["END", "CPO"].includes(step)) h += declTable();   // contrôle avant résolution (05ia)
     if (step === "END") {
       const nd = declaredAttacks().length + declaredDef().length + declaredJett().length;
       h += '<div class="mpline">' + (ref ? "Combat Phase: request the players' combat orders if needed, resolve the declared attacks" + (nd ? " (" + nd + " to resolve)" : "") + ", roll the end of turn checks (Combat tab), then start the next game turn." : "Waiting for the referee (Combat Phase, end of turn).") + "</div>";
-      if (ref) acts.push(btn("cpo", "Request combat orders"), btn("cbres", "Resolve declared attacks"), btn("cbtab", "Combat tab"), btn("next", "Next game turn"));
+      if (ref) acts.push(btn("cpo", "Request combat orders"), btn("cbres", "Resolve declared attacks"), btn("cbtab", "Combat tab"), btn("rep", "Turn report for all players"), btn("next", "Next game turn"));
     }
     acts.push(btn("import", "Import game file…"));
     bar.innerHTML = h + '<div class="actions">' + acts.join("") + "</div>";
@@ -169,7 +170,7 @@
     const k = e.target.dataset.mp; if (!k) return;
     const M = mpOf();
     if (k === "send") sendGame("players");
-    if (k === "oom") sendOom();
+    if (k === "oom") sendOom(); if (k === "rep") sendReport();
     if (k === "orders") $("mpOrdersFile").click();
     if (k === "myorders") sendOrders();
     if (k === "init") {
@@ -182,7 +183,7 @@
     if (k === "cpo") { mpAdvance("CPO"); sendGame("players"); }
     if (k === "cbres") { mpMsg = resolveDeclared().join("\n"); if (M.step === "CPO") mpAdvance("END"); showTab("cb"); $("cbResult").textContent = mpMsg; }
     if (k === "cbtab") showTab("cb");
-    if (k === "next") { advanceTurn(); state.planes.forEach(q => { q.undo = null; }); mpAdvance("DEC"); sendGame("players"); }
+    if (k === "next") { sendReport(); advanceTurn(); state.planes.forEach(q => { q.undo = null; }); mpAdvance("DEC"); sendGame("players"); }
     if (k === "import") $("gmFile").click();
     refresh();
   });

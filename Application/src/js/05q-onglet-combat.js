@@ -71,7 +71,8 @@
         c.kind === "o2" ? "no oxygen, " + bandOf(c.p.alt) + " band — D5 against D10, crew unconscious (11.3)" : c.kind === "ram" ? "ramming: " + c.why + " (23)" : c.kind === "recharge" ? c.f + " jammed — recharge D10 ≤ 7" : "collision check (" + c.why + ") — % ≥ 85 (3.3)";
       return '<p class="note">' + esc(callsign(c.p)) + ": " + esc(what) + ' <button type="button" class="mini" data-chk="' + i + '">Roll</button></p>';
     }).join("");
-    $("cbChecks").innerHTML = (todo || '<p class="note">Nothing (more) to check now.</p>') + done.map(d => '<pre class="lines">' + esc(d.text) + "</pre>").join("");
+    $("cbChecks").innerHTML = rollAllHtml() + (todo || '<p class="note">Nothing (more) to check now.</p>') + done.map(d => '<pre class="lines">' + esc(d.text) + "</pre>").join("");
+    renderReport();
     const hb = p.hits || 0, dm = a && a.dmg, ct = crewTxt(p);
     $("cbState").textContent = "Hits " + hb + (dm ? " (severe above " + dm[0] + ", destroyed above " + dm[1] + ")" : "") + (isSevere(p) ? " — SEVERELY DAMAGED" : "") +
       " · critical hits: " + ((p.crits || []).join(", ") || (p.critW ? "" : "none")) + critWTxt(p) + (ct ? " · crew: " + ct : "") + (p.status ? " · " + p.status.toUpperCase() : "");

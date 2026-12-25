@@ -80,4 +80,4 @@
       D.list.map((p, i) => '<tr class="row' + (p === D.up ? " cur" : p.status || p.moved === state.turn ? " done" : "") + '" data-up="' + p.id + '"><td>' + (i + 1) + "</td><td>" + dotHtml(p) + esc(callsign(p)) + "</td><td>" + esc(p.owner || "—") + "</td><td>" + esc(oomInit(p, D)) + "</td><td>" + st(p) +
         "</td><td>" + esc(oomPos(p)) + "</td><td>" + esc([oomHits(p), oomState(p)].filter(Boolean).join(" · ")) + "</td></tr>").join("") + "</tbody></table></div></details>";
   }
-  $("mpBar").addEventListener("toggle", e => { if (e.target.classList.contains("oom")) oomOpen = e.target.open; }, true);
+  $("mpBar").addEventListener("toggle", e => { if (e.target.classList.contains("oom") && !e.target.classList.contains("dchk")) oomOpen = e.target.open; }, true);

@@ -1827,6 +1827,14 @@ bombardiers autres que D3A2 et G3M2 Nell, livret de scénarios pour les PV).
   Choix voulu : le danger vient des positions, jamais des tirs déclarés par les joueurs (secrets). Critiques et zone de danger du head-on non comptées dans la valeur (le head-on est signalé).
 - Recherche approchée (pas toutes les combinaisons). Vérifié sur des positions au hasard (9 Nells) : aucune attaque interdite ni arme en double ; valeur moyenne 99,8 % de la meilleure trouvée par tirage au hasard.
 
+## Aides à l'arbitre : tirs déclarés, « Roll all », compte rendu (05ia-arbitre.js, 25/12/2026)
+
+- `declTable` (barre de l'arbitre, étapes END et CPO) : `declReview()` contrôle les tirs déclarés sans rien changer, dans l'ordre de `resolveDeclared` (`defRank` commun aux deux : toute règle ajoutée à la
+  résolution doit l'être ici) ; message à copier pour les joueurs. Vérifié : 442 déclarations au hasard, mêmes tirs annulés qu'à la résolution.
+- « Roll all » (Combat › End of turn checks) : seulement si tous ont bougé et si aucun tir déclaré n'attend ; la liste est refaite après chaque jet.
+- Compte rendu `repText()` : « … - GT3 - Report - to all players.txt », enregistré par « Next game turn » de la barre multijoueur, ou à la main (aussi en solo, fin de l'onglet Combat). Jamais un tir encore en attente.
+  Impacts d'un tir lus dans son texte (« → 2 hits », `repResult`) ; sinon « see the details ».
+
 ## Mode debug (05n-debug.js, 22/12/2026, repris de Warbirds Digital)
 
 - Onglet Game, sous Multiplayer : case « Debug mode » = clics, valeurs saisies (mouvements collés compris), touches, erreurs, avec onglet, avion et tour ; copie de la partie au début et à chaque

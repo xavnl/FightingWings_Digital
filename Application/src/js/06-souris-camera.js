@@ -230,4 +230,4 @@
   showTab(currentTab);
   refresh(); loop();
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { buildCompass(); refresh(); });
-  window.__twd = { state, hexName, parseHex, hexDist, rangeHex, parseLine, lineOf, bandOf, ADC_LIB, COUNTERS, simulate, logText, endLineOf, parseCarry, cleanGame, shotOf, fire, deflection, oddsOf, inHArc, endChecks, mpOf, ordersData, importOrders, resolveDeclared, initOf, orderOf, tailCheck, formationCheck, blindTo, isUnsighted, relBearing, defOf, defFire, sugFor, sugPlan, defGunOn, arcSlices, critCount, baseLH, hitsAt, hitChance, doCheck };
+  window.__twd = { state, hexName, parseHex, hexDist, rangeHex, parseLine, lineOf, bandOf, ADC_LIB, COUNTERS, simulate, logText, endLineOf, parseCarry, cleanGame, shotOf, fire, deflection, oddsOf, inHArc, endChecks, mpOf, ordersData, importOrders, resolveDeclared, initOf, orderOf, tailCheck, formationCheck, blindTo, isUnsighted, relBearing, defOf, defFire, sugFor, sugPlan, declReview, rollAllChecks, repText, defGunOn, arcSlices, critCount, baseLH, hitsAt, hitChance, doCheck };
